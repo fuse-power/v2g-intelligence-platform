@@ -8,4 +8,5 @@ This folder sits under the team layout (`src/classification`, `src/database`, `s
 | --- | --- |
 | `src/database/schema/` | DDL for Azure SQL / SQL Server and SQLite |
 | `src/database/docs/erd-v2.png` | Entity-relationship diagram (Schema v2) |
+| `src/database/docs/schema-v2-tables-and-columns.md` | Tables, columns, and project relevance |
 | `src/database/data/v2g.sqlite3` | Optional local mock database |
