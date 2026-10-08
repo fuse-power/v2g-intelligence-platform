@@ -1,3 +1,0 @@
-# Database (Task 1) — Schema v2 + TimelyRAG
-
-Schema v2 normalizes the V2G document store for TimelyRAG: jurisdiction, content category, source category, and tags live in lookup/join tables; `documents.current_version` is dropped in favor of deriving the active edition from `document_versions`; chunks stay slim while embeddings move to a separate `(chunk_id, model)` table; and TimelyRAG validity (`retrieved_at`, `valid_from`, `valid_to`) stays authoritative on versions (copied into Qdrant metadata at embed time). Use `db/schema/` for DDL (SQL Server / SQLite), `db/docs/` for the ERD and design writeups, and optionally `db/data/v2g.sqlite3` for a local mock database.

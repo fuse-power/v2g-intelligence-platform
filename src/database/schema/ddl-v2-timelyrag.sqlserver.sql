@@ -1,6 +1,6 @@
 -- V2G Intelligence Platform — Schema v2 + TimelyRAG (Azure SQL / SQL Server Standard)
 -- Mirrors artifacts/ddl-v2-timelyrag.sqlite.sql with T-SQL types.
--- Companion design: docs/frank-task-1-schema-v2-timelyrag.md
+-- ERD: docs/erd-v2.png
 --
 -- Type map (SQLite → SQL Server):
 --   TEXT ids/labels → NVARCHAR(n); raw_text / chunks.text → NVARCHAR(MAX)

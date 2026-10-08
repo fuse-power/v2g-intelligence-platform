@@ -1,6 +1,6 @@
 -- V2G Intelligence Platform — Schema v2 + TimelyRAG (SQLite DDL draft)
--- Implements Frank Amankwah decisions after TimelyRAG review.
--- Companion design: docs/frank-task-1-schema-v2-timelyrag.md
+-- Implements Schema v2 decisions after TimelyRAG review (Task 1).
+-- ERD: docs/erd-v2.png
 --
 -- Changes vs Task 1 v1 (schema/ddl.sqlite.sql):
 --   + jurisdictions, content_categories, source_categories, tags
