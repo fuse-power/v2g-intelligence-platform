@@ -1,0 +1,6 @@
+sources:
+  - name: Example Source
+    url: https://example.com
+    type: website
+    jurisdiction: Canada
+    enabled: true
