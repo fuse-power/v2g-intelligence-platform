@@ -7,3 +7,4 @@ pyyaml
 # Task 5 Streamlit UI
 streamlit>=1.28,<1.40
 pandas>=2.0,<3
+plotly>=5.18,<6

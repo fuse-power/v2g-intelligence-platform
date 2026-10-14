@@ -52,6 +52,95 @@ def fetch_one(sql: str, params: tuple[Any, ...] = ()) -> Optional[dict[str, Any]
     return dict(row) if row else None
 
 
+def fetch_scalar(sql: str, params: tuple[Any, ...] = ()) -> Any:
+    row = fetch_one(sql, params)
+    if not row:
+        return 0
+    return next(iter(row.values()))
+
+
+# ---------------------------------------------------------------------------
+# KPI / overview
+# ---------------------------------------------------------------------------
+
+
+def get_kpis() -> dict[str, int]:
+    """Counts for the Overview KPI strip."""
+    return {
+        "sources": int(fetch_scalar("SELECT COUNT(*) AS n FROM sources")),
+        "documents": int(fetch_scalar("SELECT COUNT(*) AS n FROM documents")),
+        "versions": int(fetch_scalar("SELECT COUNT(*) AS n FROM document_versions")),
+        "time_sensitive": int(
+            fetch_scalar(
+                "SELECT COUNT(*) AS n FROM documents WHERE is_time_sensitive = 1"
+            )
+        ),
+        "jurisdictions": int(
+            fetch_scalar(
+                """
+                SELECT COUNT(DISTINCT jurisdiction_id) AS n
+                FROM documents
+                """
+            )
+        ),
+    }
+
+
+def docs_by_jurisdiction() -> list[dict[str, Any]]:
+    """Active-document counts grouped by jurisdiction (for charts)."""
+    return fetch_all(
+        """
+        SELECT
+            j.name AS label,
+            j.jurisdiction_id,
+            COUNT(*) AS count
+        FROM v_document_current c
+        JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        GROUP BY j.jurisdiction_id, j.name
+        ORDER BY count DESC, j.name ASC
+        """
+    )
+
+
+def docs_by_content_category() -> list[dict[str, Any]]:
+    """Active-version counts by content category (NULL → Uncategorized)."""
+    return fetch_all(
+        """
+        SELECT
+            COALESCE(cc.name, 'Uncategorized') AS label,
+            c.content_category_id AS category_id,
+            COUNT(*) AS count
+        FROM v_document_current c
+        LEFT JOIN content_categories cc
+            ON cc.category_id = c.content_category_id
+        GROUP BY c.content_category_id, cc.name
+        ORDER BY count DESC, label ASC
+        """
+    )
+
+
+def docs_time_sensitive_split() -> list[dict[str, Any]]:
+    """Time-sensitive vs not among documents with an active version."""
+    return fetch_all(
+        """
+        SELECT
+            CASE
+                WHEN c.is_time_sensitive = 1 THEN 'Time-sensitive'
+                ELSE 'Not time-sensitive'
+            END AS label,
+            COUNT(*) AS count
+        FROM v_document_current c
+        GROUP BY c.is_time_sensitive
+        ORDER BY c.is_time_sensitive DESC
+        """
+    )
+
+
+# ---------------------------------------------------------------------------
+# Sources / filters / documents
+# ---------------------------------------------------------------------------
+
+
 def list_sources() -> list[dict[str, Any]]:
     return fetch_all(
         """
@@ -105,6 +194,8 @@ def list_documents(
     source_id: Optional[str] = None,
     jurisdiction_id: Optional[str] = None,
     content_category_id: Optional[str] = None,
+    search: Optional[str] = None,
+    time_sensitive_only: bool = False,
 ) -> list[dict[str, Any]]:
     """Documents with active version metadata from v_document_current."""
     clauses: list[str] = []
@@ -119,6 +210,15 @@ def list_documents(
     if content_category_id:
         clauses.append("c.content_category_id = ?")
         params.append(content_category_id)
+    if time_sensitive_only:
+        clauses.append("c.is_time_sensitive = 1")
+    if search:
+        q = f"%{search.strip()}%"
+        clauses.append(
+            "(c.title LIKE ? OR c.doc_id LIKE ? OR c.publisher LIKE ? "
+            "OR c.source_id LIKE ?)"
+        )
+        params.extend([q, q, q, q])
 
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
 
