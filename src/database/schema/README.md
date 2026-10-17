@@ -2,10 +2,12 @@
 
 | File | Engine | Use when |
 | --- | --- | --- |
-| `ddl-v2-timelyrag.sqlserver.sql` | Azure SQL / SQL Server | **Primary for the team.** Open in SSMS or Azure Data Studio and execute against an empty (or compatible) database. Creates Schema v2 tables only (no seed rows). Idempotent create patterns — safe to re-run; does not DROP existing tables. |
-| `ddl-v2-timelyrag-with-data.sqlserver.sql` | Azure SQL / SQL Server | Same Schema v2 DDL **plus** seed/demo data. Use for a demo or local Azure SQL sandbox when you want tables already populated. Prefer the empty DDL above for a clean team create. |
-| `ddl-v2-timelyrag.sqlite.sql` | SQLite | Local / offline work (DB Browser for SQLite, scripts). Creates Schema v2 tables only. Companion mock DB (optional): `../data/v2g.sqlite3`. |
+| `ddl-v3-timelyrag.sqlserver.sql` | Azure SQL / SQL Server | **Primary for the team.** Open in SSMS or Azure Data Studio and execute against an empty (or compatible) database. Creates Schema v3 tables only (no seed rows). Idempotent create patterns — safe to re-run; does not DROP existing tables. |
+| `ddl-v3-timelyrag-with-data.sqlserver.sql` | Azure SQL / SQL Server | Same Schema v3 DDL **plus** seed/demo data (endpoints + documents linked). Use for a demo or local Azure SQL sandbox. Prefer the empty DDL above for a clean team create. |
+| `ddl-v3-timelyrag.sqlite.sql` | SQLite | Local / offline work (DB Browser for SQLite, scripts). Creates Schema v3 tables only. Companion mock DB (optional): `../data/v2g.sqlite3`. |
 
-**Docs:** `../docs/erd-v2.png` (ERD) · `../docs/schema-v2-tables-and-columns.md` (tables / columns / project relevance)
+**Docs:** `../docs/erd-v3.png` (ERD) · `../docs/schema-v3-tables-and-columns.md` (tables / columns / INT IDs / endpoints / no content_categories)
 
 **Do not commit secrets** in this folder. Connection strings and Azure credentials stay in local env / Key Vault, not in DDL.
+
+**Note:** Schema v2 DDL files (`ddl-v2-*`) are retired. If an older branch still has them, replace with the v3 files above and rebuild any local SQLite from `data/v2g.sqlite3` or the v3 SQLite DDL.
