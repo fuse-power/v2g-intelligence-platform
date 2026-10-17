@@ -4,18 +4,20 @@
 
 Schema v3 is the relational document store for the V2G Intelligence Platform. It holds approved public sources, ingest endpoints, stable document identities, and append-only text versions so TimelyRAG can return cited, time-aware answers.
 
-**Supervisor redesign (vs Schema v2):**
+**Design decisions (relative to Schema v2):**
 
-1. **All primary and foreign keys are `INTEGER`.** Human-readable codes (`source_code`, `doc_code`, `jurisdiction_code`, `source_category_code`) stay as **UNIQUE** alternate keys for citations and UI.
-2. **`content_categories` is removed.** Content-shelf intent lives in expanded **`source_categories`** descriptions (publisher site-type) and in **`documents.document_type`** (`article` | `news` | `event` | `policy`). Finer labels that used to sit in `student_category` migrate to **tags**.
-3. **New `source_endpoints`.** One source has many ingest URLs (RSS feed, crawl page, manual PDF). Every document points at an endpoint (`endpoint_id` NOT NULL).
+1. **All primary and foreign keys are `INTEGER`.** Human-readable codes (`source_code`, `doc_code`, `jurisdiction_code`, `source_category_code`) remain as **UNIQUE** alternate keys for citations and UI.
+2. **`content_categories` is removed.** Content-shelf intent lives in expanded **`source_categories`** descriptions (publisher site-type) and in **`documents.document_type`** (`article` | `news` | `event` | `policy`). Finer labels that previously lived in `student_category` migrate to **tags**.
+3. **`source_endpoints` is introduced.** One source may have many ingest URLs (RSS feed, crawl page, manual PDF). Every document references an endpoint (`endpoint_id` NOT NULL).
 4. **TimelyRAG validity** (`retrieved_at`, `valid_from`, `valid_to`) remains on `document_versions`.
 
-Companion diagram: [`erd-v3.png`](erd-v3.png). DDL: `../schema/ddl-v3-timelyrag.sqlite.sql` (and SQL Server variants).
+DDL: `../schema/ddl-v3-timelyrag.sqlite.sql` (and SQL Server variants). ERD maintained separately; see DDL for authoritative structure.
 
-### Naming map (Frank PascalCase ↔ this DDL)
+### Naming conventions
 
-| Frank (request) | SQLite / SQL Server (this repo) |
+Object names in DDL use **snake_case** (tables and columns), consistent with Schema v2 and Azure SQL naming in this repository. Common request-side PascalCase identifiers map as follows:
+
+| Request-side name | DDL name |
 | --- | --- |
 | `SourceEndpoints` / `EndpointID` | `source_endpoints` / `endpoint_id` |
 | `SourceID` | `source_id` (INT) + `source_code` (TEXT UNIQUE) |
@@ -26,33 +28,31 @@ Companion diagram: [`erd-v3.png`](erd-v3.png). DDL: `../schema/ddl-v3-timelyrag.
 | `ContentType` (on endpoint) | `source_endpoints.content_type` |
 | `IsActive` | `is_active` |
 
-Snake_case matches Schema v2 DDL style and Azure SQL object names already in use.
-
 ---
 
-## 2. Why no `content_categories`
+## 2. Rationale: no `content_categories`
 
 Schema v2 used a separate content shelf (`funding`, `regulation`, `pilot`, …) on each **version**. That duplicated publisher intent already implied by site type and forced a second classification axis.
 
-**Decision:** drop the table and FK.
+**Decision:** drop the table and its foreign key.
 
 | Former signal | Where it lives in v3 |
 | --- | --- |
 | Funding / news / standards / regulation shelves | `source_categories.description` (expanded) for *who publishes what*; `documents.document_type` for *what kind of page* |
-| Edition-level shelf changes | New edition can change tags; `document_type` is on the document (stable page kind). Reclassify by inserting a note + tags if needed |
+| Edition-level shelf changes | A new edition can change tags; `document_type` stays on the document (stable page kind). Reclassify by inserting a note and tags if needed |
 | `student_category` free labels | Migrated into `tags` / `document_version_tags` (and a short note on the version) |
 
 Filters in the UI use **document type**, **source category**, **jurisdiction**, and **tags** — not a content-category lookup.
 
 ---
 
-## 3. Why `endpoint_id` on every document
+## 3. Rationale: `endpoint_id` on every document
 
 Ingest is not one URL per organization. The same publisher may expose an RSS news feed, a decisions crawl, and a manual PDF drop. Schema v3 models that as **`source_endpoints`**.
 
-- **Sources** keep org-level metadata: name, jurisdiction, rank, source category, MVP flag.
-- **Endpoints** keep URL + how to ingest (`feed` | `crawl` | `manual_upload`) + payload shape (`html` | `pdf` | `xml`).
-- **Documents** always reference an endpoint. Manual PDFs: register the PDF (or hosting page) URL as an endpoint with `ingestion_method = 'manual_upload'`, then set `documents.blob_storage_path` when the bytes land in Azure Blob.
+- **Sources** keep organization-level metadata: name, jurisdiction, rank, source category, MVP flag.
+- **Endpoints** keep URL plus how to ingest (`feed` | `crawl` | `manual_upload`) and payload shape (`html` | `pdf` | `xml`).
+- **Documents** always reference an endpoint. For manual PDFs: register the PDF (or hosting page) URL as an endpoint with `ingestion_method = 'manual_upload'`, then set `documents.blob_storage_path` when the bytes land in Azure Blob.
 
 ---
 
@@ -113,7 +113,7 @@ Types match the SQLite DDL. SQL Server uses `INT IDENTITY`, `NVARCHAR`, `BIT`, `
 | `source_id` | INTEGER PK | Surrogate key |
 | `source_code` | TEXT UNIQUE | Citation / UI id (`CA-04`, `BC-05`) |
 | `organization` | TEXT | Human name |
-| `discovery_url` | TEXT | Org entry URL |
+| `discovery_url` | TEXT | Organization entry URL |
 | `jurisdiction_id` | INTEGER FK | Place shelf |
 | `rank` | INTEGER | Crawl priority (`0` = first) |
 | `source_category_id` | INTEGER FK | Site type |
@@ -190,15 +190,65 @@ Payload shape (`html`/`pdf`) lives on the **endpoint**, not on the document row.
 
 **Removed vs v2:** `content_category_id`, `student_category`.
 
-### 5.9 `document_version_tags` / `document_change_events`
+### 5.9 `document_version_tags`
 
-Same roles as Schema v2; FKs use `document_id` INT.
+Tags attached to a specific document edition. Composite PK; FKs use integer `document_id`.
 
-### 5.10 `chunks` / `embeddings`
+| Column | Type | Role |
+| --- | --- | --- |
+| `document_id` | INTEGER PK/FK | Parent document (with `version`) |
+| `version` | INTEGER PK/FK | Edition number; FK to `document_versions(document_id, version)` ON DELETE CASCADE |
+| `tag_id` | INTEGER PK/FK | Vocabulary entry → `tags.tag_id` |
 
-Slim chunks keyed by INT `chunk_id` and `(document_id, doc_version)`. Embeddings: `(chunk_id, model)` → Qdrant point id. Rows filled by the RAG lane.
+Primary key: `(document_id, version, tag_id)`.
 
-### 5.11 View `v_document_current`
+### 5.10 `document_change_events`
+
+Append-only audit of create / update / withdraw / restore transitions.
+
+| Column | Type | Role |
+| --- | --- | --- |
+| `event_id` | INTEGER PK | Surrogate key |
+| `document_id` | INTEGER FK | Document under change |
+| `from_version` | INTEGER | Prior edition (NULL on create) |
+| `to_version` | INTEGER | Resulting edition |
+| `detected_at` | TEXT | Detection / write time |
+| `change_kind` | TEXT | `created` \| `updated` \| `withdrawn` \| `restored` |
+| `content_hash_before` | TEXT | Hash before change (NULL on create) |
+| `content_hash_after` | TEXT | Hash after change |
+| `summary` | TEXT | Short operator-facing note |
+
+### 5.11 `chunks`
+
+Slim retrieval slices keyed by integer `chunk_id`. Rows are filled by the RAG lane.
+
+| Column | Type | Role |
+| --- | --- | --- |
+| `chunk_id` | INTEGER PK | Surrogate key |
+| `document_id` | INTEGER FK | Parent document (with `doc_version`) |
+| `doc_version` | INTEGER FK | Edition; FK to `document_versions(document_id, version)` |
+| `chunk_index` | INTEGER | Zero-based order within the edition |
+| `text` | TEXT | Chunk payload |
+| `token_estimate` | INTEGER | Optional token count |
+| `content_hash` | TEXT | Hash of chunk text |
+
+`UNIQUE (document_id, doc_version, chunk_index)`. Index: `(document_id, doc_version)`.
+
+### 5.12 `embeddings`
+
+Maps each chunk to a vector-store point for a given embedding model.
+
+| Column | Type | Role |
+| --- | --- | --- |
+| `chunk_id` | INTEGER PK/FK | Parent chunk; ON DELETE CASCADE |
+| `model` | TEXT PK | Embedding model identifier |
+| `embedding_id` | TEXT | Vector-store point id (e.g. Qdrant) |
+| `dimensions` | INTEGER | Vector dimensionality |
+| `created_at` | TEXT | Insert time |
+
+Primary key: `(chunk_id, model)`. Indexes on `model` and `embedding_id`.
+
+### 5.13 View `v_document_current`
 
 Joins each document to its active version and exposes `source_code`, `document_type`, `endpoint_id`, `blob_storage_path`, and TimelyRAG date fields.
 
@@ -238,6 +288,4 @@ jurisdictions / source_categories / tags
 
 ## 7. ERD
 
-![Schema v3 ERD](erd-v3.png)
-
-File: [`erd-v3.png`](erd-v3.png).
+ERD maintained separately; see DDL for authoritative structure.
