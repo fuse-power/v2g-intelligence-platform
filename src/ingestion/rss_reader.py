@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from contextlib import closing
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from time import struct_time
@@ -54,7 +56,7 @@ def _timestamp(value: struct_time | None, fallback: str) -> str:
 
 
 def _entry_document(
-    entry: object, organization: str, jurisdiction_id: str, now: str
+    entry: object, organization: str, now: str
 ) -> Document:
     title = str(getattr(entry, "title", "")).strip()
     url = str(getattr(entry, "link", "")).strip()
@@ -78,9 +80,9 @@ def _entry_document(
         title=title,
         url=url,
         content=raw_text,
-        source=organization,
+        publisher=organization,
         published_date=_timestamp(published, now),
-        jurisdiction=jurisdiction_id,
+        document_type="news",
     )
 
 
@@ -89,54 +91,124 @@ def _header(headers: requests.structures.CaseInsensitiveDict[str], name: str) ->
     return str(value) if value else None
 
 
-def _execute(connection: DatabaseConnection, sql: str) -> list[tuple[object, ...]]:
+def _execute(
+    connection: DatabaseConnection,
+    sql: str,
+    parameters: tuple[object, ...] = (),
+) -> list[tuple[object, ...]]:
     cursor = connection.cursor()
-    cursor.execute(sql)
+    cursor.execute(sql, parameters)
     return cursor.fetchall()
 
 
-def ingest_rss_sources(connection: DatabaseConnection) -> int:
-    """Fetch RSS sources and store new document versions in SQLite or Azure SQL."""
-    sources = _execute(
-        connection,
-        """
-        SELECT source_id, organization, discovery_url, jurisdiction_id
-        FROM sources
-        WHERE lower(trim(fetch_method)) = 'rss'
-        ORDER BY rank, source_id
-        """,
+def _fetch_error(error: Exception) -> str:
+    return f"{type(error).__name__}: {error}"[:1000]
+
+
+def _database_timestamp() -> str:
+    return (
+        datetime.now(timezone.utc)
+        .replace(tzinfo=None)
+        .isoformat(timespec="milliseconds")
     )
-    versions_added = 0
 
-    for source_id, organization, discovery_url, jurisdiction_id in sources:
-        response = requests.get(discovery_url, timeout=(5, 30))
-        response.raise_for_status()
-        feed = feedparser.parse(response.content)
-        if feed.bozo and not feed.entries:
-            raise ValueError(
-                f"Invalid RSS/Atom feed at {discovery_url}"
-            ) from feed.bozo_exception
 
-        retrieved_at = (
-            datetime.now(timezone.utc)
-            .isoformat(timespec="seconds")
-            .replace("+00:00", "Z")
+def ingest_rss_sources(
+    connection_factory: Callable[[], DatabaseConnection],
+    endpoint_id: int | None = None,
+) -> int:
+    """Fetch active XML feeds without holding a database connection during HTTP."""
+    endpoint_filter = ""
+    parameters: tuple[object, ...] = ()
+    if endpoint_id is not None:
+        endpoint_filter = "AND e.EndpointId = ?"
+        parameters = (endpoint_id,)
+    with closing(connection_factory()) as connection:
+        endpoints = _execute(
+            connection,
+            f"""
+            SELECT e.EndpointId, s.Organization, e.Url
+            FROM SourceEndpoints AS e
+            JOIN Sources AS s ON s.SourceId = e.SourceId
+            WHERE e.IngestionMethod = 'feed'
+              AND e.ContentType = 'xml'
+              AND e.IsActive = 1
+              {endpoint_filter}
+            ORDER BY e.EndpointId
+            """,
+            parameters,
         )
+    if endpoint_id is not None and not endpoints:
+        raise ValueError(f"No active XML feed endpoint found for EndpointId {endpoint_id}.")
+
+    documents_to_store: list[
+        tuple[int, Document, str, str | None, str | None]
+    ] = []
+    endpoint_fetch_status: list[tuple[datetime, bool, str | None, int]] = []
+    fetch_errors: list[tuple[int, str]] = []
+    for endpoint_id, organization, feed_url in endpoints:
+        endpoint_id = int(endpoint_id)
         try:
+            response = requests.get(feed_url, timeout=(5, 30))
+            response.raise_for_status()
+            feed = feedparser.parse(response.content)
+            if feed.bozo and not feed.entries:
+                raise ValueError(f"Invalid RSS/Atom feed at {feed_url}") from feed.bozo_exception
+
+            retrieved_at = (
+                datetime.now(timezone.utc)
+                .isoformat(timespec="seconds")
+                .replace("+00:00", "Z")
+            )
+            etag = _header(response.headers, "ETag")
+            last_modified_http = _header(response.headers, "Last-Modified")
             for entry in feed.entries:
-                document = _entry_document(entry, organization, jurisdiction_id, retrieved_at)
+                document = _entry_document(entry, organization, retrieved_at)
+                documents_to_store.append(
+                    (endpoint_id, document, retrieved_at, etag, last_modified_http)
+                )
+            fetched_at = _database_timestamp()
+            endpoint_fetch_status.append((fetched_at, True, None, endpoint_id))
+        except Exception as error:
+            fetch_error = _fetch_error(error)
+            fetched_at = _database_timestamp()
+            endpoint_fetch_status.append((fetched_at, False, fetch_error, endpoint_id))
+            fetch_errors.append((endpoint_id, fetch_error))
+
+    if not endpoint_fetch_status:
+        return 0
+
+    versions_added = 0
+    with closing(connection_factory()) as connection:
+        try:
+            for endpoint_id, document, retrieved_at, etag, last_modified_http in documents_to_store:
                 versions_added += store_document_version(
                     connection,
-                    source_id,
+                    endpoint_id,
                     document,
                     retrieved_at,
-                    content_type="rss",
-                    etag=_header(response.headers, "ETag"),
-                    last_modified_http=_header(response.headers, "Last-Modified"),
+                    etag=etag,
+                    last_modified_http=last_modified_http,
                 )
+            cursor = connection.cursor()
+            cursor.executemany(
+                """
+                UPDATE SourceEndpoints
+                SET LastFetchedAt = ?, LastFetchIsSuccessful = ?, LastFetchError = ?
+                WHERE EndpointId = ?
+                """,
+                endpoint_fetch_status,
+            )
             connection.commit()
         except Exception:
             connection.rollback()
             raise
+
+    if fetch_errors:
+        failed_ids = ", ".join(str(failed_id) for failed_id, _ in fetch_errors)
+        raise RuntimeError(
+            f"RSS fetch failed for EndpointId(s): {failed_ids}. "
+            "See SourceEndpoints.LastFetchError for details."
+        )
 
     return versions_added

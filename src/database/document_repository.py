@@ -9,56 +9,82 @@ from ..ingestion.document import Document, DocumentVersion
 
 
 def _execute(
-    connection: DatabaseConnection, sql: str, parameters: Sequence[object] = ()
+    connection: DatabaseConnection,
+    sql: str,
+    parameters: Sequence[object] = (),
+    input_sizes: Sequence[tuple[int, int, int] | None] | None = None,
 ) -> DatabaseCursor:
     cursor = connection.cursor()
+    if input_sizes is not None:
+        set_input_sizes = getattr(cursor, "setinputsizes", None)
+        if set_input_sizes is None:
+            raise TypeError("The database cursor does not support input-size binding.")
+        set_input_sizes(input_sizes)
     cursor.execute(sql, parameters)
     return cursor
 
 
-def _document_id(source_id: str, canonical_url: str) -> str:
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_id}:{canonical_url}"))
+def _doc_code(endpoint_id: int, canonical_url: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{endpoint_id}:{canonical_url}"))
+
+
+def _sql_server_input_sizes(
+    parameters: Sequence[object],
+) -> list[tuple[int, int, int] | None]:
+    import pyodbc
+
+    input_sizes: list[tuple[int, int, int] | None] = []
+    for value in parameters:
+        if isinstance(value, str):
+            size = len(value.encode("utf-16-le")) // 2
+            if size > 4000:
+                raise ValueError("SQL Server text parameters must be chunked at 4000 UTF-16 code units.")
+            input_sizes.append((pyodbc.SQL_WVARCHAR, max(1, size), 0))
+        else:
+            input_sizes.append(None)
+    return input_sizes
 
 
 def store_document_version(
     connection: DatabaseConnection,
-    source_id: str,
+    endpoint_id: int,
     document: Document,
     retrieved_at: str,
-    content_type: str,
     etag: str | None = None,
     last_modified_http: str | None = None,
+    classification_confidence: float | None = None,
+    notes: str | None = None,
 ) -> bool:
     """Persist a document and its new version, without committing the transaction."""
-    if not document.jurisdiction:
-        raise ValueError("Documents must include a jurisdiction before they can be stored.")
-
+    if document.document_type not in {"article", "news", "event", "policy"}:
+        raise ValueError(f"Unsupported document type: {document.document_type}")
+    doc_code = _doc_code(endpoint_id, document.url)
     existing_document = _execute(
         connection,
         """
-        SELECT doc_id
-        FROM documents
-        WHERE source_id = ? AND canonical_url = ?
+        SELECT DocumentId
+        FROM Documents
+        WHERE DocCode = ?
         """,
-        (source_id, document.url),
+        (doc_code,),
     ).fetchone()
-    doc_id = (
-        str(existing_document[0])
-        if existing_document
-        else _document_id(source_id, document.url)
-    )
+    doc_id = int(existing_document[0]) if existing_document else None
     content_hash = hashlib.sha256(document.content.encode("utf-8")).hexdigest()
 
-    latest_row = _execute(
-        connection,
-        """
-        SELECT version, content_hash, status
-        FROM document_versions
-        WHERE doc_id = ?
-        ORDER BY version DESC
-        """,
-        (doc_id,),
-    ).fetchone()
+    latest_row = (
+        _execute(
+            connection,
+            """
+            SELECT Version, ContentHash, Status
+            FROM DocumentVersions
+            WHERE DocumentId = ?
+            ORDER BY Version DESC
+            """,
+            (doc_id,),
+        ).fetchone()
+        if doc_id is not None
+        else None
+    )
     latest_version = int(latest_row[0]) if latest_row else None
     previous_hash = str(latest_row[1]) if latest_row else None
     previous_status = str(latest_row[2]) if latest_row else None
@@ -67,16 +93,13 @@ def store_document_version(
         _execute(
             connection,
             """
-            UPDATE documents
-            SET title = ?, publisher = ?, jurisdiction_id = ?, content_type = ?,
-                updated_at = ?
-            WHERE doc_id = ?
+            UPDATE Documents
+            SET Title = ?, Publisher = ?, UpdatedAt = ?
+            WHERE DocumentId = ?
             """,
             (
                 document.title,
-                document.source,
-                document.jurisdiction,
-                content_type,
+                document.publisher,
                 retrieved_at,
                 doc_id,
             ),
@@ -85,24 +108,32 @@ def store_document_version(
         _execute(
             connection,
             """
-            INSERT INTO documents (
-                doc_id, source_id, canonical_url, title, publisher, jurisdiction_id,
-                content_type, created_at, updated_at
+            INSERT INTO Documents (
+                DocCode, EndpointId, CanonicalUrl, Title, Publisher, DocumentType,
+                CreatedAt, UpdatedAt
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                doc_id,
-                source_id,
+                doc_code,
+                endpoint_id,
                 document.url,
                 document.title,
-                document.source,
-                document.jurisdiction,
-                content_type,
+                document.publisher,
+                document.document_type,
                 retrieved_at,
                 retrieved_at,
             ),
         )
+        doc_id = int(
+            _execute(
+                connection,
+                "SELECT DocumentId FROM Documents WHERE DocCode = ?",
+                (doc_code,),
+            ).fetchone()[0]
+        )
+    if doc_id is None:
+        raise RuntimeError("Document insert completed without returning a DocumentId.")
 
     if (
         latest_row
@@ -118,49 +149,68 @@ def store_document_version(
         supersedes_version=latest_version,
         published_at=document.published_date or retrieved_at,
         retrieved_at=retrieved_at,
-        valid_from=document.published_date or retrieved_at,
+        valid_from=document.effective_date or document.published_date or retrieved_at,
         content_hash=content_hash,
         raw_text=document.content,
         created_at=retrieved_at,
         etag=etag,
         last_modified_http=last_modified_http,
+        classification_confidence=classification_confidence,
+        notes=notes,
     )
+    raw_text_expression = "?"
+    raw_text_parts = (version_record.raw_text,)
+    is_pyodbc = type(connection).__module__.split(".", maxsplit=1)[0] == "pyodbc"
+    if is_pyodbc and len(version_record.raw_text.encode("utf-16-le")) // 2 > 4000:
+        raw_text_parts = tuple(
+            version_record.raw_text[index : index + 2000]
+            for index in range(0, len(version_record.raw_text), 2000)
+        )
+        raw_text_expression = "CAST(? AS NVARCHAR(MAX))" + "".join(
+            " + CAST(? AS NVARCHAR(4000))" for _ in raw_text_parts[1:]
+        )
 
     if latest_version is not None:
         _execute(
             connection,
             """
-            UPDATE document_versions
-            SET status = 'superseded', valid_to = ?
-            WHERE doc_id = ? AND version = ? AND status = 'active'
+            UPDATE DocumentVersions
+            SET Status = 'superseded', ValidTo = ?
+            WHERE DocumentId = ? AND Version = ? AND Status = 'active'
             """,
             (retrieved_at, doc_id, latest_version),
         )
 
+    version_parameters: tuple[object, ...] = (
+        version_record.doc_id,
+        version_record.version,
+        version_record.supersedes_version,
+        version_record.published_at,
+        version_record.retrieved_at,
+        version_record.valid_from,
+        version_record.content_hash,
+        version_record.etag,
+        version_record.last_modified_http,
+        *raw_text_parts,
+        version_record.status,
+        version_record.created_at,
+        version_record.classification_confidence,
+        version_record.notes,
+    )
+    input_sizes = _sql_server_input_sizes(version_parameters) if is_pyodbc else None
+
     _execute(
         connection,
-        """
-        INSERT INTO document_versions (
-            doc_id, version, supersedes_version, published_at, retrieved_at,
-            valid_from, content_hash, etag, last_modified_http, raw_text,
-            status, created_at
+        f"""
+        INSERT INTO DocumentVersions (
+            DocumentId, Version, SupersedesVersion, PublishedAt, RetrievedAt,
+            ValidFrom, ContentHash, Etag, LastModifiedHttp, RawText,
+            Status, CreatedAt, ClassificationConfidence, Notes
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {raw_text_expression}, ?, ?, ?, ?)
         """,
-        (
-            version_record.doc_id,
-            version_record.version,
-            version_record.supersedes_version,
-            version_record.published_at,
-            version_record.retrieved_at,
-            version_record.valid_from,
-            version_record.content_hash,
-            version_record.etag,
-            version_record.last_modified_http,
-            version_record.raw_text,
-            version_record.status,
-            version_record.created_at,
-        ),
+        version_parameters,
+        input_sizes=input_sizes,
     )
     if latest_version is None:
         change_kind = "created"
@@ -171,9 +221,9 @@ def store_document_version(
     _execute(
         connection,
         """
-        INSERT INTO document_change_events (
-            doc_id, from_version, to_version, detected_at, change_kind,
-            content_hash_before, content_hash_after, summary
+        INSERT INTO DocumentChangeEvents (
+            DocumentId, FromVersion, ToVersion, DetectedAt, ChangeKind,
+            ContentHashBefore, ContentHashAfter, Summary
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
@@ -185,7 +235,7 @@ def store_document_version(
             change_kind,
             previous_hash,
             content_hash,
-            f"{content_type} document {change_kind}",
+            f"{document.document_type} document {change_kind}",
         ),
     )
     return True

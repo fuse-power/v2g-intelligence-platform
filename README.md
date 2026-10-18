@@ -31,10 +31,14 @@ pip install -r requirements.txt
 
 ## RSS ingestion
 
-`ingest_rss_sources` reads sources whose `fetch_method` is `rss` and writes
-documents, version snapshots, and change events to the existing schema. It can
-use SQLite locally or Azure SQL Database through the Microsoft ODBC Driver.
-The ingester does not create or alter tables.
+`ingest_rss_sources` reads active `SourceEndpoints` whose `IngestionMethod` is
+`feed` and `ContentType` is `xml` in one query, then closes the database
+connection before fetching feeds. After crawling, it opens one connection to
+persist the collected documents and versions in a single transaction using the
+existing schema; it also updates each endpoint's `LastFetchedAt`,
+`LastFetchIsSuccessful`, and `LastFetchError` fields. Failed endpoint fetches
+are recorded before an error is reported to the caller. It does not create or
+alter tables.
 RSS-specific fetching and parsing are kept in `rss_reader.py`; shared
 document/version persistence is handled by `src/database/document_repository.py`.
 
@@ -56,13 +60,10 @@ The runner reports the number of configured RSS sources, newly stored versions,
 and before/after document counts. It does not print the connection string.
 
 ```python
-from contextlib import closing
-
 from src.database.connection import get_database_connection
 from src.ingestion.rss_reader import ingest_rss_sources
 
-with closing(get_database_connection()) as connection:
-    new_versions = ingest_rss_sources(connection)
+new_versions = ingest_rss_sources(get_database_connection)
 print(f"Stored {new_versions} new RSS document versions")
 ```
 
@@ -88,5 +89,41 @@ uploaded_files = upload_pdf_files()
 ```
 
 The PDF uploader stores the files in Blob Storage only. It does not add rows to
-the SQL document tables because this workflow does not yet provide a source
-record, jurisdiction, or extracted PDF text for the shared document repository.
+the SQL document tables because this workflow does not yet associate each file
+with a `SourceEndpoint` or extract its text for the shared document repository.
+
+## PDF text ingestion
+
+`extract_pdf` reads selectable text from a PDF, uses the first page for its
+title and publication/effective dates, and stores the full extracted text as
+version `raw_text`. Scanned PDFs without selectable text require OCR and are
+reported instead of being stored with empty content. Source attribution comes
+from the selected PDF endpoint and its associated source.
+
+`ingest_pdf_file` stores one PDF using an active PDF `SourceEndpoint`. It records
+the publication date in `PublishedAt`, an explicit effective date in `ValidFrom`
+when found (otherwise using the publication-date/retrieval-date fallback), and
+the retrieval time in `RetrievedAt`. The initial `DocumentType` defaults to
+`policy` and can be set to one of the schema's allowed values; a later manual
+update is preserved by subsequent ingestions. If no public PDF URL is supplied,
+it records a local file URI as the canonical URL. Supply `title_override` when a
+human-reviewed title is more accurate than PDF text extraction.
+
+To use a separate local SQL Server connection with Windows authentication, set
+`LOCAL_SQL_SERVER`, `LOCAL_SQL_DATABASE`, and optionally
+`LOCAL_SQL_ODBC_DRIVER` in `.env`. This does not replace the Azure
+`DATABASE_CONNECTION_STRING`.
+
+```python
+from contextlib import closing
+
+from src.database.connection import get_local_database_connection
+from src.ingestion.pdf_reader import ingest_pdf_file
+
+with closing(get_local_database_connection()) as connection:
+    added = ingest_pdf_file(
+        connection,
+        "data/pdfs/example.pdf",
+        endpoint_id=17,
+    )
+```

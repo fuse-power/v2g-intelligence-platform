@@ -1,7 +1,11 @@
 import hashlib
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
+
+import requests
 
 from src.ingestion.rss_reader import ingest_rss_sources
 
@@ -23,93 +27,108 @@ RSS = b"""<?xml version="1.0"?>
 
 class RssReaderTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.connection = sqlite3.connect(":memory:")
+        self.temp_directory = tempfile.TemporaryDirectory()
+        self.database_path = Path(self.temp_directory.name, "test.db")
+        self.connection = sqlite3.connect(self.database_path)
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.executescript(
             """
-            CREATE TABLE jurisdictions (jurisdiction_id TEXT PRIMARY KEY);
-            CREATE TABLE sources (
-                source_id TEXT PRIMARY KEY,
-                organization TEXT NOT NULL,
-                discovery_url TEXT NOT NULL,
-                jurisdiction_id TEXT NOT NULL,
-                rank INTEGER NOT NULL,
-                fetch_method TEXT,
-                FOREIGN KEY (jurisdiction_id) REFERENCES jurisdictions(jurisdiction_id)
+            CREATE TABLE Sources (
+                SourceId INTEGER PRIMARY KEY,
+                Organization TEXT NOT NULL
             );
-            CREATE TABLE documents (
-                doc_id TEXT PRIMARY KEY,
-                source_id TEXT NOT NULL,
-                canonical_url TEXT NOT NULL,
-                title TEXT NOT NULL,
-                publisher TEXT NOT NULL,
-                jurisdiction_id TEXT NOT NULL,
-                content_type TEXT NOT NULL,
-                language TEXT NOT NULL DEFAULT 'en',
-                is_time_sensitive INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                UNIQUE(source_id, canonical_url),
-                FOREIGN KEY(source_id) REFERENCES sources(source_id),
-                FOREIGN KEY(jurisdiction_id) REFERENCES jurisdictions(jurisdiction_id)
+            CREATE TABLE SourceEndpoints (
+                EndpointId INTEGER PRIMARY KEY,
+                SourceId INTEGER NOT NULL,
+                EndpointName TEXT NOT NULL,
+                Url TEXT NOT NULL,
+                IngestionMethod TEXT NOT NULL,
+                ContentType TEXT NOT NULL,
+                IsActive INTEGER NOT NULL,
+                LastFetchedAt TEXT,
+                LastFetchIsSuccessful INTEGER,
+                LastFetchError TEXT
             );
-            CREATE TABLE document_versions (
-                doc_id TEXT NOT NULL,
-                version INTEGER NOT NULL,
-                supersedes_version INTEGER,
-                published_at TEXT NOT NULL,
-                retrieved_at TEXT NOT NULL,
-                valid_from TEXT,
-                valid_to TEXT,
-                content_hash TEXT NOT NULL,
-                etag TEXT,
-                last_modified_http TEXT,
-                raw_text TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active',
-                created_at TEXT NOT NULL,
-                PRIMARY KEY(doc_id, version),
-                FOREIGN KEY(doc_id) REFERENCES documents(doc_id)
+            CREATE TABLE Documents (
+                DocumentId INTEGER PRIMARY KEY AUTOINCREMENT,
+                DocCode TEXT NOT NULL UNIQUE,
+                EndpointId INTEGER NOT NULL,
+                CanonicalUrl TEXT NOT NULL,
+                Title TEXT NOT NULL,
+                Publisher TEXT NOT NULL,
+                DocumentType TEXT NOT NULL,
+                BlobStoragePath TEXT,
+                Language TEXT NOT NULL DEFAULT 'en',
+                IsTimeSensitive INTEGER NOT NULL DEFAULT 0,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
             );
-            CREATE TABLE document_change_events (
-                event_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                doc_id TEXT NOT NULL,
-                from_version INTEGER,
-                to_version INTEGER NOT NULL,
-                detected_at TEXT NOT NULL,
-                change_kind TEXT NOT NULL,
-                content_hash_before TEXT,
-                content_hash_after TEXT NOT NULL,
-                summary TEXT,
-                FOREIGN KEY(doc_id) REFERENCES documents(doc_id)
+            CREATE TABLE DocumentVersions (
+                DocumentId INTEGER NOT NULL,
+                Version INTEGER NOT NULL,
+                SupersedesVersion INTEGER,
+                PublishedAt TEXT NOT NULL,
+                RetrievedAt TEXT NOT NULL,
+                ValidFrom TEXT,
+                ValidTo TEXT,
+                ContentHash TEXT NOT NULL,
+                Etag TEXT,
+                LastModifiedHttp TEXT,
+                RawText TEXT NOT NULL,
+                Status TEXT NOT NULL DEFAULT 'active',
+                ClassificationConfidence REAL,
+                Notes TEXT,
+                CreatedAt TEXT NOT NULL,
+                PRIMARY KEY(DocumentId, Version)
             );
-            INSERT INTO jurisdictions VALUES ('bc');
-            INSERT INTO sources VALUES
-                ('BC-RSS', 'BC Hydro', 'https://example.com/feed.xml', 'bc', 1, 'rss'),
-                ('BC-HTML', 'Other source', 'https://example.com', 'bc', 2, 'html');
+            CREATE TABLE DocumentChangeEvents (
+                EventId INTEGER PRIMARY KEY AUTOINCREMENT,
+                DocumentId INTEGER NOT NULL,
+                FromVersion INTEGER,
+                ToVersion INTEGER NOT NULL,
+                DetectedAt TEXT NOT NULL,
+                ChangeKind TEXT NOT NULL,
+                ContentHashBefore TEXT,
+                ContentHashAfter TEXT NOT NULL,
+                Summary TEXT
+            );
+            INSERT INTO Sources VALUES (1, 'BC Hydro'), (2, 'Other source');
+            INSERT INTO SourceEndpoints VALUES
+                (10, 1, 'RSS Feed', 'https://example.com/feed.xml', 'feed', 'xml', 1, NULL, NULL, NULL),
+                (11, 2, 'Inactive Feed', 'https://example.com/inactive.xml', 'feed', 'xml', 0, NULL, NULL, NULL),
+                (12, 2, 'HTML Feed', 'https://example.com/page', 'feed', 'html', 1, NULL, NULL, NULL);
             """
         )
+        self.created_connections: list[sqlite3.Connection] = []
         self.response = Mock()
         self.response.content = RSS
         self.response.headers = {"ETag": '"feed-v1"', "Last-Modified": "Tue, 06 Oct 2026 12:00:00 GMT"}
 
     def tearDown(self) -> None:
         self.connection.close()
+        self.temp_directory.cleanup()
+
+    def _connection_factory(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database_path)
+        connection.execute("PRAGMA foreign_keys = ON")
+        self.created_connections.append(connection)
+        return connection
 
     @patch("src.ingestion.rss_reader.requests.get")
     def test_ingests_rss_entries_into_document_and_version_tables(self, get: Mock) -> None:
         get.return_value = self.response
 
-        versions_added = ingest_rss_sources(self.connection)
+        versions_added = ingest_rss_sources(self._connection_factory)
 
         self.assertEqual(versions_added, 1)
         document = self.connection.execute(
-            "SELECT source_id, title, publisher, jurisdiction_id, content_type FROM documents"
+            "SELECT EndpointId, Title, Publisher, DocumentType FROM Documents"
         ).fetchone()
-        self.assertEqual(document, ("BC-RSS", "V2G pilot launches", "BC Hydro", "bc", "rss"))
+        self.assertEqual(document, (10, "V2G pilot launches", "BC Hydro", "news"))
         version = self.connection.execute(
             """
-            SELECT version, published_at, content_hash, etag, last_modified_http, raw_text, status
-            FROM document_versions
+            SELECT Version, PublishedAt, ContentHash, Etag, LastModifiedHttp, RawText, Status
+            FROM DocumentVersions
             """
         ).fetchone()
         raw_text = "V2G pilot launches\n\nA new vehicle-to-grid pilot."
@@ -118,53 +137,111 @@ class RssReaderTests(unittest.TestCase):
         self.assertEqual(version[2], hashlib.sha256(raw_text.encode("utf-8")).hexdigest())
         self.assertEqual(version[3:5], ('"feed-v1"', "Tue, 06 Oct 2026 12:00:00 GMT"))
         self.assertEqual(version[5:], (raw_text, "active"))
-        self.assertEqual(self.connection.execute("SELECT change_kind FROM document_change_events").fetchone(), ("created",))
+        self.assertEqual(
+            self.connection.execute("SELECT ChangeKind FROM DocumentChangeEvents").fetchone(),
+            ("created",),
+        )
+        fetch_status = self.connection.execute(
+            """
+            SELECT LastFetchedAt, LastFetchIsSuccessful, LastFetchError
+            FROM SourceEndpoints WHERE EndpointId = 10
+            """
+        ).fetchone()
+        self.assertIsNotNone(fetch_status[0])
+        self.assertEqual(fetch_status[1:], (1, None))
         get.assert_called_once_with("https://example.com/feed.xml", timeout=(5, 30))
+
+    @patch("src.ingestion.rss_reader.requests.get")
+    def test_can_ingest_only_the_selected_endpoint(self, get: Mock) -> None:
+        self.connection.execute(
+            """
+            INSERT INTO SourceEndpoints
+            VALUES (13, 2, 'Second RSS Feed', 'https://example.com/second.xml', 'feed', 'xml', 1, NULL, NULL, NULL)
+            """
+        )
+        self.connection.commit()
+        def assert_discovery_connection_closed(*_args: object, **_kwargs: object) -> Mock:
+            with self.assertRaises(sqlite3.ProgrammingError):
+                self.created_connections[0].execute("SELECT 1")
+            return self.response
+
+        get.side_effect = assert_discovery_connection_closed
+
+        self.assertEqual(ingest_rss_sources(self._connection_factory, endpoint_id=10), 1)
+
+        self.assertEqual(
+            self.connection.execute("SELECT EndpointId FROM Documents").fetchall(),
+            [(10,)],
+        )
+        get.assert_called_once_with("https://example.com/feed.xml", timeout=(5, 30))
+        self.assertEqual(len(self.created_connections), 2)
+        for connection in self.created_connections:
+            with self.assertRaises(sqlite3.ProgrammingError):
+                connection.execute("SELECT 1")
+
+    @patch("src.ingestion.rss_reader.requests.get")
+    def test_records_endpoint_fetch_error_before_raising(self, get: Mock) -> None:
+        get.side_effect = requests.exceptions.Timeout("feed timed out")
+
+        with self.assertRaisesRegex(RuntimeError, "EndpointId\\(s\\): 10"):
+            ingest_rss_sources(self._connection_factory)
+
+        status = self.connection.execute(
+            """
+            SELECT LastFetchedAt, LastFetchIsSuccessful, LastFetchError
+            FROM SourceEndpoints WHERE EndpointId = 10
+            """
+        ).fetchone()
+        self.assertIsNotNone(status[0])
+        self.assertEqual(status[1], 0)
+        self.assertEqual(status[2], "Timeout: feed timed out")
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM Documents").fetchone()[0], 0)
 
     @patch("src.ingestion.rss_reader.requests.get")
     def test_ingestion_is_idempotent_for_unchanged_entries(self, get: Mock) -> None:
         get.return_value = self.response
 
-        self.assertEqual(ingest_rss_sources(self.connection), 1)
-        self.assertEqual(ingest_rss_sources(self.connection), 0)
-        self.assertEqual(self.connection.execute("SELECT count(*) FROM documents").fetchone()[0], 1)
-        self.assertEqual(self.connection.execute("SELECT count(*) FROM document_versions").fetchone()[0], 1)
-        self.assertEqual(self.connection.execute("SELECT count(*) FROM document_change_events").fetchone()[0], 1)
+        self.assertEqual(ingest_rss_sources(self._connection_factory), 1)
+        self.assertEqual(ingest_rss_sources(self._connection_factory), 0)
+        self.assertEqual(self.connection.execute("SELECT count(*) FROM Documents").fetchone()[0], 1)
+        self.assertEqual(self.connection.execute("SELECT count(*) FROM DocumentVersions").fetchone()[0], 1)
+        self.assertEqual(self.connection.execute("SELECT count(*) FROM DocumentChangeEvents").fetchone()[0], 1)
 
     @patch("src.ingestion.rss_reader.requests.get")
     def test_changed_entry_creates_a_new_version(self, get: Mock) -> None:
         get.return_value = self.response
-        self.assertEqual(ingest_rss_sources(self.connection), 1)
+        self.assertEqual(ingest_rss_sources(self._connection_factory), 1)
 
         changed_response = Mock()
         changed_response.headers = {}
         changed_response.content = RSS.replace(b"A new <b>vehicle-to-grid</b> pilot.", b"An expanded <b>vehicle-to-grid</b> pilot.")
         get.return_value = changed_response
 
-        self.assertEqual(ingest_rss_sources(self.connection), 1)
+        self.assertEqual(ingest_rss_sources(self._connection_factory), 1)
         versions = self.connection.execute(
-            "SELECT version, supersedes_version, status FROM document_versions ORDER BY version"
+            "SELECT Version, SupersedesVersion, Status FROM DocumentVersions ORDER BY Version"
         ).fetchall()
         self.assertEqual(versions, [(1, None, "superseded"), (2, 1, "active")])
         events = self.connection.execute(
-            "SELECT change_kind, from_version, to_version FROM document_change_events ORDER BY event_id"
+            "SELECT ChangeKind, FromVersion, ToVersion FROM DocumentChangeEvents ORDER BY EventId"
         ).fetchall()
         self.assertEqual(events, [("created", None, 1), ("updated", 1, 2)])
 
     @patch("src.ingestion.rss_reader.requests.get")
     def test_reingesting_withdrawn_content_restores_it(self, get: Mock) -> None:
         get.return_value = self.response
-        self.assertEqual(ingest_rss_sources(self.connection), 1)
-        self.connection.execute("UPDATE document_versions SET status = 'withdrawn'")
+        self.assertEqual(ingest_rss_sources(self._connection_factory), 1)
+        self.connection.execute("UPDATE DocumentVersions SET Status = 'withdrawn'")
+        self.connection.commit()
 
-        self.assertEqual(ingest_rss_sources(self.connection), 1)
+        self.assertEqual(ingest_rss_sources(self._connection_factory), 1)
         events = self.connection.execute(
-            "SELECT change_kind, from_version, to_version FROM document_change_events ORDER BY event_id"
+            "SELECT ChangeKind, FromVersion, ToVersion FROM DocumentChangeEvents ORDER BY EventId"
         ).fetchall()
         self.assertEqual(events, [("created", None, 1), ("restored", 1, 2)])
         self.assertEqual(
             self.connection.execute(
-                "SELECT version, status FROM document_versions ORDER BY version"
+                "SELECT Version, Status FROM DocumentVersions ORDER BY Version"
             ).fetchall(),
             [(1, "withdrawn"), (2, "active")],
         )
