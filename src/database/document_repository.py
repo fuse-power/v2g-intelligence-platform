@@ -144,7 +144,7 @@ def store_document_version(
 
     version = (latest_version or 0) + 1
     version_record = DocumentVersion(
-        doc_id=doc_id,
+        document_id=doc_id,
         version=version,
         supersedes_version=latest_version,
         published_at=document.published_date or retrieved_at,
@@ -182,7 +182,7 @@ def store_document_version(
         )
 
     version_parameters: tuple[object, ...] = (
-        version_record.doc_id,
+        version_record.document_id,
         version_record.version,
         version_record.supersedes_version,
         version_record.published_at,
