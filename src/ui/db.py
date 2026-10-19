@@ -1,4 +1,4 @@
-"""Read-only SQLite helpers for the V2G Streamlit UI (Schema v2)."""
+"""Read-only SQLite helpers for the V2G Streamlit UI (Schema v3)."""
 
 from __future__ import annotations
 
@@ -30,10 +30,9 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     if not p.is_file():
         raise FileNotFoundError(
             f"SQLite database not found at {p}. "
-            "Place Schema v2 mock data at src/database/data/v2g.sqlite3 "
+            "Place Schema v3 mock data at src/database/data/v2g.sqlite3 "
             "or set DATABASE_PATH."
         )
-    # URI mode=ro avoids accidental writes from the UI.
     uri = p.as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True)
     conn.row_factory = sqlite3.Row
@@ -70,6 +69,7 @@ def get_kpis() -> dict[str, int]:
         "sources": int(fetch_scalar("SELECT COUNT(*) AS n FROM sources")),
         "documents": int(fetch_scalar("SELECT COUNT(*) AS n FROM documents")),
         "versions": int(fetch_scalar("SELECT COUNT(*) AS n FROM document_versions")),
+        "endpoints": int(fetch_scalar("SELECT COUNT(*) AS n FROM source_endpoints")),
         "time_sensitive": int(
             fetch_scalar(
                 "SELECT COUNT(*) AS n FROM documents WHERE is_time_sensitive = 1"
@@ -93,28 +93,27 @@ def docs_by_jurisdiction() -> list[dict[str, Any]]:
         SELECT
             j.name AS label,
             j.jurisdiction_id,
+            j.jurisdiction_code,
             COUNT(*) AS count
         FROM v_document_current c
         JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
-        GROUP BY j.jurisdiction_id, j.name
+        GROUP BY j.jurisdiction_id, j.jurisdiction_code, j.name
         ORDER BY count DESC, j.name ASC
         """
     )
 
 
-def docs_by_content_category() -> list[dict[str, Any]]:
-    """Active-version counts by content category (NULL → Uncategorized)."""
+def docs_by_document_type() -> list[dict[str, Any]]:
+    """Active-document counts by document_type."""
     return fetch_all(
         """
         SELECT
-            COALESCE(cc.name, 'Uncategorized') AS label,
-            c.content_category_id AS category_id,
+            c.document_type AS label,
+            c.document_type AS document_type,
             COUNT(*) AS count
         FROM v_document_current c
-        LEFT JOIN content_categories cc
-            ON cc.category_id = c.content_category_id
-        GROUP BY c.content_category_id, cc.name
-        ORDER BY count DESC, label ASC
+        GROUP BY c.document_type
+        ORDER BY count DESC, c.document_type ASC
         """
     )
 
@@ -146,21 +145,26 @@ def list_sources() -> list[dict[str, Any]]:
         """
         SELECT
             s.source_id,
+            s.source_code,
             s.organization,
             s.discovery_url,
             s.rank,
             s.selected_for_mvp,
-            s.fetch_method,
             s.resource_area,
             s.owner,
             j.name AS jurisdiction_name,
             j.jurisdiction_id,
-            sc.name AS source_category_name
+            j.jurisdiction_code,
+            sc.name AS source_category_name,
+            (
+                SELECT COUNT(*) FROM source_endpoints e
+                WHERE e.source_id = s.source_id AND e.is_active = 1
+            ) AS active_endpoints
         FROM sources s
         JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
         LEFT JOIN source_categories sc
             ON sc.source_category_id = s.source_category_id
-        ORDER BY s.rank ASC, s.source_id ASC
+        ORDER BY s.rank ASC, s.source_code ASC
         """
     )
 
@@ -168,32 +172,33 @@ def list_sources() -> list[dict[str, Any]]:
 def list_jurisdictions() -> list[dict[str, Any]]:
     return fetch_all(
         """
-        SELECT jurisdiction_id, name
+        SELECT jurisdiction_id, jurisdiction_code, name
         FROM jurisdictions
         ORDER BY name
         """
     )
 
 
-def list_content_categories() -> list[dict[str, Any]]:
-    return fetch_all(
+def list_document_types() -> list[str]:
+    rows = fetch_all(
         """
-        SELECT category_id, name
-        FROM content_categories
-        ORDER BY name
+        SELECT DISTINCT document_type
+        FROM documents
+        ORDER BY document_type
         """
     )
+    return [r["document_type"] for r in rows]
 
 
-def list_source_ids() -> list[str]:
-    rows = fetch_all("SELECT source_id FROM sources ORDER BY source_id")
-    return [r["source_id"] for r in rows]
+def list_source_codes() -> list[str]:
+    rows = fetch_all("SELECT source_code FROM sources ORDER BY source_code")
+    return [r["source_code"] for r in rows]
 
 
 def list_documents(
-    source_id: Optional[str] = None,
-    jurisdiction_id: Optional[str] = None,
-    content_category_id: Optional[str] = None,
+    source_code: Optional[str] = None,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
     search: Optional[str] = None,
     time_sensitive_only: bool = False,
 ) -> list[dict[str, Any]]:
@@ -201,51 +206,52 @@ def list_documents(
     clauses: list[str] = []
     params: list[Any] = []
 
-    if source_id:
-        clauses.append("c.source_id = ?")
-        params.append(source_id)
-    if jurisdiction_id:
+    if source_code:
+        clauses.append("c.source_code = ?")
+        params.append(source_code)
+    if jurisdiction_id is not None:
         clauses.append("c.jurisdiction_id = ?")
-        params.append(jurisdiction_id)
-    if content_category_id:
-        clauses.append("c.content_category_id = ?")
-        params.append(content_category_id)
+        params.append(int(jurisdiction_id))
+    if document_type:
+        clauses.append("c.document_type = ?")
+        params.append(document_type)
     if time_sensitive_only:
         clauses.append("c.is_time_sensitive = 1")
     if search:
         q = f"%{search.strip()}%"
         clauses.append(
-            "(c.title LIKE ? OR c.doc_id LIKE ? OR c.publisher LIKE ? "
-            "OR c.source_id LIKE ?)"
+            "(c.title LIKE ? OR c.doc_code LIKE ? OR c.publisher LIKE ? "
+            "OR c.source_code LIKE ? OR CAST(c.document_id AS TEXT) LIKE ?)"
         )
-        params.extend([q, q, q, q])
+        params.extend([q, q, q, q, q])
 
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
 
     return fetch_all(
         f"""
         SELECT
-            c.doc_id,
+            c.document_id,
+            c.doc_code,
             c.source_id,
+            c.source_code,
+            c.endpoint_id,
             c.title,
             c.publisher,
             c.canonical_url,
             c.jurisdiction_id,
             j.name AS jurisdiction_name,
+            j.jurisdiction_code,
+            c.document_type,
+            c.blob_storage_path,
             c.current_version,
             c.status,
             c.published_at,
             c.retrieved_at,
             c.valid_from,
             c.valid_to,
-            c.content_category_id,
-            cc.name AS content_category_name,
-            c.student_category,
             c.is_time_sensitive
         FROM v_document_current c
         JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
-        LEFT JOIN content_categories cc
-            ON cc.category_id = c.content_category_id
         {where}
         ORDER BY c.title ASC
         """,
@@ -253,19 +259,29 @@ def list_documents(
     )
 
 
-def get_document_detail(doc_id: str) -> Optional[dict[str, Any]]:
-    """Active version detail including raw_text and tags."""
+def get_document_detail(document_id: int) -> Optional[dict[str, Any]]:
+    """Active version detail including raw_text, tags, and endpoint provenance."""
     row = fetch_one(
         """
         SELECT
-            c.doc_id,
+            c.document_id,
+            c.doc_code,
             c.source_id,
+            c.source_code,
             s.organization AS source_organization,
+            c.endpoint_id,
+            e.endpoint_name,
+            e.url AS endpoint_url,
+            e.ingestion_method,
+            e.content_type AS endpoint_content_type,
             c.title,
             c.publisher,
             c.canonical_url,
             c.jurisdiction_id,
             j.name AS jurisdiction_name,
+            j.jurisdiction_code,
+            c.document_type,
+            c.blob_storage_path,
             c.current_version,
             c.status,
             c.published_at,
@@ -273,38 +289,235 @@ def get_document_detail(doc_id: str) -> Optional[dict[str, Any]]:
             c.valid_from,
             c.valid_to,
             c.content_hash,
-            c.content_category_id,
-            cc.name AS content_category_name,
-            c.student_category,
             c.is_time_sensitive,
-            d.content_type,
             d.language,
             v.raw_text,
             v.notes AS version_notes
         FROM v_document_current c
-        JOIN documents d ON d.doc_id = c.doc_id
+        JOIN documents d ON d.document_id = c.document_id
         JOIN document_versions v
-          ON v.doc_id = c.doc_id AND v.version = c.current_version
+          ON v.document_id = c.document_id AND v.version = c.current_version
         JOIN sources s ON s.source_id = c.source_id
+        JOIN source_endpoints e ON e.endpoint_id = c.endpoint_id
         JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
-        LEFT JOIN content_categories cc
-            ON cc.category_id = c.content_category_id
-        WHERE c.doc_id = ?
+        WHERE c.document_id = ?
         """,
-        (doc_id,),
+        (int(document_id),),
     )
     return row
 
 
-def get_document_tags(doc_id: str, version: int) -> list[str]:
+def get_document_tags(document_id: int, version: int) -> list[str]:
     rows = fetch_all(
         """
         SELECT t.tag
         FROM document_version_tags dvt
         JOIN tags t ON t.tag_id = dvt.tag_id
-        WHERE dvt.doc_id = ? AND dvt.version = ?
+        WHERE dvt.document_id = ? AND dvt.version = ?
         ORDER BY t.tag
         """,
-        (doc_id, version),
+        (int(document_id), int(version)),
     )
     return [r["tag"] for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# Ask / citations (Task 5 stub; Task 4 swaps retrieve_or_stub)
+# ---------------------------------------------------------------------------
+
+
+def list_stub_citations(
+    query: Optional[str] = None,
+    jurisdiction_id: Optional[int] = None,
+    as_of: Optional[str] = None,
+    limit: int = 5,
+) -> list[dict[str, Any]]:
+    """
+    Schema v3 citation rows for the Ask page.
+
+    Filters by optional jurisdiction and as-of date (valid_from / valid_to).
+    Soft-matches query tokens against title / publisher / doc_code / tags.
+    Sorted by published_at desc for the stub (relevance later).
+    """
+    clauses: list[str] = []
+    params: list[Any] = []
+
+    if jurisdiction_id is not None:
+        clauses.append("c.jurisdiction_id = ?")
+        params.append(int(jurisdiction_id))
+
+    if as_of:
+        clauses.append("(c.valid_from IS NULL OR date(c.valid_from) <= date(?))")
+        params.append(as_of)
+        clauses.append("(c.valid_to IS NULL OR date(c.valid_to) >= date(?))")
+        params.append(as_of)
+
+    tokens: list[str] = []
+    if query:
+        tokens = [t for t in query.strip().split() if len(t) >= 3][:6]
+        if tokens:
+            token_parts: list[str] = []
+            for tok in tokens:
+                like = f"%{tok}%"
+                token_parts.append(
+                    "("
+                    "c.title LIKE ? OR c.publisher LIKE ? OR c.doc_code LIKE ? "
+                    "OR c.source_code LIKE ? OR c.document_type LIKE ? OR EXISTS ("
+                    "  SELECT 1 FROM document_version_tags dvt "
+                    "  JOIN tags t ON t.tag_id = dvt.tag_id "
+                    "  WHERE dvt.document_id = c.document_id "
+                    "    AND dvt.version = c.current_version "
+                    "    AND t.tag LIKE ?"
+                    ")"
+                    ")"
+                )
+                params.extend([like, like, like, like, like, like])
+            clauses.append("(" + " OR ".join(token_parts) + ")")
+
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    lim = max(1, min(int(limit), 20))
+
+    rows = fetch_all(
+        f"""
+        SELECT
+            c.document_id,
+            c.doc_code,
+            c.source_id,
+            c.source_code,
+            c.endpoint_id,
+            c.title,
+            c.publisher,
+            c.canonical_url,
+            c.jurisdiction_id,
+            j.name AS jurisdiction_name,
+            j.jurisdiction_code,
+            c.document_type,
+            c.blob_storage_path,
+            c.current_version AS version,
+            c.status,
+            c.published_at,
+            c.retrieved_at,
+            c.valid_from,
+            c.valid_to,
+            c.is_time_sensitive
+        FROM v_document_current c
+        JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        {where}
+        ORDER BY c.published_at DESC, c.title ASC
+        LIMIT ?
+        """,
+        tuple(params + [lim]),
+    )
+
+    if not rows and tokens:
+        return list_stub_citations(
+            query=None,
+            jurisdiction_id=jurisdiction_id,
+            as_of=as_of,
+            limit=limit,
+        )
+
+    for i, row in enumerate(rows, start=1):
+        row["cite_n"] = i
+        tags = get_document_tags(int(row["document_id"]), int(row["version"]))
+        row["tags"] = tags
+        cats: list[str] = []
+        if row.get("document_type"):
+            cats.append(str(row["document_type"]))
+        row["categories"] = cats
+        row["excerpt"] = _excerpt_for_doc(int(row["document_id"]), int(row["version"]))
+
+    return rows
+
+
+def _excerpt_for_doc(document_id: int, version: int, max_chars: int = 220) -> str:
+    """Short skimmable snippet from active raw_text (Ask source rows)."""
+    row = fetch_one(
+        """
+        SELECT raw_text
+        FROM document_versions
+        WHERE document_id = ? AND version = ?
+        """,
+        (int(document_id), int(version)),
+    )
+    if not row:
+        return ""
+    text = (row.get("raw_text") or "").strip()
+    if not text:
+        return ""
+    flat = " ".join(text.split())
+    if len(flat) <= max_chars:
+        return flat
+    cut = flat[: max_chars - 1].rsplit(" ", 1)[0]
+    return cut.rstrip(".,;:") + "…"
+
+
+def _stub_answer_with_inline_cites(
+    query: str, sources: list[dict[str, Any]]
+) -> str:
+    """
+    Plant inline [n] markers in stub prose so Ask can render .v2g-cite spans.
+
+    Task 4 RAG should keep the same marker convention in answer text.
+    """
+    n = len(sources)
+    if n == 0:
+        return (
+            "RAG is not connected yet (Task 4). No documents in the mock Schema "
+            "v3 corpus matched your question and filters. Broaden jurisdiction "
+            "or clear the as-of filter, then try again."
+        )
+
+    lines: list[str] = [
+        "RAG is not connected yet (Task 4). Until retrieval lands, here is a "
+        "provisional reading of the mock Schema v3 corpus for your question "
+        f"({n} source{'s' if n != 1 else ''}):"
+    ]
+    for src in sources:
+        cite = int(src.get("cite_n") or 0)
+        title = str(src.get("title") or "Untitled").strip()
+        juris = str(
+            src.get("jurisdiction_name") or src.get("jurisdiction_code") or "—"
+        ).strip()
+        publisher = str(src.get("publisher") or "—").strip()
+        lines.append(
+            f"{title} ({publisher}, {juris}) is a dated match from the mock "
+            f"corpus [{cite}]."
+        )
+    lines.append(
+        "Inspect the Sources list below for published / retrieved / validity "
+        "windows, then open any row in Documents for full TimelyRAG metadata."
+    )
+    q = (query or "").strip()
+    if q:
+        lines.append(f'Question received: “{q}”.')
+    return " ".join(lines)
+
+
+def retrieve_or_stub(
+    query: str,
+    *,
+    jurisdiction_id: Optional[int] = None,
+    as_of: Optional[str] = None,
+    limit: int = 5,
+) -> dict[str, Any]:
+    """
+    Seam for Task 4 RAG.
+
+    Today: stub answer with inline [n] markers + real Schema v3 citation rows
+    (including short excerpts) from mock SQLite.
+    Later: swap body to call the retriever; keep the same return shape.
+    """
+    sources = list_stub_citations(
+        query=query,
+        jurisdiction_id=jurisdiction_id,
+        as_of=as_of,
+        limit=limit,
+    )
+    answer = _stub_answer_with_inline_cites(query, sources)
+    return {
+        "mode": "stub",
+        "answer": answer,
+        "sources": sources,
+        "query": query,
+    }

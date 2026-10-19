@@ -1,4 +1,4 @@
-"""Sources page — starter sources with jurisdiction and site category."""
+"""Sources page — starter sources with jurisdiction, site category, endpoints."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from theme import bootstrap, page_header, render_db_error
 bootstrap("V2G · Sources")
 page_header(
     "Sources",
-    "Starter sources with jurisdiction and site category (Schema v2 <code>sources</code>).",
+    "Approved publishers with jurisdiction, site category, and active ingest endpoints.",
 )
 
 try:
@@ -31,18 +31,19 @@ c3.metric("Jurisdictions", len({r["jurisdiction_name"] for r in rows}))
 
 search = st.text_input(
     "Search sources",
-    placeholder="Filter by source id, organization, jurisdiction…",
+    placeholder="Filter by source code, organization, jurisdiction…",
 )
 
 display = [
     {
-        "Source": r["source_id"],
+        "Code": r["source_code"],
+        "ID": r["source_id"],
         "Organization": r["organization"],
         "Jurisdiction": r["jurisdiction_name"],
         "Category": r["source_category_name"] or "—",
         "Rank": r["rank"],
         "MVP": "Yes" if r["selected_for_mvp"] else "No",
-        "Fetch": r["fetch_method"] or "—",
+        "Active endpoints": r["active_endpoints"],
         "Discovery URL": r["discovery_url"],
     }
     for r in rows
@@ -59,5 +60,5 @@ if search.strip():
 if df.empty:
     st.info("No sources match this search.")
 else:
-    st.caption(f"{len(df)} source(s)")
+    st.caption(f"{len(df)} source(s) · ingest methods live on endpoints (Schema v3)")
     st.dataframe(df, use_container_width=True, hide_index=True)

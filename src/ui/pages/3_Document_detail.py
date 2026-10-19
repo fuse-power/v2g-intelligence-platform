@@ -1,4 +1,4 @@
-"""Document detail — metadata, TimelyRAG dates, tags, scrollable raw_text."""
+"""Document detail — metadata, TimelyRAG dates, tags, endpoint, scrollable raw_text."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from theme import bootstrap, page_header, render_db_error
 bootstrap("V2G · Document detail")
 page_header(
     "Document detail",
-    "Active version text, tags, and TimelyRAG validity dates.",
+    "Active version text, endpoint provenance, tags, and TimelyRAG validity dates.",
 )
 
 try:
@@ -23,26 +23,32 @@ if not all_docs:
     st.info("No documents in the database yet.")
     st.stop()
 
-doc_ids = [d["doc_id"] for d in all_docs]
-titles = {d["doc_id"]: d["title"] for d in all_docs}
-labels = [f"{d['doc_id']} — {d['title']}" for d in all_docs]
-label_by_id = dict(zip(doc_ids, labels))
+doc_ids = [int(d["document_id"]) for d in all_docs]
+labels = {
+    int(d["document_id"]): f"{d['document_id']} — {d['doc_code']} — {d['title']}"
+    for d in all_docs
+}
+label_list = [labels[i] for i in doc_ids]
 
-default = st.session_state.get("selected_doc_id", doc_ids[0])
+raw_default = st.session_state.get("selected_doc_id", doc_ids[0])
+try:
+    default = int(raw_default)
+except (TypeError, ValueError):
+    default = doc_ids[0]
 if default not in doc_ids:
     default = doc_ids[0]
 
 chosen_label = st.selectbox(
     "Document",
-    labels,
-    index=labels.index(label_by_id[default]),
+    label_list,
+    index=doc_ids.index(default),
 )
-doc_id = chosen_label.split(" — ", 1)[0]
-st.session_state["selected_doc_id"] = doc_id
+document_id = int(chosen_label.split(" — ", 1)[0])
+st.session_state["selected_doc_id"] = document_id
 
 try:
     with st.spinner("Loading document…"):
-        detail = get_document_detail(doc_id)
+        detail = get_document_detail(document_id)
 except Exception as exc:  # noqa: BLE001
     render_db_error(exc)
 
@@ -50,26 +56,30 @@ if not detail:
     st.warning("No active version for this document.")
     st.stop()
 
-tags = get_document_tags(doc_id, int(detail["current_version"]))
+tags = get_document_tags(document_id, int(detail["current_version"]))
 
 st.subheader(detail["title"])
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Version", detail["current_version"])
 m2.metric("Status", detail["status"])
-m3.metric("Category", detail["content_category_name"] or "—")
+m3.metric("Document type", detail["document_type"] or "—")
 m4.metric("Time-sensitive", "Yes" if detail["is_time_sensitive"] else "No")
 
 meta_l, meta_r = st.columns(2)
 with meta_l:
+    blob = detail.get("blob_storage_path") or "—"
     st.markdown(
         f"""
 | Field | Value |
 | --- | --- |
-| **Doc ID** | `{detail['doc_id']}` |
-| **Source** | `{detail['source_id']}` — {detail['source_organization']} |
+| **Document ID** | `{detail['document_id']}` |
+| **Doc code** | `{detail['doc_code']}` |
+| **Source** | `{detail['source_code']}` — {detail['source_organization']} |
 | **Publisher** | {detail['publisher']} |
 | **Jurisdiction** | {detail['jurisdiction_name']} |
-| **Content type** | {detail.get('content_type') or '—'} |
+| **Endpoint** | `{detail['endpoint_id']}` — {detail.get('endpoint_name') or '—'} |
+| **Ingestion** | {detail.get('ingestion_method') or '—'} · {detail.get('endpoint_content_type') or '—'} |
+| **Blob path** | `{blob}` |
 | **Language** | {detail.get('language') or '—'} |
         """
     )
@@ -96,8 +106,6 @@ if tags:
 else:
     st.caption("No tags on this version.")
 
-if detail.get("student_category"):
-    st.caption(f"Student category: {detail['student_category']}")
 if detail.get("version_notes"):
     st.caption(f"Version notes: {detail['version_notes']}")
 

@@ -6,64 +6,61 @@ import pandas as pd
 import streamlit as st
 
 from db import (
-    list_content_categories,
+    list_document_types,
     list_documents,
     list_jurisdictions,
-    list_source_ids,
+    list_source_codes,
 )
 from theme import bootstrap, page_header, render_db_error
 
 bootstrap("V2G · Documents")
 page_header(
     "Documents",
-    "Active versions from <code>v_document_current</code>. "
-    "Search, filter, then open detail.",
+    "Search and filter active Schema v3 versions, then open detail for TimelyRAG provenance.",
 )
 
 try:
     with st.spinner("Loading filters…"):
-        source_ids = ["(all)"] + list_source_ids()
+        source_codes = ["(all)"] + list_source_codes()
         jurisdictions = list_jurisdictions()
-        categories = list_content_categories()
+        doc_types = ["(all)"] + list_document_types()
 except Exception as exc:  # noqa: BLE001
     render_db_error(exc)
 
-f1, f2, f3, f4 = st.columns([1.2, 1.4, 1.4, 1])
+f1, f2, f3, f4 = st.columns([1.2, 1.4, 1.2, 1])
 with f1:
-    source_sel = st.selectbox("Source", source_ids)
+    source_sel = st.selectbox("Source", source_codes)
 with f2:
     juris_labels = ["(all)"] + [
-        f"{j['name']} ({j['jurisdiction_id']})" for j in jurisdictions
+        f"{j['name']} ({j['jurisdiction_code']})" for j in jurisdictions
     ]
     juris_sel = st.selectbox("Jurisdiction", juris_labels)
 with f3:
-    cat_labels = ["(all)"] + [c["name"] for c in categories]
-    cat_sel = st.selectbox("Content category", cat_labels)
+    type_sel = st.selectbox("Document type", doc_types)
 with f4:
     ts_only = st.checkbox("Time-sensitive only", value=False)
 
 search = st.text_input(
     "Search",
-    placeholder="Title, doc id, publisher, or source…",
+    placeholder="Title, doc code, publisher, or source…",
 )
 
-source_id = None if source_sel == "(all)" else source_sel
+source_code = None if source_sel == "(all)" else source_sel
 jurisdiction_id = None
 if juris_sel != "(all)":
-    jurisdiction_id = juris_sel.rsplit("(", 1)[-1].rstrip(")")
-content_category_id = None
-if cat_sel != "(all)":
-    content_category_id = next(
-        (c["category_id"] for c in categories if c["name"] == cat_sel),
+    code = juris_sel.rsplit("(", 1)[-1].rstrip(")")
+    jurisdiction_id = next(
+        (j["jurisdiction_id"] for j in jurisdictions if j["jurisdiction_code"] == code),
         None,
     )
+document_type = None if type_sel == "(all)" else type_sel
 
 try:
     with st.spinner("Loading documents…"):
         rows = list_documents(
-            source_id=source_id,
+            source_code=source_code,
             jurisdiction_id=jurisdiction_id,
-            content_category_id=content_category_id,
+            document_type=document_type,
             search=search or None,
             time_sensitive_only=ts_only,
         )
@@ -76,12 +73,14 @@ if not rows:
 
 display = [
     {
-        "Doc ID": r["doc_id"],
+        "ID": r["document_id"],
+        "Doc code": r["doc_code"],
         "Title": r["title"],
-        "Source": r["source_id"],
+        "Source": r["source_code"],
         "Publisher": r["publisher"],
         "Jurisdiction": r["jurisdiction_name"],
-        "Category": r["content_category_name"] or "—",
+        "Type": r["document_type"],
+        "Endpoint": r["endpoint_id"],
         "Version": r["current_version"],
         "Time-sensitive": "Yes" if r["is_time_sensitive"] else "No",
         "Published": r["published_at"],
@@ -92,7 +91,6 @@ display = [
 df = pd.DataFrame(display)
 st.caption(f"{len(df)} document(s)")
 
-# Interactive selection: highlight a row, then open detail.
 event = st.dataframe(
     df,
     use_container_width=True,
@@ -102,7 +100,7 @@ event = st.dataframe(
     key="docs_table",
 )
 
-doc_ids = [r["doc_id"] for r in rows]
+doc_ids = [int(r["document_id"]) for r in rows]
 selected_from_table = None
 try:
     sel_rows = event.selection.rows  # type: ignore[attr-defined]
@@ -111,20 +109,26 @@ try:
 except Exception:  # noqa: BLE001 — older Streamlit without selection API
     selected_from_table = None
 
-default_pick = (
-    selected_from_table
-    or st.session_state.get("selected_doc_id")
-    or doc_ids[0]
-)
+raw_default = st.session_state.get("selected_doc_id")
+try:
+    default_pick = selected_from_table or (
+        int(raw_default) if raw_default is not None else None
+    )
+except (TypeError, ValueError):
+    default_pick = None
 if default_pick not in doc_ids:
     default_pick = doc_ids[0]
 
-pick = st.selectbox(
+labels = {int(r["document_id"]): f"{r['document_id']} — {r['doc_code']}" for r in rows}
+label_list = [labels[i] for i in doc_ids]
+
+pick_label = st.selectbox(
     "Open detail for",
-    doc_ids,
+    label_list,
     index=doc_ids.index(default_pick),
     key="doc_pick",
 )
+pick = int(pick_label.split(" — ", 1)[0])
 
 col_a, col_b = st.columns([1, 4])
 with col_a:
@@ -132,4 +136,4 @@ with col_a:
         st.session_state["selected_doc_id"] = pick
         st.switch_page("pages/3_Document_detail.py")
 with col_b:
-    st.caption("Select a table row or choose a Doc ID, then open detail.")
+    st.caption("Select a table row or choose a document, then open detail.")
