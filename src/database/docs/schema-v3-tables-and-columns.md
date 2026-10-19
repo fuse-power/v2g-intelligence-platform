@@ -1,6 +1,6 @@
-# V2G Intelligence Platform / TimelyRAG Schema v3 — Reference
+# Sources, Editions, Citations
 
-**Tables and columns**
+**TimelyRAG Schema v3 for the V2G Intelligence Platform — tables and columns**
 
 ## Purpose
 

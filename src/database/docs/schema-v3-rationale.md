@@ -1,6 +1,6 @@
-# V2G Intelligence Platform / TimelyRAG Schema v3 — Rationale
+# Why Each Piece of the Store Exists
 
-**Why each table and column exists**
+**TimelyRAG Schema v3 — design reasons for tables and columns**
 
 Companion to [schema-v3-tables-and-columns.md](./schema-v3-tables-and-columns.md), which defines types and constraints. This document states the design reason for each object.
 
