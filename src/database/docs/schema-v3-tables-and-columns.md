@@ -8,27 +8,6 @@ This document describes the Schema v3 relational store for the V2G Intelligence 
 
 ---
 
-## Design decisions
-
-| # | Decision | Detail |
-| --- | --- | --- |
-| 1 | Integer surrogate keys | All primary and foreign keys are `INTEGER`. Human-readable codes (`source_code`, `doc_code`, `jurisdiction_code`, `source_category_code`) remain **UNIQUE** alternate keys for citations and UI. |
-| 2 | No `content_categories` table | Publisher site-type is expressed through expanded **`source_categories`** descriptions. Page kind is **`documents.document_type`** (`article` \| `news` \| `event` \| `policy`). Fine-grained labels formerly stored in `student_category` migrate to **tags**. |
-| 3 | Required `endpoint_id` | A source may expose multiple ingest URLs via **`source_endpoints`**. Every document references an endpoint (`endpoint_id` NOT NULL). |
-| 4 | TimelyRAG on versions | `retrieved_at`, `valid_from`, and `valid_to` remain on **`document_versions`**. |
-
-### Migration of former signals
-
-| Former signal | Location in Schema v3 |
-| --- | --- |
-| Funding / news / standards / regulation shelves | `source_categories.description` (publisher role); `documents.document_type` (page kind) |
-| Edition-level shelf changes | Tags on the new edition; `document_type` remains on the document |
-| `student_category` free labels | `tags` / `document_version_tags` (optional short note on the version) |
-
-UI filters use **document type**, **source category**, **jurisdiction**, and **tags**.
-
----
-
 ## Naming conventions
 
 DDL identifiers use **snake_case**. Application-facing names map as follows:
