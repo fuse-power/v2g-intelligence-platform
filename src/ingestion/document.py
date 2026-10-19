@@ -14,7 +14,7 @@ class Document:
 
 @dataclass
 class DocumentVersion:
-    doc_id: int
+    document_id: int
     version: int
     supersedes_version: int | None
     published_at: str

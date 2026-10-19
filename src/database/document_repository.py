@@ -54,6 +54,7 @@ def store_document_version(
     last_modified_http: str | None = None,
     classification_confidence: float | None = None,
     notes: str | None = None,
+    blob_storage_path: str | None = None,
 ) -> bool:
     """Persist a document and its new version, without committing the transaction."""
     if document.document_type not in {"article", "news", "event", "policy"}:
@@ -94,13 +95,15 @@ def store_document_version(
             connection,
             """
             UPDATE Documents
-            SET Title = ?, Publisher = ?, UpdatedAt = ?
+            SET Title = ?, Publisher = ?, UpdatedAt = ?,
+                BlobStoragePath = COALESCE(?, BlobStoragePath)
             WHERE DocumentId = ?
             """,
             (
                 document.title,
                 document.publisher,
                 retrieved_at,
+                blob_storage_path,
                 doc_id,
             ),
         )
@@ -110,9 +113,9 @@ def store_document_version(
             """
             INSERT INTO Documents (
                 DocCode, EndpointId, CanonicalUrl, Title, Publisher, DocumentType,
-                CreatedAt, UpdatedAt
+                BlobStoragePath, CreatedAt, UpdatedAt
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 doc_code,
@@ -121,6 +124,7 @@ def store_document_version(
                 document.title,
                 document.publisher,
                 document.document_type,
+                blob_storage_path,
                 retrieved_at,
                 retrieved_at,
             ),
@@ -144,7 +148,7 @@ def store_document_version(
 
     version = (latest_version or 0) + 1
     version_record = DocumentVersion(
-        doc_id=doc_id,
+        document_id=doc_id,
         version=version,
         supersedes_version=latest_version,
         published_at=document.published_date or retrieved_at,
@@ -182,7 +186,7 @@ def store_document_version(
         )
 
     version_parameters: tuple[object, ...] = (
-        version_record.doc_id,
+        version_record.document_id,
         version_record.version,
         version_record.supersedes_version,
         version_record.published_at,

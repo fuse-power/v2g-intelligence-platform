@@ -5,3 +5,4 @@ pyyaml
 pyodbc
 azure-storage-blob
 pypdf
+fonttools
