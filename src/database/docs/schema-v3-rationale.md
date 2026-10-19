@@ -1,6 +1,6 @@
 # Why Each Piece of the Store Exists
 
-**TimelyRAG Schema v3 — design reasons for tables and columns**
+**TimelyRAG schema — design reasons for tables and columns**
 
 Companion to [schema-v3-tables-and-columns.md](./schema-v3-tables-and-columns.md), which defines types and constraints. This document states the design reason for each object.
 
@@ -21,7 +21,7 @@ Funding, tariffs, and policy vary by geography. A fixed shelf of places keeps so
 
 ### `source_categories`
 
-The approved list mixes funders, utilities, associations, standards bodies, and news publishers. This table holds **publisher site-type**. Expanded `description` text covers what Schema v2 put in a separate content-categories table.
+The approved list mixes funders, utilities, associations, standards bodies, and news publishers. This table holds **publisher site-type**. Expanded `description` text covers what an earlier draft put in a separate content-categories table.
 
 | Column | Reason |
 | --- | --- |
@@ -67,7 +67,7 @@ Every citable page belongs to an approved public publisher. This table is the or
 
 ### `source_endpoints`
 
-One publisher may expose an RSS feed, a crawl page, and a manual PDF drop. Endpoints store URL, method, and payload shape. Every document must point at an endpoint so ingest path is always known. Schema v2 `fetch_method` on sources is removed.
+One publisher may expose an RSS feed, a crawl page, and a manual PDF drop. Endpoints store URL, method, and payload shape. Every document must point at an endpoint so ingest path is always known. An earlier `fetch_method` column on sources is removed.
 
 | Column | Reason |
 | --- | --- |
@@ -139,7 +139,7 @@ Append-only text editions with retrieve stamps and validity windows. Semanticall
 | `notes` | Operator notes on this edition. Optional. |
 | `created_at` | When the version row was inserted. |
 
-Schema v2 `content_category_id` and `student_category` are absent. Page kind is on `documents.document_type`; fine labels use tags.
+Earlier `content_category_id` and `student_category` columns are absent. Page kind is on `documents.document_type`; fine labels use tags.
 
 ### `document_version_tags`
 

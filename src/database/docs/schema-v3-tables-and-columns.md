@@ -1,10 +1,10 @@
 # Sources, Editions, Citations
 
-**TimelyRAG Schema v3 for the V2G Intelligence Platform — tables and columns**
+**TimelyRAG schema for the V2G Intelligence Platform — tables and columns**
 
 ## Purpose
 
-This document describes the Schema v3 relational store for the V2G Intelligence Platform. The store retains approved public sources, ingest endpoints, stable document identities, and append-only text editions so TimelyRAG can produce cited, time-aware answers. Structure and constraints are defined by the DDL; this guide is the human-readable companion.
+This document describes the relational store for the V2G Intelligence Platform. The store retains approved public sources, ingest endpoints, stable document identities, and append-only text editions so TimelyRAG can produce cited, time-aware answers. Structure and constraints are defined by the DDL; this guide is the human-readable companion.
 
 ---
 
@@ -37,7 +37,7 @@ Ingest is not modeled as one URL per organization. The same publisher may expose
 
 For manual PDFs: register the PDF (or hosting page) URL as an endpoint with `ingestion_method = 'manual_upload'`, then set `documents.blob_storage_path` when bytes are stored in Azure Blob.
 
-Schema v2 `fetch_method` on sources is removed; ingest method exists only on `source_endpoints`.
+An earlier `fetch_method` column on sources is removed; ingest method exists only on `source_endpoints`.
 
 ---
 
@@ -177,7 +177,7 @@ Notes:
 | `notes` | TEXT | | Operator notes |
 | `created_at` | TEXT | | Row insert timestamp |
 
-Removed relative to Schema v2: `content_category_id`, `student_category`.
+Removed from earlier drafts: `content_category_id`, `student_category`.
 
 ### `document_version_tags`
 
