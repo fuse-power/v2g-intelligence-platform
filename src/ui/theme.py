@@ -38,9 +38,9 @@ def inject_css() -> None:
         <style>
           .stApp {{
             background:
-              radial-gradient(1200px 600px at 10% -10%, rgba(20,184,166,0.14), transparent 55%),
-              radial-gradient(900px 500px at 100% 0%, rgba(15,23,42,0.07), transparent 50%),
-              linear-gradient(180deg, #F8FAFC 0%, #EEF2F6 100%);
+              radial-gradient(1200px 600px at 10% -10%, rgba(20,184,166,0.16), transparent 55%),
+              radial-gradient(900px 500px at 100% 0%, rgba(15,23,42,0.08), transparent 50%),
+              linear-gradient(165deg, #F1F5F9 0%, #E8EEF4 42%, #EDF7F5 100%);
           }}
           .block-container {{
             padding-top: 1.15rem;
@@ -64,13 +64,53 @@ def inject_css() -> None:
             color: {SLATE_600};
           }}
           section[data-testid="stSidebar"] {{
-            background: linear-gradient(180deg, #0F172A 0%, #134E4A 100%);
+            background:
+              radial-gradient(480px 280px at 20% -10%, rgba(20,184,166,0.28), transparent 60%),
+              radial-gradient(360px 220px at 110% 30%, rgba(15,118,110,0.22), transparent 55%),
+              linear-gradient(185deg, #0B1220 0%, #0F172A 42%, #134E4A 100%);
           }}
           section[data-testid="stSidebar"] * {{
             color: #E2E8F0 !important;
           }}
           section[data-testid="stSidebar"] a {{
             color: #99F6E4 !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stCaption"] {{
+            color: #94A3B8 !important;
+            line-height: 1.45;
+          }}
+          .v2g-dash-hero {{
+            margin: 0 0 1.35rem 0;
+            padding: 1.45rem 1.55rem 1.5rem 1.55rem;
+            border-radius: 10px;
+            background:
+              radial-gradient(700px 240px at 8% 0%, rgba(20,184,166,0.35), transparent 55%),
+              radial-gradient(520px 200px at 95% 20%, rgba(3,105,161,0.18), transparent 50%),
+              linear-gradient(135deg, #0F172A 0%, #134E4A 58%, #0F766E 100%);
+            color: #F8FAFC;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+          }}
+          .v2g-dash-hero .v2g-brand {{
+            color: #99F6E4;
+            margin-bottom: 0.45rem;
+          }}
+          .v2g-dash-hero-title {{
+            font-size: clamp(1.7rem, 3vw, 2.2rem);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.12;
+            margin: 0 0 0.45rem 0;
+            color: #F8FAFC;
+          }}
+          .v2g-dash-hero-title span {{
+            color: #5EEAD4;
+          }}
+          .v2g-dash-hero-sub {{
+            margin: 0;
+            max-width: 48ch;
+            color: #CBD5E1;
+            font-size: 1.02rem;
+            line-height: 1.45;
           }}
           /* Ask empty-state example buttons — plain, full-width, no pill soup */
           div[data-testid="stVerticalBlock"] > div:has(> div > button[kind="secondary"]) button {{
@@ -246,11 +286,13 @@ def inject_css() -> None:
 
 def sidebar_chrome() -> None:
     st.sidebar.markdown("### V2G Intelligence")
-    st.sidebar.caption("Task 5 · Schema v3 mock · read-only")
-    st.sidebar.markdown(f"`{default_db_path().name}`")
+    st.sidebar.caption(
+        "Knowledge dashboard for vehicle-to-grid standards and source documents."
+    )
+    st.sidebar.caption(f"Corpus file: {default_db_path().name}")
     st.sidebar.divider()
     st.sidebar.markdown(
-        "Ask uses the mock corpus only until Task 4 connects RAG. "
+        "Ask grounded questions against this corpus. "
         "Browse Dashboard, Sources, and Documents for evidence."
     )
 
@@ -267,16 +309,15 @@ def require_db() -> None:
     path = default_db_path()
     _brand_eyebrow()
     st.title("Database not found")
-    st.error("Schema v3 mock SQLite is missing")
+    st.error("Schema corpus SQLite file is missing")
     st.markdown(
         f"""
-The read-only database was not found at:
+The database was not found at:
 
 `{path}`
 
-**Fix:** copy `src/database/data/v2g.sqlite3` from the Task 1 kit into the
-repo, or set `DATABASE_PATH` to an absolute path. No secrets are required
-for local browse.
+**Fix:** place `src/database/data/v2g.sqlite3` in the repo, or set
+`DATABASE_PATH` to an absolute path. No secrets are required for local browse.
         """
     )
     st.stop()

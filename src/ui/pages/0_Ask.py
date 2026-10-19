@@ -17,7 +17,7 @@ import streamlit as st
 from db import list_jurisdictions, retrieve_or_stub
 from theme import bootstrap, page_header, render_db_error
 
-bootstrap("V2G · Ask")
+bootstrap("V2G Intelligence · Ask")
 
 # Spec examples: BC incentive eligibility, CA Rule 29, ON GIF evaluation
 EXAMPLE_QUESTIONS = [
@@ -172,7 +172,7 @@ def _render_sources(
     label = f"Sources ({n})"
     with st.expander(label, expanded=False):
         if not sources:
-            st.info("No matching documents in the mock corpus for these filters.")
+            st.info("No matching documents in the corpus for these filters.")
             return
         for src in sources:
             st.markdown(_source_row_html(src, as_of), unsafe_allow_html=True)
@@ -193,8 +193,8 @@ def _run_ask(
 ) -> None:
     st.session_state.ask_messages.append({"role": "user", "content": question})
     try:
-        with st.status("Retrieving from mock corpus…", expanded=True) as status:
-            status.write("Matching Schema v3 documents…")
+        with st.status("Retrieving from corpus…", expanded=True) as status:
+            status.write("Matching Schema documents…")
             result = retrieve_or_stub(
                 question,
                 jurisdiction_id=jurisdiction_id,
@@ -229,37 +229,41 @@ try:
 except Exception as exc:  # noqa: BLE001
     render_db_error(exc)
 
-st.sidebar.markdown("**Ask filters**")
-st.sidebar.caption("Scope the mock corpus before you ask.")
-juris_options = ["(any jurisdiction)"] + [
-    f"{j['name']} ({j['jurisdiction_code']})" for j in jurisdictions
+st.sidebar.markdown("**Ask Filters**")
+st.sidebar.caption("Scope the corpus before you ask.")
+juris_options = ["All"] + [
+    f"{j['name']} ({str(j['jurisdiction_code']).upper()})" for j in jurisdictions
 ]
 juris_sel = st.sidebar.selectbox("Jurisdiction", juris_options, key="ask_juris")
 as_of_val = st.sidebar.date_input(
-    "As-of date",
+    "As-Of Date",
     value=date.today(),
     key="ask_as_of",
     help="Keep documents whose validity window covers this date.",
 )
-use_as_of = st.sidebar.checkbox("Apply as-of filter", value=False, key="ask_use_as_of")
+use_as_of = st.sidebar.checkbox("Apply As-Of Filter", value=False, key="ask_use_as_of")
 
 jurisdiction_id: Optional[int] = None
-if juris_sel != "(any jurisdiction)":
+if juris_sel != "All":
     code = juris_sel.rsplit("(", 1)[-1].rstrip(")")
     jurisdiction_id = next(
-        (int(j["jurisdiction_id"]) for j in jurisdictions if j["jurisdiction_code"] == code),
+        (
+            int(j["jurisdiction_id"])
+            for j in jurisdictions
+            if str(j["jurisdiction_code"]).upper() == code.upper()
+        ),
         None,
     )
 as_of_str = _parse_as_of(as_of_val) if use_as_of else None
 
-if st.sidebar.button("New chat", use_container_width=True):
+if st.sidebar.button("New Chat", use_container_width=True):
     st.session_state.ask_messages = []
     st.session_state.ask_pending_q = None
     st.rerun()
 
 recent = _recent_questions()
 if recent:
-    st.sidebar.markdown("**Recent questions**")
+    st.sidebar.markdown("**Recent Questions**")
     st.sidebar.caption("Click to ask again with current filters.")
     for i, q in enumerate(recent):
         label = q if len(q) <= 72 else q[:69] + "…"

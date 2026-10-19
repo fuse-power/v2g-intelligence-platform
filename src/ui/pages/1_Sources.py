@@ -8,7 +8,7 @@ import streamlit as st
 from db import list_sources
 from theme import bootstrap, page_header, render_db_error
 
-bootstrap("V2G · Sources")
+bootstrap("V2G Intelligence · Sources")
 page_header(
     "Sources",
     "Approved publishers with jurisdiction, site category, and active ingest endpoints.",
@@ -26,11 +26,11 @@ if not rows:
 
 c1, c2, c3 = st.columns(3)
 c1.metric("Sources", len(rows))
-c2.metric("MVP selected", sum(1 for r in rows if r.get("selected_for_mvp")))
+c2.metric("MVP Selected", sum(1 for r in rows if r.get("selected_for_mvp")))
 c3.metric("Jurisdictions", len({r["jurisdiction_name"] for r in rows}))
 
 search = st.text_input(
-    "Search sources",
+    "Search Sources",
     placeholder="Filter by source code, organization, jurisdiction…",
 )
 
@@ -60,5 +60,5 @@ if search.strip():
 if df.empty:
     st.info("No sources match this search.")
 else:
-    st.caption(f"{len(df)} source(s) · ingest methods live on endpoints (Schema v3)")
+    st.caption(f"{len(df)} source(s); ingest methods live on endpoints")
     st.dataframe(df, use_container_width=True, hide_index=True)

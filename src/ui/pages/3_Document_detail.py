@@ -7,9 +7,9 @@ import streamlit as st
 from db import get_document_detail, get_document_tags, list_documents
 from theme import bootstrap, page_header, render_db_error
 
-bootstrap("V2G · Document detail")
+bootstrap("V2G Intelligence · Document Detail")
 page_header(
-    "Document detail",
+    "Document Detail",
     "Active version text, endpoint provenance, tags, and TimelyRAG validity dates.",
 )
 

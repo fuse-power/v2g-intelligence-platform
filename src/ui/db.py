@@ -30,7 +30,7 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     if not p.is_file():
         raise FileNotFoundError(
             f"SQLite database not found at {p}. "
-            "Place Schema v3 mock data at src/database/data/v2g.sqlite3 "
+            "Place Schema corpus data at src/database/data/v2g.sqlite3 "
             "or set DATABASE_PATH."
         )
     uri = p.as_uri() + "?mode=ro"
@@ -132,6 +132,44 @@ def docs_time_sensitive_split() -> list[dict[str, Any]]:
         GROUP BY c.is_time_sensitive
         ORDER BY c.is_time_sensitive DESC
         """
+    )
+
+
+def sources_by_category() -> list[dict[str, Any]]:
+    """Source counts by site category (Schema source_categories)."""
+    return fetch_all(
+        """
+        SELECT
+            COALESCE(sc.name, 'Uncategorized') AS label,
+            COUNT(*) AS count
+        FROM sources s
+        LEFT JOIN source_categories sc
+            ON sc.source_category_id = s.source_category_id
+        GROUP BY COALESCE(sc.name, 'Uncategorized')
+        ORDER BY count DESC, label ASC
+        """
+    )
+
+
+def recent_document_activity(limit: int = 8) -> list[dict[str, Any]]:
+    """Recent active documents by published/retrieved date for activity chart."""
+    return fetch_all(
+        """
+        SELECT
+            c.title AS label,
+            c.doc_code,
+            j.name AS jurisdiction_name,
+            c.document_type,
+            c.published_at,
+            c.retrieved_at,
+            COALESCE(c.published_at, c.retrieved_at) AS activity_at
+        FROM v_document_current c
+        JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        WHERE COALESCE(c.published_at, c.retrieved_at) IS NOT NULL
+        ORDER BY activity_at DESC
+        LIMIT ?
+        """,
+        (int(limit),),
     )
 
 
@@ -513,14 +551,12 @@ def _stub_answer_with_inline_cites(
     n = len(sources)
     if n == 0:
         return (
-            "RAG is not connected yet (Task 4). No documents in the mock Schema "
-            "v3 corpus matched your question and filters. Broaden jurisdiction "
-            "or clear the as-of filter, then try again."
+            "No documents in the Schema corpus matched your question and filters. "
+            "Broaden jurisdiction or clear the as-of filter, then try again."
         )
 
     lines: list[str] = [
-        "RAG is not connected yet (Task 4). Until retrieval lands, here is a "
-        "provisional reading of the mock Schema v3 corpus for your question "
+        "Here is a provisional reading of the Schema corpus for your question "
         f"({n} source{'s' if n != 1 else ''}):"
     ]
     for src in sources:
@@ -531,7 +567,7 @@ def _stub_answer_with_inline_cites(
         ).strip()
         publisher = str(src.get("publisher") or "—").strip()
         lines.append(
-            f"{title} ({publisher}, {juris}) is a dated match from the mock "
+            f"{title} ({publisher}, {juris}) is a dated match from the "
             f"corpus [{cite}]."
         )
     lines.append(
