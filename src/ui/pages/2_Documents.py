@@ -21,7 +21,7 @@ page_header(
 
 try:
     with st.spinner("Loading filters…"):
-        source_codes = ["(all)"] + list_source_codes()
+        source_codes = ["All"] + list_source_codes()
         jurisdictions = list_jurisdictions()
         doc_types = ["(all)"] + list_document_types()
 except Exception as exc:  # noqa: BLE001
@@ -45,7 +45,7 @@ search = st.text_input(
     placeholder="Title, doc code, publisher, or source…",
 )
 
-source_code = None if source_sel == "(all)" else source_sel
+source_code = None if source_sel == "All" else source_sel
 jurisdiction_id = None
 if juris_sel != "(all)":
     code = juris_sel.rsplit("(", 1)[-1].rstrip(")")
