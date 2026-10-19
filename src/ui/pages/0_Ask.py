@@ -1,6 +1,7 @@
-"""Ask page — question → stub answer → dated Schema v3 sources.
+"""Ask page — question → stub answer → dated Schema sources.
 
-Design: branded empty invite → chat → Answer with inline [n] → Sources rows.
+Design: branded empty invite → session chat history → Answer with inline [n]
+→ collapsible Sources per turn → sidebar Recent questions / New chat.
 RAG retrieval is stubbed (Task 4). Citation rows come from mock SQLite.
 """
 
@@ -143,30 +144,48 @@ def _source_row_html(src: dict[str, Any], as_of: Optional[str]) -> str:
     """
 
 
-def _render_sources(sources: list[dict[str, Any]], as_of: Optional[str]) -> None:
-    """Peer Sources block under Answer (stacked for mobile; not buried in a caption)."""
+def _recent_questions(limit: int = 8) -> list[str]:
+    """Unique user questions from this session, newest first."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for msg in reversed(st.session_state.ask_messages):
+        if msg.get("role") != "user":
+            continue
+        q = str(msg.get("content") or "").strip()
+        if not q or q in seen:
+            continue
+        seen.add(q)
+        out.append(q)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _render_sources(
+    sources: list[dict[str, Any]],
+    as_of: Optional[str],
+    *,
+    msg_idx: int,
+) -> None:
+    """Collapsible Sources expander under each assistant turn (DocsBot pattern)."""
     n = len(sources)
-    st.markdown(
-        f'<div class="v2g-sources-head">Sources · {n} reference'
-        f'{"s" if n != 1 else ""}</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<hr class="v2g-hairline" />', unsafe_allow_html=True)
-    if not sources:
-        st.info("No matching documents in the mock corpus for these filters.")
-        return
-    for src in sources:
-        st.markdown(_source_row_html(src, as_of), unsafe_allow_html=True)
-        document_id = src.get("document_id")
-        doc_code = src.get("doc_code") or document_id
-        if document_id is not None:
-            if st.button(
-                f"Open in Documents · {doc_code}",
-                key=f"ask_open_{document_id}_{src.get('cite_n')}",
-                use_container_width=False,
-            ):
-                st.session_state["selected_doc_id"] = int(document_id)
-                st.switch_page("pages/3_Document_detail.py")
+    label = f"Sources ({n})"
+    with st.expander(label, expanded=False):
+        if not sources:
+            st.info("No matching documents in the mock corpus for these filters.")
+            return
+        for src in sources:
+            st.markdown(_source_row_html(src, as_of), unsafe_allow_html=True)
+            document_id = src.get("document_id")
+            doc_code = src.get("doc_code") or document_id
+            if document_id is not None:
+                if st.button(
+                    f"Open in Documents · {doc_code}",
+                    key=f"ask_open_{msg_idx}_{document_id}_{src.get('cite_n')}",
+                    use_container_width=False,
+                ):
+                    st.session_state["selected_doc_id"] = int(document_id)
+                    st.switch_page("pages/3_Document_detail.py")
 
 
 def _run_ask(
@@ -184,7 +203,7 @@ def _run_ask(
             )
             n = len(result.get("sources") or [])
             status.update(
-                label=f"Found {n} document{'s' if n != 1 else ''} in mock corpus",
+                label=f"Retrieved {n} corpus hit{'s' if n != 1 else ''}",
                 state="complete",
             )
     except Exception as exc:  # noqa: BLE001
@@ -204,7 +223,7 @@ def _run_ask(
 
 _init_state()
 
-# --- Sidebar: jurisdiction, as-of, clear chat only (no KPI strip) ---
+# --- Sidebar: filters, New chat, Recent questions (no KPI strip) ---
 try:
     jurisdictions = list_jurisdictions()
 except Exception as exc:  # noqa: BLE001
@@ -233,10 +252,20 @@ if juris_sel != "(any jurisdiction)":
     )
 as_of_str = _parse_as_of(as_of_val) if use_as_of else None
 
-if st.sidebar.button("Clear conversation", use_container_width=True):
+if st.sidebar.button("New chat", use_container_width=True):
     st.session_state.ask_messages = []
     st.session_state.ask_pending_q = None
     st.rerun()
+
+recent = _recent_questions()
+if recent:
+    st.sidebar.markdown("**Recent questions**")
+    st.sidebar.caption("Click to ask again with current filters.")
+    for i, q in enumerate(recent):
+        label = q if len(q) <= 72 else q[:69] + "…"
+        if st.sidebar.button(label, key=f"ask_recent_{i}", use_container_width=True):
+            st.session_state.ask_pending_q = q
+            st.rerun()
 
 # --- Empty state: hero brand + examples (no KPI / card soup) ---
 if not st.session_state.ask_messages:
@@ -271,8 +300,8 @@ if pending:
     _run_ask(pending, jurisdiction_id, as_of_str)
     st.rerun()
 
-# --- Chat history: Answer then Sources (stacked for mobile) ---
-for msg in st.session_state.ask_messages:
+# --- Chat history: Answer then collapsible Sources per turn ---
+for msg_idx, msg in enumerate(st.session_state.ask_messages):
     with st.chat_message(msg["role"]):
         if msg["role"] == "user":
             st.markdown(msg["content"])
@@ -281,9 +310,13 @@ for msg in st.session_state.ask_messages:
             st.markdown(_answer_html(str(msg["content"])), unsafe_allow_html=True)
             if msg.get("mode") == "stub":
                 st.caption("Stub response — Task 4 will replace this with RAG.")
-            _render_sources(msg.get("sources") or [], msg.get("as_of"))
+            _render_sources(
+                msg.get("sources") or [],
+                msg.get("as_of"),
+                msg_idx=msg_idx,
+            )
 
-# --- Chat input ---
+# --- Chat input (native st.chat_input; Enter submits) ---
 prompt = st.chat_input("Ask about V2G policy, funding, or standards…")
 if prompt:
     _run_ask(prompt.strip(), jurisdiction_id, as_of_str)

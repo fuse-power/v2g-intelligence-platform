@@ -325,6 +325,56 @@ def get_document_tags(document_id: int, version: int) -> list[str]:
 # Ask / citations (Task 5 stub; Task 4 swaps retrieve_or_stub)
 # ---------------------------------------------------------------------------
 
+# Light V2G domain aliases for stub keyword match (no LLM / fuzzy lib).
+_QUERY_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "iso 15118": ("iso15118", "vehicle-to-grid", "v2g", "plug and charge"),
+    "iso15118": ("iso 15118", "vehicle-to-grid", "v2g"),
+    "v2g": ("vehicle-to-grid", "vehicle to grid", "iso 15118", "iso15118"),
+    "vehicle-to-grid": ("v2g", "iso 15118", "iso15118"),
+    "vehicle to grid": ("v2g", "iso 15118"),
+    "ocpp": ("open charge point protocol", "charge point protocol"),
+    "open charge point": ("ocpp",),
+    "vgi": ("vehicle-grid integration", "vehicle grid integration", "v2g"),
+    "funding": ("incentive", "rebate", "grant", "subsidy"),
+    "incentive": ("funding", "rebate", "grant"),
+    "rebate": ("incentive", "funding"),
+    "pilot": ("demonstration", "trial", "demo"),
+    "demonstration": ("pilot", "trial"),
+    "bc": ("british columbia", "cleanbc"),
+    "british columbia": ("bc", "cleanbc"),
+    "cleanbc": ("go electric", "british columbia", "bc"),
+    "go electric": ("cleanbc",),
+    "gif": ("green investment fund", "ontario"),
+    "rule 29": ("rule29", "interconnection", "vgi"),
+    "rule29": ("rule 29", "interconnection"),
+    "interconnection": ("rule 29", "grid connection"),
+}
+
+
+def expand_query_aliases(query: str) -> str:
+    """Append synonym tokens when a known V2G alias appears in the question."""
+    text = (query or "").strip()
+    if not text:
+        return text
+    lower = text.lower()
+    extras: list[str] = []
+    for key, alts in _QUERY_SYNONYMS.items():
+        if key in lower:
+            extras.extend(alts)
+    if not extras:
+        return text
+    add: list[str] = []
+    seen_lower = {lower}
+    for term in extras:
+        t = term.strip()
+        if not t or t.lower() in seen_lower or t.lower() in lower:
+            continue
+        seen_lower.add(t.lower())
+        add.append(t)
+    if not add:
+        return text
+    return f"{text} {' '.join(add)}"
+
 
 def list_stub_citations(
     query: Optional[str] = None,
@@ -506,10 +556,13 @@ def retrieve_or_stub(
 
     Today: stub answer with inline [n] markers + real Schema v3 citation rows
     (including short excerpts) from mock SQLite.
-    Later: swap body to call the retriever; keep the same return shape.
+    Light synonym expansion widens stub keyword match; answer text keeps
+    the original question. Later: swap body to call the retriever; keep
+    the same return shape.
     """
+    expanded = expand_query_aliases(query)
     sources = list_stub_citations(
-        query=query,
+        query=expanded,
         jurisdiction_id=jurisdiction_id,
         as_of=as_of,
         limit=limit,
@@ -520,4 +573,5 @@ def retrieve_or_stub(
         "answer": answer,
         "sources": sources,
         "query": query,
+        "query_expanded": expanded if expanded != query else None,
     }
