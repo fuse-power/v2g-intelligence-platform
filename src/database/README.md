@@ -12,6 +12,6 @@ This folder sits under the team layout (`src/classification`, `src/database`, `s
 | Path | Contents |
 | --- | --- |
 | `src/database/schema/` | DDL for Azure SQL / SQL Server and SQLite |
-| `src/database/docs/erd-schema-landscape.png` | Entity-relationship diagram (Schema v3) |
+| `src/database/docs/erd-schema.png` | Entity-relationship diagram (Schema v3) |
 | `src/database/docs/schema-v3-tables-and-columns.md` | Tables, columns, EndpointID rationale, no content_categories |
 | `src/database/data/v2g.sqlite3` | Optional local mock database (Schema v3) |
