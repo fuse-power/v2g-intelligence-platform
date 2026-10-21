@@ -1,0 +1,104 @@
+%% Classic erDiagram (slim columns). Paste into https://mermaid.live
+erDiagram
+    jurisdictions ||--o{ sources : has
+    source_categories ||--o{ sources : classifies
+    sources ||--o{ source_endpoints : hosts
+    sources ||--o{ documents : publishes
+    source_endpoints ||--o{ documents : ingests
+    jurisdictions ||--o{ documents : places
+    sources ||--o{ source_suggested_tags : suggests
+    tags ||--o{ source_suggested_tags : labels
+    documents ||--o{ document_versions : editions
+    documents ||--o{ document_change_events : audits
+    document_versions ||--o| document_versions : supersedes
+    document_versions ||--o{ document_version_tags : tagged
+    tags ||--o{ document_version_tags : labels
+    document_versions ||--o{ chunks : sliced
+    chunks ||--o{ embeddings : vectors
+
+    jurisdictions {
+        int jurisdiction_id PK
+        string name UK
+        string created_at
+    }
+    source_categories {
+        int source_category_id PK
+        string name UK
+        string description
+    }
+    tags {
+        int tag_id PK
+        string tag UK
+        string created_at
+    }
+    sources {
+        int source_id PK
+        string organization
+        string discovery_url
+        int jurisdiction_id FK
+        int source_category_id FK
+        int rank
+        int selected_for_mvp
+    }
+    source_endpoints {
+        int endpoint_id PK
+        int source_id FK
+        string endpoint_name
+        string url
+        string ingestion_method
+        string content_type
+        int is_active
+    }
+    source_suggested_tags {
+        int source_id PK,FK
+        int tag_id PK,FK
+    }
+    documents {
+        int document_id PK
+        int source_id FK
+        int endpoint_id FK
+        int jurisdiction_id FK
+        string canonical_url
+        string title
+        string document_type
+        string blob_storage_path
+        int is_time_sensitive
+    }
+    document_versions {
+        int document_id PK,FK
+        int version PK
+        int supersedes_version FK
+        string retrieved_at
+        string valid_from
+        string valid_to
+        string content_hash
+        string status
+    }
+    document_version_tags {
+        int document_id PK,FK
+        int version PK,FK
+        int tag_id PK,FK
+    }
+    document_change_events {
+        int event_id PK
+        int document_id FK
+        int from_version
+        int to_version
+        string change_kind
+        string content_hash_after
+    }
+    chunks {
+        int chunk_id PK
+        int document_id FK
+        int doc_version FK
+        int chunk_index
+        string text
+        string content_hash
+    }
+    embeddings {
+        int chunk_id PK,FK
+        string model PK
+        string embedding_id
+        int dimensions
+        string created_at
+    }
