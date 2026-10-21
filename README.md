@@ -32,13 +32,15 @@ pip install -r requirements.txt
 ## RSS ingestion
 
 `ingest_rss_sources` reads active `SourceEndpoints` whose `IngestionMethod` is
-`feed` and `ContentType` is `xml` in one query, then closes the database
-connection before fetching feeds. After crawling, it opens one connection to
-persist the collected documents and versions in a single transaction using the
-existing schema; it also updates each endpoint's `LastFetchedAt`,
-`LastFetchIsSuccessful`, and `LastFetchError` fields. Failed endpoint fetches
-are recorded before an error is reported to the caller. It does not create or
-alter tables.
+`feed` and whose `ContentType` is `xml` or `json` in one query, then closes the
+database connection before fetching feeds. XML endpoints are parsed as RSS or
+Atom. JSON endpoints use the Canada.ca news API format (`feed.entry`); only
+entries whose `publishedDate` is in the current UTC calendar year are stored.
+After crawling, it opens one connection to persist the collected documents and
+versions in a single transaction using the existing schema; it also updates
+each endpoint's `LastFetchedAt`, `LastFetchIsSuccessful`, and `LastFetchError`
+fields. Failed endpoint fetches are recorded before an error is reported to
+the caller. It does not create or alter tables.
 RSS-specific fetching and parsing are kept in `rss_reader.py`; shared
 document/version persistence is handled by `src/database/document_repository.py`.
 

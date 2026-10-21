@@ -1,7 +1,9 @@
 import hashlib
+import json
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -178,6 +180,63 @@ class RssReaderTests(unittest.TestCase):
         for connection in self.created_connections:
             with self.assertRaises(sqlite3.ProgrammingError):
                 connection.execute("SELECT 1")
+
+    @patch("src.ingestion.rss_reader.requests.get")
+    def test_ingests_only_current_year_entries_from_json_feed(self, get: Mock) -> None:
+        current_year = datetime.now(timezone.utc).year
+        self.connection.execute(
+            """
+            INSERT INTO SourceEndpoints
+            VALUES (
+                13, 2, 'JSON Feed',
+                'https://api.io.canada.ca/io-server/gc/news/en/v2?dept=naturalresourcescanada',
+                'feed', 'json', 1, NULL, NULL, NULL
+            )
+            """
+        )
+        self.connection.commit()
+        response = Mock()
+        response.content = json.dumps(
+            {
+                "feed": {
+                    "entry": [
+                        {
+                            "title": "Current year news",
+                            "link": "https://example.com/current",
+                            "teaser": "<p>Current year teaser</p>",
+                            "publishedDate": f"{current_year}-06-15T10:00:00-05:00",
+                        },
+                        {
+                            "title": "Older news",
+                            "link": "https://example.com/older",
+                            "teaser": "Older teaser",
+                            "publishedDate": f"{current_year - 1}-12-10T10:00:00-05:00",
+                        },
+                    ]
+                }
+            }
+        ).encode("utf-8")
+        response.headers = {}
+        get.return_value = response
+
+        self.assertEqual(ingest_rss_sources(self._connection_factory, endpoint_id=13), 1)
+
+        documents = self.connection.execute(
+            "SELECT Title, CanonicalUrl, Publisher FROM Documents"
+        ).fetchall()
+        self.assertEqual(
+            documents,
+            [("Current year news", "https://example.com/current", "Other source")],
+        )
+        raw_text, published_at = self.connection.execute(
+            "SELECT RawText, PublishedAt FROM DocumentVersions"
+        ).fetchone()
+        self.assertEqual(raw_text, "Current year news\n\nCurrent year teaser")
+        self.assertEqual(published_at, f"{current_year}-06-15T15:00:00Z")
+        get.assert_called_once_with(
+            "https://api.io.canada.ca/io-server/gc/news/en/v2?dept=naturalresourcescanada",
+            timeout=(5, 30),
+        )
 
     @patch("src.ingestion.rss_reader.requests.get")
     def test_records_endpoint_fetch_error_before_raising(self, get: Mock) -> None:

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import closing
 from datetime import datetime, timezone
 from html.parser import HTMLParser
+import json
 from time import struct_time
 
 import feedparser
@@ -86,6 +87,39 @@ def _entry_document(
     )
 
 
+def _json_entry_document(
+    entry: object, organization: str, current_year: int
+) -> Document | None:
+    if not isinstance(entry, dict):
+        raise ValueError("JSON feed entries must be objects")
+    title = str(entry.get("title", "")).strip()
+    url = str(entry.get("link", "")).strip()
+    published_value = entry.get("publishedDate")
+    if not title or not url or not isinstance(published_value, str):
+        raise ValueError("JSON feed entries must include title, link, and publishedDate")
+    try:
+        published = datetime.fromisoformat(published_value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError(f"Invalid JSON feed publishedDate: {published_value}") from error
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=timezone.utc)
+    else:
+        published = published.astimezone(timezone.utc)
+    if published.year != current_year:
+        return None
+
+    published_at = published.isoformat(timespec="seconds").replace("+00:00", "Z")
+    teaser = _plain_text(str(entry.get("teaser", "")))
+    return Document(
+        title=title,
+        url=url,
+        content=f"{title}\n\n{teaser}".strip(),
+        publisher=organization,
+        published_date=published_at,
+        document_type="news",
+    )
+
+
 def _header(headers: requests.structures.CaseInsensitiveDict[str], name: str) -> str | None:
     value = headers.get(name)
     return str(value) if value else None
@@ -117,7 +151,7 @@ def ingest_rss_sources(
     connection_factory: Callable[[], DatabaseConnection],
     endpoint_id: int | None = None,
 ) -> int:
-    """Fetch active XML feeds without holding a database connection during HTTP."""
+    """Fetch active XML and JSON feeds without holding a database connection during HTTP."""
     endpoint_filter = ""
     parameters: tuple[object, ...] = ()
     if endpoint_id is not None:
@@ -127,11 +161,11 @@ def ingest_rss_sources(
         endpoints = _execute(
             connection,
             f"""
-            SELECT e.EndpointId, s.Organization, e.Url
+            SELECT e.EndpointId, s.Organization, e.Url, e.ContentType
             FROM SourceEndpoints AS e
             JOIN Sources AS s ON s.SourceId = e.SourceId
             WHERE e.IngestionMethod = 'feed'
-              AND e.ContentType = 'xml'
+              AND e.ContentType IN ('xml', 'json')
               AND e.IsActive = 1
               {endpoint_filter}
             ORDER BY e.EndpointId
@@ -139,21 +173,18 @@ def ingest_rss_sources(
             parameters,
         )
     if endpoint_id is not None and not endpoints:
-        raise ValueError(f"No active XML feed endpoint found for EndpointId {endpoint_id}.")
+        raise ValueError(f"No active XML or JSON feed endpoint found for EndpointId {endpoint_id}.")
 
     documents_to_store: list[
         tuple[int, Document, str, str | None, str | None]
     ] = []
     endpoint_fetch_status: list[tuple[datetime, bool, str | None, int]] = []
     fetch_errors: list[tuple[int, str]] = []
-    for endpoint_id, organization, feed_url in endpoints:
+    for endpoint_id, organization, feed_url, content_type in endpoints:
         endpoint_id = int(endpoint_id)
         try:
             response = requests.get(feed_url, timeout=(5, 30))
             response.raise_for_status()
-            feed = feedparser.parse(response.content)
-            if feed.bozo and not feed.entries:
-                raise ValueError(f"Invalid RSS/Atom feed at {feed_url}") from feed.bozo_exception
 
             retrieved_at = (
                 datetime.now(timezone.utc)
@@ -162,11 +193,32 @@ def ingest_rss_sources(
             )
             etag = _header(response.headers, "ETag")
             last_modified_http = _header(response.headers, "Last-Modified")
-            for entry in feed.entries:
-                document = _entry_document(entry, organization, retrieved_at)
-                documents_to_store.append(
-                    (endpoint_id, document, retrieved_at, etag, last_modified_http)
-                )
+            if str(content_type).lower() == "json":
+                payload = json.loads(response.content)
+                if not isinstance(payload, dict):
+                    raise ValueError(f"Invalid JSON feed at {feed_url}")
+                feed_data = payload.get("feed")
+                entries = feed_data.get("entry") if isinstance(feed_data, dict) else None
+                if not isinstance(entries, list):
+                    raise ValueError(f"Invalid JSON feed at {feed_url}")
+                current_year = datetime.now(timezone.utc).year
+                for entry in entries:
+                    document = _json_entry_document(
+                        entry, organization, current_year
+                    )
+                    if document is not None:
+                        documents_to_store.append(
+                            (endpoint_id, document, retrieved_at, etag, last_modified_http)
+                        )
+            else:
+                feed = feedparser.parse(response.content)
+                if feed.bozo and not feed.entries:
+                    raise ValueError(f"Invalid RSS/Atom feed at {feed_url}") from feed.bozo_exception
+                for entry in feed.entries:
+                    document = _entry_document(entry, organization, retrieved_at)
+                    documents_to_store.append(
+                        (endpoint_id, document, retrieved_at, etag, last_modified_http)
+                    )
             fetched_at = _database_timestamp()
             endpoint_fetch_status.append((fetched_at, True, None, endpoint_id))
         except Exception as error:
