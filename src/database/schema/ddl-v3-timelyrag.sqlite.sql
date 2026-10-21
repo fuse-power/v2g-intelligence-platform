@@ -1,9 +1,9 @@
--- V2G Intelligence Platform — Schema v3 + TimelyRAG (SQLite DDL)
+-- V2G Intelligence Platform - Schema + TimelyRAG (SQLite DDL)
 -- Implements supervisor redesign: INT PKs/FKs, source_endpoints, no content_categories.
--- ERD: docs/erd-v3.png
+-- ERD: docs/erd-schema.png
 -- Naming: snake_case tables/columns (SQL Server mirrors). Frank PascalCase map in docs.
 --
--- Changes vs Schema v2:
+-- Changes vs prior schema:
 --   * All primary/foreign keys are INTEGER (human codes kept as UNIQUE alternate keys)
 --   * DROP content_categories; shelf intent → source_categories descriptions + documents.document_type
 --   * + source_endpoints (one source → many ingest URLs / methods)

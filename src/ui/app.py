@@ -1,4 +1,4 @@
-"""Deprecated entry — use Dashboard.py so the sidebar shows Dashboard.
+"""Deprecated entry: use Dashboard.py so the sidebar shows Dashboard.
 
     python -m streamlit run src/ui/Dashboard.py
 """

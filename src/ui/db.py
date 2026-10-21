@@ -1,4 +1,4 @@
-"""Read-only SQLite helpers for the V2G Streamlit UI (Schema v3)."""
+"""Read-only SQLite helpers for the V2G Streamlit UI (schema)."""
 
 from __future__ import annotations
 
@@ -421,7 +421,7 @@ def list_stub_citations(
     limit: int = 5,
 ) -> list[dict[str, Any]]:
     """
-    Schema v3 citation rows for the Ask page.
+    Schema citation rows for the Ask page.
 
     Filters by optional jurisdiction and as-of date (valid_from / valid_to).
     Soft-matches query tokens against title / publisher / doc_code / tags.
@@ -590,7 +590,7 @@ def retrieve_or_stub(
     """
     Seam for Task 4 RAG.
 
-    Today: stub answer with inline [n] markers + real Schema v3 citation rows
+    Today: stub answer with inline [n] markers + real schema citation rows
     (including short excerpts) from mock SQLite.
     Light synonym expansion widens stub keyword match; answer text keeps
     the original question. Later: swap body to call the retriever; keep

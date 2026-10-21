@@ -12,7 +12,7 @@ Offline SQLite copy of the TimelyRAG schema with seed data for demos and local d
 | Publishers & ingest | `sources`, `source_endpoints`, `source_suggested_tags` |
 | Documents & time | `documents`, `document_versions`, `document_version_tags`, `document_change_events` |
 | Retrieval stubs | `chunks`, `embeddings` (filled later by the RAG lane) |
-| View | `v_document_current` — document joined to its active edition |
+| View | `v_document_current`: document joined to its active edition |
 
 Typical seed scale in this file: about **20** sources, **29** endpoints, **18** documents, and **19** versions (including supersede examples). Chunk and embedding rows stay empty until Task 4 populates them.
 
@@ -30,5 +30,5 @@ Use this file for local work. The shared cloud database (for example `v2g-knowle
 
 ## Companion docs
 
-- [Sources, Editions, Citations](../docs/schema-v3-tables-and-columns.md) — tables and columns
-- [Why Each Piece of the Store Exists](../docs/schema-v3-rationale.md) — design reasons
+- [Sources, Editions, Citations](../docs/schema-v3-tables-and-columns.md): tables and columns
+- [Why Each Piece of the Store Exists](../docs/schema-v3-rationale.md): design reasons

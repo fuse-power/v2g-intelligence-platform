@@ -1,9 +1,9 @@
 -- =============================================================================
--- V2G Intelligence Platform — Schema v3 + TimelyRAG + LIVE MOCK DATA
+-- V2G Intelligence Platform - Schema + TimelyRAG + LIVE MOCK DATA
 -- Azure SQL / SQL Server Standard
 -- =============================================================================
 -- Schema base: ddl-v3-timelyrag.sqlserver.sql
--- Source of truth: data/v2g.sqlite3 (Schema v3 mock)
+-- Source of truth: data/v2g.sqlite3 (schema mock)
 --
 -- HOW TO RUN IN SSMS
 --   1. Connect to your Azure SQL / SQL Server instance.
@@ -24,9 +24,9 @@
 --   document_change_events: 19
 -- =============================================================================
 
--- V2G Intelligence Platform — Schema v3 + TimelyRAG (Azure SQL / SQL Server Standard)
+-- V2G Intelligence Platform - Schema + TimelyRAG (Azure SQL / SQL Server Standard)
 -- Mirrors ddl-v3-timelyrag.sqlite.sql with T-SQL types.
--- ERD: docs/erd-v3.png
+-- ERD: docs/erd-schema.png
 --
 -- Type map (SQLite → SQL Server):
 --   INTEGER PK AUTOINCREMENT → INT IDENTITY(1,1)
@@ -1094,5 +1094,5 @@ DECLARE @max_chunk_id INT = (SELECT ISNULL(MAX(chunk_id), 0) FROM dbo.chunks);
 DBCC CHECKIDENT (N'dbo.chunks', RESEED, @max_chunk_id);
 GO
 
-PRINT N'Schema v3 + mock data load complete.';
+PRINT N'Schema + mock data load complete.';
 GO

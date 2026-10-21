@@ -1,4 +1,4 @@
-"""Ask page — question → stub answer → dated Schema sources.
+"""Ask page: question → stub answer → dated Schema sources.
 
 Design: branded empty invite → session chat history → Answer with inline [n]
 → collapsible Sources per turn → sidebar Recent questions / New chat.
@@ -277,7 +277,7 @@ if not st.session_state.ask_messages:
         '<div class="v2g-brand">ASK THE CORPUS</div>'
         '<div class="v2g-hero-brand">V2G <span>Intelligence</span></div>'
         '<p class="v2g-hero-sub">Grounded answers from the policy and funding '
-        "corpus — every claim tied to dated sources.</p>",
+        "corpus; every claim tied to dated sources.</p>",
         unsafe_allow_html=True,
     )
     st.markdown(
@@ -294,7 +294,7 @@ if not st.session_state.ask_messages:
 else:
     page_header(
         "Ask",
-        "Grounded answers from the V2G corpus — every claim tied to dated sources.",
+        "Grounded answers from the V2G corpus; every claim tied to dated sources.",
     )
 
 # Process pending example before rendering history
@@ -313,7 +313,7 @@ for msg_idx, msg in enumerate(st.session_state.ask_messages):
             st.markdown("**Answer**")
             st.markdown(_answer_html(str(msg["content"])), unsafe_allow_html=True)
             if msg.get("mode") == "stub":
-                st.caption("Stub response — Task 4 will replace this with RAG.")
+                st.caption("Stub response. Task 4 will replace this with RAG.")
             _render_sources(
                 msg.get("sources") or [],
                 msg.get("as_of"),

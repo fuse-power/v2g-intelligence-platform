@@ -1,6 +1,6 @@
 # Why Each Piece of the Store Exists
 
-**TimelyRAG schema — design reasons for tables and columns**
+**TimelyRAG schema: design reasons for tables and columns**
 
 Companion to [schema-v3-tables-and-columns.md](./schema-v3-tables-and-columns.md), which defines types and constraints. This document states the design reason for each object.
 

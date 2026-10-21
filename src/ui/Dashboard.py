@@ -1,5 +1,5 @@
 """
-V2G Intelligence Platform — Dashboard (Streamlit multipage entry).
+V2G Intelligence Platform - Dashboard (Streamlit multipage entry).
 
 Ask-first home over the Schema corpus. Corpus KPIs and interactive charts;
 RAG connect comes later.
@@ -42,10 +42,10 @@ try:
         by_ts = docs_time_sensitive_split()
         by_cat = sources_by_category()
         recent = recent_document_activity(8)
-except Exception as exc:  # noqa: BLE001 — surface DB errors in UI
+except Exception as exc:  # noqa: BLE001  # surface DB errors in UI
     render_db_error(exc)
 
-# First viewport: one composition — brand, supporting line, primary CTA, KPIs
+# First viewport: one composition: brand, supporting line, primary CTA, KPIs
 st.markdown(
     '<div class="v2g-dash-hero">'
     '<div class="v2g-dash-hero-title">V2G <span>Intelligence</span></div>'
@@ -70,7 +70,7 @@ with cta1:
         st.switch_page("pages/0_Ask.py")
 with cta2:
     st.markdown(
-        '<p class="v2g-cta-hint">Ask a grounded question — answers cite dated '
+        '<p class="v2g-cta-hint">Ask a grounded question; answers cite dated '
         "sources from this corpus.</p>",
         unsafe_allow_html=True,
     )

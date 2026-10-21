@@ -1,6 +1,6 @@
--- V2G Intelligence Platform — Schema v3 + TimelyRAG (Azure SQL / SQL Server Standard)
+-- V2G Intelligence Platform - Schema + TimelyRAG (Azure SQL / SQL Server Standard)
 -- Mirrors ddl-v3-timelyrag.sqlite.sql with T-SQL types.
--- ERD: docs/erd-v3.png
+-- ERD: docs/erd-schema.png
 --
 -- Type map (SQLite → SQL Server):
 --   INTEGER PK AUTOINCREMENT → INT IDENTITY(1,1)
