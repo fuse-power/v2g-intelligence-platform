@@ -29,6 +29,10 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+`fonttools` is included because some PDFs use embedded CFF fonts that pypdf
+cannot fully decode without it. If you have already created the environment,
+rerun `pip install -r requirements.txt` using that environment's Python.
+
 ## RSS ingestion
 
 `ingest_rss_sources` reads active `SourceEndpoints` whose `IngestionMethod` is
@@ -73,7 +77,7 @@ print(f"Stored {new_versions} new RSS document versions")
 
 `upload_pdf_files` uploads every `.pdf` file directly inside `data/pdfs` to
 Azure Blob Storage. It creates the configured container when it does not yet
-exist and overwrites blobs with matching filenames, so repeated runs are safe.
+exist and overwrites blobs with matching names, so repeated runs are safe.
 Set `AZURE_STORAGE_CONNECTION_STRING` in `.env`; optionally set
 `AZURE_BLOB_CONTAINER_NAME` (defaults to `pdfs`). Install dependencies from
 `requirements.txt` before running:
@@ -90,9 +94,41 @@ from src.ingestion.pdf_blob_uploader import upload_pdf_files
 uploaded_files = upload_pdf_files()
 ```
 
-The PDF uploader stores the files in Blob Storage only. It does not add rows to
-the SQL document tables because this workflow does not yet associate each file
-with a `SourceEndpoint` or extract its text for the shared document repository.
+For the complete local-folder pipeline, `ingest_pdf_directory` extracts the
+PDFs, uploads them to Blob Storage, and stores document/version records with
+their blob paths. Pass the active `manual_upload`/`pdf` endpoint ID:
+
+```python
+from src.database.connection import get_database_connection
+from src.ingestion.pdf_reader import ingest_pdf_directory
+
+new_versions = ingest_pdf_directory(get_database_connection, endpoint_id=17)
+```
+
+## PDF endpoint crawling
+
+`crawl_pdf_endpoints` in `src/ingestion/pdf_crawler.py` reads active crawl/PDF
+endpoints. For VGIC's `https://www.vgicouncil.org/filings` endpoint, the crawler
+uses the source jurisdiction to select links whose title or filename begins
+with that jurisdiction's prefix, and limits the selection to the current
+calendar year based on VGIC's year headings. Other PDF crawl endpoints are not
+subjected to these VGIC-specific year or prefix filters; their PDF links are
+processed without assuming the same page layout or title convention. Matching
+PDFs are downloaded and validated, uploaded to Blob Storage under a folder
+named after the endpoint with the original PDF filename, and their extracted
+document/version data and blob paths are persisted. The existing
+`crawler.py` module is not modified. Titles and publication dates found in PDF
+text or metadata take precedence, with webpage/link title and publication-date
+metadata used as fallbacks. The endpoint fetch status and any errors are
+written to `SourceEndpoints`. In the jurisdiction table, `ca` means Canada;
+`us-ca` means California.
+
+```python
+from src.database.connection import get_database_connection
+from src.ingestion.pdf_crawler import crawl_pdf_endpoints
+
+new_versions = crawl_pdf_endpoints(get_database_connection)
+```
 
 ## PDF text ingestion
 
@@ -102,7 +138,8 @@ version `raw_text`. Scanned PDFs without selectable text require OCR and are
 reported instead of being stored with empty content. Source attribution comes
 from the selected PDF endpoint and its associated source.
 
-`ingest_pdf_file` stores one PDF using an active PDF `SourceEndpoint`. It records
+`ingest_pdf_file` stores one PDF's extracted content using an active PDF
+`SourceEndpoint`. It records
 the publication date in `PublishedAt`, an explicit effective date in `ValidFrom`
 when found (otherwise using the publication-date/retrieval-date fallback), and
 the retrieval time in `RetrievedAt`. The initial `DocumentType` defaults to
