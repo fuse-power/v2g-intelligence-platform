@@ -88,6 +88,19 @@ def _load_chat(chat_id: str) -> None:
     st.session_state.ask_pending_q = None
 
 
+def _delete_chat(chat_id: str) -> None:
+    """Remove one saved chat file. If it is the open chat, start a fresh session."""
+    path = _chat_path(chat_id)
+    try:
+        if path.is_file():
+            path.unlink()
+    except OSError:
+        pass
+    if st.session_state.get("chat_id") == chat_id:
+        _new_chat()
+    st.session_state.pop("_ask_del_confirm", None)
+
+
 def _new_chat() -> None:
     st.session_state.chat_id = str(uuid.uuid4())
     st.session_state.ask_messages = []
@@ -247,26 +260,60 @@ EXAMPLE_Qs = [
     "How does California regulate bidirectional charging?",
 ]
 
-st.sidebar.markdown("### Conversations")
-if st.sidebar.button("＋ New chat", use_container_width=True):
+st.sidebar.markdown(
+    '<div class="v2g-ask-history">'
+    "<h3>Your Ask history</h3>"
+    "</div>",
+    unsafe_allow_html=True,
+)
+if st.sidebar.button("＋ New chat", use_container_width=True, key="ask_new_chat"):
+    st.session_state.pop("_ask_del_confirm", None)
     _new_chat()
     st.rerun()
 
 saved = _list_saved_chats()
 if saved:
-    st.sidebar.caption("Saved on this machine")
+    st.sidebar.caption("Recent questions from this browser session store.")
+    pending_del = st.session_state.get("_ask_del_confirm")
     for chat in saved[:12]:
         label = chat["title"]
-        active = chat["id"] == st.session_state.chat_id
+        cid = str(chat["id"])
+        active = cid == st.session_state.chat_id
         prefix = "● " if active else ""
-        if st.sidebar.button(
-            f"{prefix}{label}",
-            key=f"chat_{chat['id']}",
-            use_container_width=True,
-            disabled=active,
-        ):
-            _load_chat(chat["id"])
-            st.rerun()
+        row = st.sidebar.container()
+        with row:
+            c_open, c_del = st.columns([5, 1], gap="small")
+            with c_open:
+                if st.button(
+                    f"{prefix}{label}",
+                    key=f"chat_{cid}",
+                    use_container_width=True,
+                    disabled=active,
+                ):
+                    st.session_state.pop("_ask_del_confirm", None)
+                    _load_chat(cid)
+                    st.rerun()
+            with c_del:
+                del_label = "✓" if pending_del == cid else "✕"
+                help_txt = (
+                    "Tap again to confirm remove"
+                    if pending_del == cid
+                    else "Remove this question"
+                )
+                if st.button(
+                    del_label,
+                    key=f"ask_del_{cid}",
+                    use_container_width=True,
+                    help=help_txt,
+                ):
+                    if pending_del == cid:
+                        _delete_chat(cid)
+                        st.rerun()
+                    else:
+                        st.session_state["_ask_del_confirm"] = cid
+                        st.rerun()
+        if pending_del == cid:
+            st.sidebar.caption("Tap ✕ again to remove — or open another chat to cancel.")
 else:
     st.sidebar.caption("No saved chats yet — ask a question to create one.")
 

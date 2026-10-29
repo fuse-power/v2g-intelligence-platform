@@ -407,6 +407,8 @@ def inject_css() -> None:
             --v2g-size-metric-value: {SIZE_METRIC_VALUE};
             --v2g-size-metric-label: {SIZE_METRIC_LABEL};
             --v2g-size-dataframe: {SIZE_DATAFRAME};
+            --v2g-size-sidebar: {SIZE_SIDEBAR};
+            --v2g-size-sidebar-caption: {SIZE_SIDEBAR_CAPTION};
             --v2g-expired-opacity: {EXPIRED_OPACITY};
           }}
 
@@ -449,10 +451,39 @@ def inject_css() -> None:
             text-align: left !important;
             justify-content: flex-start !important;
             font-family: var(--v2g-font-body) !important;
+            font-size: var(--v2g-size-sidebar) !important;
           }}
           section[data-testid="stSidebar"] div.stButton > button:hover {{
             border-color: var(--v2g-teal) !important;
             background: var(--v2g-surface-subtle) !important;
+          }}
+
+          /* Ask history list — Libre Franklin body, not mono/default */
+          section[data-testid="stSidebar"] .v2g-ask-history h3 {{
+            font-family: var(--v2g-font-display) !important;
+            font-size: 1.15rem !important;
+            font-weight: 650 !important;
+            color: {BG} !important;
+            margin: 0.35rem 0 0.5rem 0 !important;
+          }}
+          section[data-testid="stSidebar"] [class*="st-key-chat_"] button,
+          section[data-testid="stSidebar"] [class*="st-key-ask_del_"] button,
+          section[data-testid="stSidebar"] [class*="st-key-ask_new_chat"] button {{
+            font-family: var(--v2g-font-body) !important;
+            font-size: var(--v2g-size-sidebar) !important;
+            font-variant-numeric: normal !important;
+          }}
+          section[data-testid="stSidebar"] [class*="st-key-ask_del_"] button {{
+            justify-content: center !important;
+            text-align: center !important;
+            padding-left: 0.35rem !important;
+            padding-right: 0.35rem !important;
+            min-height: 2.25rem !important;
+          }}
+          section[data-testid="stSidebar"] .stCaption,
+          section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{
+            font-family: var(--v2g-font-body) !important;
+            font-size: var(--v2g-size-sidebar-caption) !important;
           }}
 
           .v2g-logo-fallback {{
