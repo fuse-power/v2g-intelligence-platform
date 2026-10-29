@@ -84,3 +84,241 @@ def cached_get_document_detail(document_id: int) -> Optional[dict[str, Any]]:
 @st.cache_data(ttl=60, show_spinner=False)
 def cached_get_document_tags(document_id: int, version: int) -> list[Any]:
     return _db.get_document_tags(document_id, version)
+
+
+# --- Dashboard redesign (additive) ---
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_list_source_categories() -> list[str]:
+    return _db.list_source_categories()
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_kpis_filtered(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+    expiring_within_days: int = 90,
+) -> dict[str, Any]:
+    return _db.get_kpis_filtered(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+        expiring_within_days=expiring_within_days,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_docs_by_jurisdiction_filtered(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.docs_by_jurisdiction_filtered(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_docs_by_document_type_filtered(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.docs_by_document_type_filtered(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_docs_freshness_buckets(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.docs_freshness_buckets(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_docs_expiring_soon(
+    within_days: int = 90,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    return _db.docs_expiring_soon(
+        within_days=within_days,
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+        limit=limit,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_docs_missing_published_at_by_source(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.docs_missing_published_at_by_source(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_docs_validity_windows(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+    limit: int = 80,
+) -> list[dict[str, Any]]:
+    return _db.docs_validity_windows(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+        limit=limit,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_coverage_matrix_jurisdiction_type(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.coverage_matrix_jurisdiction_type(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_coverage_gap_cells(
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.coverage_gap_cells(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_sources_without_documents(
+    jurisdiction_id: Optional[int] = None,
+) -> list[dict[str, Any]]:
+    return _db.sources_without_documents(jurisdiction_id=jurisdiction_id)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_docs_activity_by_day(
+    days: int = 30,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.docs_activity_by_day(
+        days=days,
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_recent_activity_filtered(
+    limit: int = 24,
+    period_days: Optional[int] = None,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    return _db.recent_document_activity_filtered(
+        limit=limit,
+        period_days=period_days,
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )

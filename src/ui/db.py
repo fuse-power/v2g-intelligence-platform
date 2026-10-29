@@ -27,23 +27,36 @@ from connection import (
 # Re-export for Dashboard / pages that import from db.
 __all__ = [
     "backend_label",
+    "coverage_gap_cells",
+    "coverage_matrix_jurisdiction_type",
     "db_exists",
     "default_db_path",
+    "docs_activity_by_day",
     "docs_by_document_type",
+    "docs_by_document_type_filtered",
     "docs_by_jurisdiction",
+    "docs_by_jurisdiction_filtered",
+    "docs_expiring_soon",
+    "docs_freshness_buckets",
+    "docs_missing_published_at_by_source",
     "docs_time_sensitive_split",
+    "docs_validity_windows",
     "get_document_detail",
     "get_document_tags",
     "get_kpis",
+    "get_kpis_filtered",
     "list_document_types",
     "list_documents",
     "list_jurisdictions",
+    "list_source_categories",
     "list_source_codes",
     "list_sources",
     "list_stub_citations",
     "recent_document_activity",
+    "recent_document_activity_filtered",
     "retrieve_or_stub",
     "sources_by_category",
+    "sources_without_documents",
     "use_azure",
     "view_sql_name",
 ]
@@ -942,3 +955,870 @@ def retrieve_or_stub(
         "sources": sources,
         "query": query,
     }
+
+
+# ---------------------------------------------------------------------------
+# Dashboard redesign — additive filtered helpers (existing functions unchanged)
+# ---------------------------------------------------------------------------
+
+
+def _dash_filter_clauses(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+    alias: str = "c",
+) -> tuple[list[str], list[Any]]:
+    """Shared WHERE fragments for Dashboard redesign queries only."""
+    clauses: list[str] = []
+    params: list[Any] = []
+    a = alias
+
+    if jurisdiction_id is not None:
+        clauses.append(f"{a}.jurisdiction_id = ?")
+        params.append(int(jurisdiction_id))
+    if document_type:
+        clauses.append(f"{a}.document_type = ?")
+        params.append(document_type)
+    if time_sensitive is True:
+        clauses.append(f"{a}.is_time_sensitive = 1")
+    elif time_sensitive is False:
+        clauses.append(f"({a}.is_time_sensitive = 0 OR {a}.is_time_sensitive IS NULL)")
+    if source_category:
+        # Azure view has no source_categories — soft-match document_type buckets
+        # (same compromise as sources_by_category on Azure).
+        if use_azure():
+            clauses.append(f"COALESCE({a}.document_type, 'Uncategorized') = ?")
+            params.append(source_category)
+        else:
+            clauses.append(
+                "COALESCE(sc.name, 'Uncategorized') = ?"
+            )
+            params.append(source_category)
+    if published_from:
+        if use_azure():
+            clauses.append(
+                f"({a}.published_at IS NOT NULL AND "
+                f"CAST({a}.published_at AS DATE) >= CAST(? AS DATE))"
+            )
+        else:
+            clauses.append(
+                f"({a}.published_at IS NOT NULL AND "
+                f"date({a}.published_at) >= date(?))"
+            )
+        params.append(str(published_from)[:10])
+    if published_to:
+        if use_azure():
+            clauses.append(
+                f"({a}.published_at IS NOT NULL AND "
+                f"CAST({a}.published_at AS DATE) <= CAST(? AS DATE))"
+            )
+        else:
+            clauses.append(
+                f"({a}.published_at IS NOT NULL AND "
+                f"date({a}.published_at) <= date(?))"
+            )
+        params.append(str(published_to)[:10])
+    return clauses, params
+
+
+def _dash_where(clauses: list[str]) -> str:
+    return ("WHERE " + " AND ".join(clauses)) if clauses else ""
+
+
+def _dash_from_with_category(alias: str = "c") -> str:
+    """FROM current docs; SQLite LEFT JOINs source_categories when needed."""
+    v_from = _from_current(alias)
+    if use_azure():
+        return v_from
+    return (
+        f"{v_from} "
+        f"LEFT JOIN sources s ON s.source_id = {alias}.source_id "
+        f"LEFT JOIN source_categories sc ON sc.source_category_id = s.source_category_id"
+    )
+
+
+def list_source_categories() -> list[str]:
+    """Category names for Dashboard filter (Azure: document_type stand-ins)."""
+    if use_azure():
+        v_from = _from_current("c")
+        rows = _safe_all(
+            f"""
+            SELECT DISTINCT COALESCE(c.document_type, 'Uncategorized') AS category
+            FROM {v_from}
+            ORDER BY category ASC
+            """
+        )
+        return [str(r["category"]) for r in rows if r.get("category")]
+    rows = _safe_all(
+        """
+        SELECT DISTINCT COALESCE(sc.name, 'Uncategorized') AS category
+        FROM sources s
+        LEFT JOIN source_categories sc
+            ON sc.source_category_id = s.source_category_id
+        ORDER BY category ASC
+        """
+    )
+    return [str(r["category"]) for r in rows if r.get("category")]
+
+
+def get_kpis_filtered(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+    expiring_within_days: int = 90,
+) -> dict[str, int]:
+    """Five Dashboard KPIs under filters, including Expiring 90d.
+
+    Keys: sources, documents, versions, time_sensitive, expiring_90d.
+    """
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    days = max(1, int(expiring_within_days))
+
+    documents = int(
+        _safe_scalar(
+            f"SELECT COUNT(*) AS n FROM {frm} {where}",
+            tuple(params),
+            default=0,
+        )
+    )
+    ts_clauses = list(clauses) + ["c.is_time_sensitive = 1"]
+    time_sensitive_n = int(
+        _safe_scalar(
+            f"SELECT COUNT(*) AS n FROM {frm} {_dash_where(ts_clauses)}",
+            tuple(params),
+            default=0,
+        )
+    )
+
+    if use_azure():
+        sources = int(
+            _safe_scalar(
+                f"SELECT COUNT(DISTINCT c.source_code) AS n FROM {frm} {where}",
+                tuple(params),
+                default=0,
+            )
+        )
+        versions = int(
+            _safe_scalar(
+                f"""
+                SELECT COUNT(*) AS n FROM (
+                    SELECT DISTINCT c.document_id, c.current_version
+                    FROM {frm}
+                    {where}
+                ) x
+                """,
+                tuple(params),
+                default=0,
+            )
+        )
+        expiring = int(
+            _safe_scalar(
+                f"""
+                SELECT COUNT(*) AS n FROM {frm}
+                {_dash_where(
+                    clauses
+                    + [
+                        "c.valid_to IS NOT NULL",
+                        "CAST(c.valid_to AS DATE) >= CAST(GETUTCDATE() AS DATE)",
+                        "CAST(c.valid_to AS DATE) <= DATEADD(day, ?, CAST(GETUTCDATE() AS DATE))",
+                    ]
+                )}
+                """,
+                tuple(list(params) + [days]),
+                default=0,
+            )
+        )
+    else:
+        sources = int(
+            _safe_scalar(
+                f"SELECT COUNT(DISTINCT c.source_id) AS n FROM {frm} {where}",
+                tuple(params),
+                default=0,
+            )
+        )
+        versions = int(
+            _safe_scalar(
+                f"""
+                SELECT COUNT(*) AS n FROM (
+                    SELECT DISTINCT c.document_id, c.current_version
+                    FROM {frm}
+                    {where}
+                ) x
+                """,
+                tuple(params),
+                default=0,
+            )
+        )
+        expiring = int(
+            _safe_scalar(
+                f"""
+                SELECT COUNT(*) AS n FROM {frm}
+                {_dash_where(
+                    clauses
+                    + [
+                        "c.valid_to IS NOT NULL",
+                        "date(c.valid_to) >= date('now')",
+                        "date(c.valid_to) <= date('now', ?)",
+                    ]
+                )}
+                """,
+                tuple(list(params) + [f"+{days} days"]),
+                default=0,
+            )
+        )
+
+    return {
+        "sources": sources,
+        "documents": documents,
+        "versions": versions,
+        "time_sensitive": time_sensitive_n,
+        "expiring_90d": expiring,
+    }
+
+
+def docs_by_jurisdiction_filtered(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Jurisdiction counts with Dashboard filters."""
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    if use_azure():
+        return _safe_all(
+            f"""
+            SELECT
+                {_id_as_text("c.jurisdiction_id")} AS label,
+                c.jurisdiction_id,
+                {_id_as_text("c.jurisdiction_id")} AS jurisdiction_code,
+                COUNT(*) AS count
+            FROM {frm}
+            {where}
+            GROUP BY c.jurisdiction_id
+            ORDER BY count DESC, c.jurisdiction_id ASC
+            """,
+            tuple(params),
+        )
+    return _safe_all(
+        f"""
+        SELECT
+            COALESCE(j.name, {_id_as_text("c.jurisdiction_id")}) AS label,
+            c.jurisdiction_id,
+            COALESCE(j.jurisdiction_code, {_id_as_text("c.jurisdiction_id")})
+                AS jurisdiction_code,
+            COUNT(*) AS count
+        FROM {frm}
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        {where}
+        GROUP BY c.jurisdiction_id, j.name, j.jurisdiction_code
+        ORDER BY count DESC, label ASC
+        """,
+        tuple(params),
+    )
+
+
+def docs_by_document_type_filtered(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Document-type counts with Dashboard filters."""
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    return _safe_all(
+        f"""
+        SELECT
+            COALESCE(c.document_type, 'Unknown') AS label,
+            c.document_type,
+            COUNT(*) AS count
+        FROM {frm}
+        {where}
+        GROUP BY c.document_type
+        ORDER BY count DESC, label ASC
+        """,
+        tuple(params),
+    )
+
+
+def docs_freshness_buckets(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Age-band counts on COALESCE(retrieved_at, published_at)."""
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    if use_azure():
+        bucket = """
+            CASE
+                WHEN COALESCE(c.retrieved_at, c.published_at) IS NULL THEN 'Unknown'
+                WHEN DATEDIFF(day, CAST(COALESCE(c.retrieved_at, c.published_at) AS DATE),
+                     CAST(GETUTCDATE() AS DATE)) <= 1 THEN 'Last 24h'
+                WHEN DATEDIFF(day, CAST(COALESCE(c.retrieved_at, c.published_at) AS DATE),
+                     CAST(GETUTCDATE() AS DATE)) <= 7 THEN 'Last 7d'
+                WHEN DATEDIFF(day, CAST(COALESCE(c.retrieved_at, c.published_at) AS DATE),
+                     CAST(GETUTCDATE() AS DATE)) <= 30 THEN 'Last 30d'
+                ELSE 'Older'
+            END
+        """
+    else:
+        bucket = """
+            CASE
+                WHEN COALESCE(c.retrieved_at, c.published_at) IS NULL THEN 'Unknown'
+                WHEN julianday('now') - julianday(COALESCE(c.retrieved_at, c.published_at))
+                     <= 1 THEN 'Last 24h'
+                WHEN julianday('now') - julianday(COALESCE(c.retrieved_at, c.published_at))
+                     <= 7 THEN 'Last 7d'
+                WHEN julianday('now') - julianday(COALESCE(c.retrieved_at, c.published_at))
+                     <= 30 THEN 'Last 30d'
+                ELSE 'Older'
+            END
+        """
+    return _safe_all(
+        f"""
+        SELECT
+            {bucket} AS label,
+            {bucket} AS bucket,
+            COUNT(*) AS count
+        FROM {frm}
+        {where}
+        GROUP BY {bucket}
+        ORDER BY
+            CASE {bucket}
+                WHEN 'Last 24h' THEN 1
+                WHEN 'Last 7d' THEN 2
+                WHEN 'Last 30d' THEN 3
+                WHEN 'Older' THEN 4
+                ELSE 5
+            END
+        """,
+        tuple(params),
+    )
+
+
+def docs_expiring_soon(
+    *,
+    within_days: int = 90,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    """Docs with valid_to in [today, today+N] for Freshness tables / KPI."""
+    days = max(1, int(within_days))
+    lim = max(1, min(int(limit), 500))
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    frm = _dash_from_with_category("c")
+    if use_azure():
+        exp_clauses = clauses + [
+            "c.valid_to IS NOT NULL",
+            "CAST(c.valid_to AS DATE) >= CAST(GETUTCDATE() AS DATE)",
+            "CAST(c.valid_to AS DATE) <= DATEADD(day, ?, CAST(GETUTCDATE() AS DATE))",
+        ]
+        params_x = list(params) + [days]
+        return _safe_all(
+            f"""
+            SELECT TOP ({lim})
+                c.document_id,
+                c.doc_code,
+                COALESCE(c.title, c.doc_code, '(untitled)') AS title,
+                c.source_code,
+                c.publisher,
+                c.jurisdiction_id,
+                {_id_as_text("c.jurisdiction_id")} AS jurisdiction_name,
+                c.document_type,
+                c.valid_from,
+                c.valid_to,
+                c.published_at,
+                c.retrieved_at,
+                c.is_time_sensitive
+            FROM {frm}
+            {_dash_where(exp_clauses)}
+            ORDER BY c.valid_to ASC, c.title ASC
+            """,
+            tuple(params_x),
+        )
+    exp_clauses = clauses + [
+        "c.valid_to IS NOT NULL",
+        "date(c.valid_to) >= date('now')",
+        "date(c.valid_to) <= date('now', ?)",
+    ]
+    params_x = list(params) + [f"+{days} days"]
+    return _safe_all(
+        f"""
+        SELECT
+            c.document_id,
+            c.doc_code,
+            COALESCE(c.title, c.doc_code, '(untitled)') AS title,
+            c.source_code,
+            c.publisher,
+            c.jurisdiction_id,
+            COALESCE(j.name, {_id_as_text("c.jurisdiction_id")}) AS jurisdiction_name,
+            c.document_type,
+            c.valid_from,
+            c.valid_to,
+            c.published_at,
+            c.retrieved_at,
+            c.is_time_sensitive
+        FROM {frm}
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        {_dash_where(exp_clauses)}
+        ORDER BY c.valid_to ASC, c.title ASC
+        LIMIT ?
+        """,
+        tuple(params_x + [lim]),
+    )
+
+
+def docs_missing_published_at_by_source(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Publishers with docs missing published_at (quality / freshness signal)."""
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    clauses = list(clauses) + ["c.published_at IS NULL"]
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    return _safe_all(
+        f"""
+        SELECT
+            COALESCE(c.source_code, '(unknown)') AS label,
+            COALESCE(c.source_code, '(unknown)') AS source_code,
+            MAX(c.publisher) AS publisher,
+            COUNT(*) AS count
+        FROM {frm}
+        {where}
+        GROUP BY c.source_code
+        ORDER BY count DESC, label ASC
+        """,
+        tuple(params),
+    )
+
+
+def docs_validity_windows(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+    limit: int = 80,
+) -> list[dict[str, Any]]:
+    """Rows for Freshness validity Gantt (valid_from / valid_to)."""
+    lim = max(1, min(int(limit), 200))
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    # Prefer rows that have at least one validity bound.
+    clauses = list(clauses) + [
+        "(c.valid_from IS NOT NULL OR c.valid_to IS NOT NULL)"
+    ]
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    if use_azure():
+        return _safe_all(
+            f"""
+            SELECT TOP ({lim})
+                c.document_id,
+                c.doc_code,
+                COALESCE(c.title, c.doc_code, '(untitled)') AS label,
+                c.jurisdiction_id,
+                {_id_as_text("c.jurisdiction_id")} AS jurisdiction_name,
+                c.document_type,
+                c.valid_from,
+                c.valid_to,
+                c.is_time_sensitive
+            FROM {frm}
+            {where}
+            ORDER BY c.valid_to ASC, c.title ASC
+            """,
+            tuple(params),
+        )
+    return _safe_all(
+        f"""
+        SELECT
+            c.document_id,
+            c.doc_code,
+            COALESCE(c.title, c.doc_code, '(untitled)') AS label,
+            c.jurisdiction_id,
+            COALESCE(j.name, {_id_as_text("c.jurisdiction_id")}) AS jurisdiction_name,
+            c.document_type,
+            c.valid_from,
+            c.valid_to,
+            c.is_time_sensitive
+        FROM {frm}
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        {where}
+        ORDER BY c.valid_to ASC, c.title ASC
+        LIMIT ?
+        """,
+        tuple(list(params) + [lim]),
+    )
+
+
+def coverage_matrix_jurisdiction_type(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Jurisdiction x document_type counts for Coverage heatmap."""
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    if use_azure():
+        return _safe_all(
+            f"""
+            SELECT
+                c.jurisdiction_id,
+                {_id_as_text("c.jurisdiction_id")} AS jurisdiction_label,
+                COALESCE(c.document_type, 'Unknown') AS document_type,
+                COUNT(*) AS count
+            FROM {frm}
+            {where}
+            GROUP BY c.jurisdiction_id, c.document_type
+            ORDER BY c.jurisdiction_id ASC, document_type ASC
+            """,
+            tuple(params),
+        )
+    return _safe_all(
+        f"""
+        SELECT
+            c.jurisdiction_id,
+            COALESCE(j.name, {_id_as_text("c.jurisdiction_id")}) AS jurisdiction_label,
+            COALESCE(c.document_type, 'Unknown') AS document_type,
+            COUNT(*) AS count
+        FROM {frm}
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        {where}
+        GROUP BY c.jurisdiction_id, j.name, c.document_type
+        ORDER BY jurisdiction_label ASC, document_type ASC
+        """,
+        tuple(params),
+    )
+
+
+def coverage_gap_cells(
+    *,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Zero cells in the full jurisdiction x type grid (Coverage callouts)."""
+    matrix = coverage_matrix_jurisdiction_type(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    # Build observed pairs; then compare to cartesian of seen labels under filters.
+    juris = list_jurisdictions()
+    types = list_document_types()
+    if document_type:
+        types = [t for t in types if t == document_type]
+    if jurisdiction_id is not None:
+        juris = [
+            j
+            for j in juris
+            if int(j.get("jurisdiction_id") or -1) == int(jurisdiction_id)
+        ]
+    observed = {
+        (int(r["jurisdiction_id"]), str(r.get("document_type") or "Unknown"))
+        for r in matrix
+        if r.get("jurisdiction_id") is not None
+    }
+    gaps: list[dict[str, Any]] = []
+    for j in juris:
+        try:
+            jid = int(j["jurisdiction_id"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        jlabel = str(
+            j.get("name") or j.get("jurisdiction_code") or jid
+        )
+        for dt in types or ["Unknown"]:
+            key = (jid, str(dt))
+            if key not in observed:
+                gaps.append(
+                    {
+                        "jurisdiction_id": jid,
+                        "jurisdiction_label": jlabel,
+                        "document_type": dt,
+                        "count": 0,
+                    }
+                )
+    return gaps
+
+
+def sources_without_documents(
+    *,
+    jurisdiction_id: Optional[int] = None,
+) -> list[dict[str, Any]]:
+    """Sources with zero rows in the current-doc view (Coverage)."""
+    if use_azure():
+        # View only exposes sources that already have docs — soft empty.
+        return []
+    clauses = [
+        """
+        NOT EXISTS (
+            SELECT 1 FROM v_document_current c
+            WHERE c.source_id = s.source_id
+        )
+        """
+    ]
+    params: list[Any] = []
+    if jurisdiction_id is not None:
+        clauses.append("s.jurisdiction_id = ?")
+        params.append(int(jurisdiction_id))
+    return _safe_all(
+        f"""
+        SELECT
+            s.source_id,
+            s.source_code,
+            s.organization AS label,
+            s.jurisdiction_id,
+            j.name AS jurisdiction_name
+        FROM sources s
+        JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
+        WHERE {" AND ".join(clauses)}
+        ORDER BY s.source_code ASC
+        """,
+        tuple(params),
+    )
+
+
+def docs_activity_by_day(
+    *,
+    days: int = 30,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Daily activity counts for Activity sparkline (retrieved/published)."""
+    n_days = max(1, min(int(days), 365))
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    frm = _dash_from_with_category("c")
+    if use_azure():
+        day_clauses = clauses + [
+            "COALESCE(c.retrieved_at, c.published_at) IS NOT NULL",
+            "CAST(COALESCE(c.retrieved_at, c.published_at) AS DATE) >= "
+            "DATEADD(day, ?, CAST(GETUTCDATE() AS DATE))",
+        ]
+        params_x = list(params) + [-n_days]
+        return _safe_all(
+            f"""
+            SELECT
+                CAST(CAST(COALESCE(c.retrieved_at, c.published_at) AS DATE) AS VARCHAR(10))
+                    AS activity_day,
+                COUNT(*) AS count
+            FROM {frm}
+            {_dash_where(day_clauses)}
+            GROUP BY CAST(COALESCE(c.retrieved_at, c.published_at) AS DATE)
+            ORDER BY activity_day ASC
+            """,
+            tuple(params_x),
+        )
+    day_clauses = clauses + [
+        "COALESCE(c.retrieved_at, c.published_at) IS NOT NULL",
+        "date(COALESCE(c.retrieved_at, c.published_at)) >= date('now', ?)",
+    ]
+    params_x = list(params) + [f"-{n_days} days"]
+    return _safe_all(
+        f"""
+        SELECT
+            date(COALESCE(c.retrieved_at, c.published_at)) AS activity_day,
+            COUNT(*) AS count
+        FROM {frm}
+        {_dash_where(day_clauses)}
+        GROUP BY date(COALESCE(c.retrieved_at, c.published_at))
+        ORDER BY activity_day ASC
+        """,
+        tuple(params_x),
+    )
+
+
+def recent_document_activity_filtered(
+    *,
+    limit: int = 24,
+    period_days: Optional[int] = None,
+    jurisdiction_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    time_sensitive: Optional[bool] = None,
+    source_category: Optional[str] = None,
+    published_from: Optional[str] = None,
+    published_to: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Activity scatter rows with Dashboard filters (original helper untouched)."""
+    lim = max(1, min(int(limit), 200))
+    clauses, params = _dash_filter_clauses(
+        jurisdiction_id=jurisdiction_id,
+        document_type=document_type,
+        time_sensitive=time_sensitive,
+        source_category=source_category,
+        published_from=published_from,
+        published_to=published_to,
+    )
+    if period_days is not None:
+        d = max(1, int(period_days))
+        if use_azure():
+            clauses = list(clauses) + [
+                "COALESCE(c.retrieved_at, c.published_at) IS NOT NULL",
+                "CAST(COALESCE(c.retrieved_at, c.published_at) AS DATE) >= "
+                "DATEADD(day, ?, CAST(GETUTCDATE() AS DATE))",
+            ]
+            params = list(params) + [-d]
+        else:
+            clauses = list(clauses) + [
+                "COALESCE(c.retrieved_at, c.published_at) IS NOT NULL",
+                "date(COALESCE(c.retrieved_at, c.published_at)) >= date('now', ?)",
+            ]
+            params = list(params) + [f"-{d} days"]
+    where = _dash_where(clauses)
+    frm = _dash_from_with_category("c")
+    if use_azure():
+        return _safe_all(
+            f"""
+            SELECT TOP ({lim})
+                COALESCE(c.title, c.doc_code, '(untitled)') AS label,
+                COALESCE(c.retrieved_at, c.published_at) AS activity_at,
+                COALESCE(
+                    {_id_as_text("c.jurisdiction_id")},
+                    'Unknown'
+                ) AS jurisdiction_name,
+                c.jurisdiction_id,
+                c.document_type,
+                c.doc_code,
+                c.document_id,
+                c.source_code
+            FROM {frm}
+            {where}
+            ORDER BY COALESCE(c.retrieved_at, c.published_at) DESC, c.title ASC
+            """,
+            tuple(params),
+        )
+    return _safe_all(
+        f"""
+        SELECT
+            COALESCE(c.title, c.doc_code, '(untitled)') AS label,
+            COALESCE(c.retrieved_at, c.published_at) AS activity_at,
+            COALESCE(j.name, j.jurisdiction_code, 'Unknown') AS jurisdiction_name,
+            c.jurisdiction_id,
+            c.document_type,
+            c.doc_code,
+            c.document_id,
+            c.source_code
+        FROM {frm}
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+        {where}
+        ORDER BY COALESCE(c.retrieved_at, c.published_at) DESC, c.title ASC
+        LIMIT ?
+        """,
+        tuple(list(params) + [lim]),
+    )
+
