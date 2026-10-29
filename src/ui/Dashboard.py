@@ -1,9 +1,8 @@
 """
 V2G Intelligence — Dashboard (redesign).
 
-Read-only UI over Azure SQL or local SQLite. Layout shell (Step B):
-header, sidebar filters, KPI strip, tab shells, Ask CTA.
-Charts land in Step C; chart interactivity in Step D.
+Read-only UI over Azure SQL or local SQLite.
+Steps B–C: layout + Plotly charts/tables. Step D adds selection handoffs.
 
 Run from the repository root:
     python -m streamlit run src/ui/Dashboard.py
@@ -12,22 +11,48 @@ Run from the repository root:
 from __future__ import annotations
 
 import os
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any, Optional
 
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
-from jurisdiction_labels import label_for
+from jurisdiction_labels import (
+    GEO,
+    SHORT_NAMES,
+    code_for,
+    label_for,
+    rename_activity_rows,
+    rename_jurisdiction_rows,
+)
 from theme import (
+    BORDER,
+    CHART_COLORS,
+    TEXT,
+    apply_plotly_theme,
     bootstrap,
     render_dashboard_hero,
     render_db_error,
 )
 from ui_cache import (
+    cached_coverage_gap_cells,
+    cached_coverage_matrix_jurisdiction_type,
+    cached_docs_activity_by_day,
+    cached_docs_by_document_type_filtered,
+    cached_docs_by_jurisdiction_filtered,
+    cached_docs_expiring_soon,
+    cached_docs_freshness_buckets,
+    cached_docs_missing_published_at_by_source,
+    cached_docs_time_sensitive_split,
+    cached_docs_validity_windows,
     cached_kpis_filtered,
     cached_list_document_types,
     cached_list_jurisdictions,
     cached_list_source_categories,
+    cached_recent_activity_filtered,
+    cached_sources_without_documents,
 )
 
 bootstrap("V2G Intelligence", watermark_position="center")
@@ -55,6 +80,266 @@ def _title_type(raw: str) -> str:
     return str(raw).replace("_", " ").title()
 
 
+def _chart_layout(fig: Any, *, height: Optional[int] = None) -> None:
+    apply_plotly_theme(fig, height=height)
+
+
+def _filter_kwargs(filters: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "jurisdiction_id": filters.get("jurisdiction_id"),
+        "document_type": filters.get("document_type"),
+        "time_sensitive": filters.get("time_sensitive"),
+        "source_category": filters.get("source_category"),
+        "published_from": filters.get("published_from"),
+        "published_to": filters.get("published_to"),
+    }
+
+
+def _hbar(rows: list[dict[str, Any]], title: str, *, y: str = "label"):
+    if not rows:
+        return None
+    fig = px.bar(
+        rows,
+        x="count",
+        y=y,
+        orientation="h",
+        title=title,
+        color=y,
+        color_discrete_sequence=CHART_COLORS,
+        labels={y: "", "count": "Count"},
+    )
+    fig.update_traces(marker_line_width=0, showlegend=False)
+    _chart_layout(fig, height=max(280, 64 + 36 * len(rows)))
+    fig.update_layout(
+        showlegend=False,
+        yaxis=dict(title=None, autorange="reversed", automargin=True),
+        xaxis=dict(title=None, gridcolor=BORDER),
+        margin=dict(l=12, r=12, t=48, b=24),
+    )
+    return fig
+
+
+def _donut(rows: list[dict[str, Any]], title: str):
+    if not rows:
+        return None
+    fig = px.pie(
+        rows,
+        names="label",
+        values="count",
+        title=title,
+        hole=0.55,
+        color_discrete_sequence=CHART_COLORS,
+    )
+    fig.update_traces(textposition="inside", textinfo="percent+label")
+    _chart_layout(fig)
+    fig.update_layout(legend=dict(orientation="h", y=-0.08))
+    return fig
+
+
+def _jurisdiction_map(rows: list[dict[str, Any]]):
+    if not rows:
+        return None, 0
+    plotted = []
+    intl_n = 0
+    for r in rows:
+        try:
+            jid_i = int(r.get("jurisdiction_id"))
+        except (TypeError, ValueError):
+            continue
+        count = int(r.get("count") or 0)
+        if jid_i == 3:
+            intl_n = count
+            continue
+        geo = GEO.get(jid_i)
+        if not geo:
+            continue
+        plotted.append(
+            {
+                "label": r.get("label") or SHORT_NAMES.get(jid_i, str(jid_i)),
+                "code": r.get("jurisdiction_code") or code_for(jid_i),
+                "jurisdiction_id": jid_i,
+                "count": count,
+                "lat": geo["lat"],
+                "lon": geo["lon"],
+            }
+        )
+    if not plotted and not intl_n:
+        return None, 0
+    fig = go.Figure()
+    if plotted:
+        sizes = [max(12, min(48, 10 + (c["count"] ** 0.5) * 2.2)) for c in plotted]
+        fig.add_trace(
+            go.Scattergeo(
+                lat=[c["lat"] for c in plotted],
+                lon=[c["lon"] for c in plotted],
+                text=[c["label"] for c in plotted],
+                customdata=[[c["jurisdiction_id"], c["code"], c["count"]] for c in plotted],
+                marker=dict(
+                    size=sizes,
+                    color=CHART_COLORS[: len(plotted)],
+                    line=dict(width=1, color=TEXT),
+                    opacity=0.88,
+                ),
+                mode="markers+text",
+                textposition="top center",
+                hovertemplate=(
+                    "<b>%{text}</b><br>%{customdata[2]} documents"
+                    "<br>Code %{customdata[1]}<extra></extra>"
+                ),
+            )
+        )
+    fig.update_geos(
+        projection_type="natural earth",
+        showcountries=True,
+        countrycolor=BORDER,
+        showland=True,
+        landcolor="#F1F5F9",
+        showocean=True,
+        oceancolor="#E8EEF4",
+        showlakes=False,
+        lataxis_range=[25, 75],
+        lonaxis_range=[-140, -50],
+        bgcolor="rgba(0,0,0,0)",
+    )
+    _chart_layout(fig, height=360)
+    fig.update_layout(
+        title=dict(text="Documents on the map", font=dict(color=TEXT)),
+        margin=dict(l=0, r=0, t=48, b=0),
+        geo=dict(bgcolor="rgba(0,0,0,0)"),
+    )
+    return fig, intl_n
+
+
+def _parse_dt(val: Any) -> Optional[datetime]:
+    if val is None or val == "":
+        return None
+    if isinstance(val, datetime):
+        return val if val.tzinfo else val.replace(tzinfo=timezone.utc)
+    text = str(val).replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(text[:32])
+    except ValueError:
+        try:
+            dt = datetime.strptime(str(val)[:10], "%Y-%m-%d")
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _validity_gantt(rows: list[dict[str, Any]]):
+    if not rows:
+        return None
+    now = datetime.now(timezone.utc)
+    plot_rows = []
+    for r in rows:
+        start = _parse_dt(r.get("valid_from")) or now
+        end = _parse_dt(r.get("valid_to")) or (now.replace(year=now.year + 1))
+        if end < start:
+            start, end = end, start
+        plot_rows.append(
+            {
+                "label": str(r.get("label") or r.get("doc_code") or "doc")[:48],
+                "Start": start,
+                "Finish": end,
+                "document_type": _title_type(r.get("document_type") or "Unknown"),
+            }
+        )
+    if not plot_rows:
+        return None
+    fig = px.timeline(
+        plot_rows,
+        x_start="Start",
+        x_end="Finish",
+        y="label",
+        color="document_type",
+        title="Validity windows",
+        color_discrete_sequence=CHART_COLORS,
+    )
+    fig.update_yaxes(autorange="reversed", title=None, automargin=True)
+    _chart_layout(fig, height=max(320, 28 * len(plot_rows) + 80))
+    fig.update_layout(legend=dict(orientation="h", y=-0.15), xaxis_title=None)
+    return fig
+
+
+def _heatmap(matrix: list[dict[str, Any]]):
+    if not matrix:
+        return None
+    df = pd.DataFrame(matrix)
+    if df.empty:
+        return None
+    # Short jurisdiction labels
+    df["jurisdiction_label"] = df.apply(
+        lambda r: label_for(r.get("jurisdiction_id"), short=True)
+        if r.get("jurisdiction_id") is not None
+        else str(r.get("jurisdiction_label") or ""),
+        axis=1,
+    )
+    df["document_type"] = df["document_type"].map(_title_type)
+    pivot = df.pivot_table(
+        index="jurisdiction_label",
+        columns="document_type",
+        values="count",
+        aggfunc="sum",
+        fill_value=0,
+    )
+    fig = px.imshow(
+        pivot,
+        aspect="auto",
+        color_continuous_scale=["#F1F5F9", "#0F766E"],
+        title="Coverage: jurisdiction × document type",
+        labels=dict(color="Docs"),
+    )
+    _chart_layout(fig, height=max(300, 80 + 40 * len(pivot.index)))
+    fig.update_layout(xaxis_title=None, yaxis_title=None)
+    return fig
+
+
+def _activity_scatter(rows: list[dict[str, Any]]):
+    if not rows:
+        return None
+    fig = px.scatter(
+        rows,
+        x="activity_at",
+        y="label",
+        color="jurisdiction_name",
+        symbol="document_type",
+        hover_data=["doc_code", "document_type", "jurisdiction_name"],
+        title="Recent updates",
+        color_discrete_sequence=CHART_COLORS,
+        labels={
+            "activity_at": "Retrieved / published",
+            "label": "Document",
+            "jurisdiction_name": "Jurisdiction",
+        },
+    )
+    fig.update_traces(marker=dict(size=11, line=dict(width=1, color=TEXT)))
+    _chart_layout(fig, height=380)
+    fig.update_layout(
+        legend=dict(orientation="h", y=-0.2),
+        xaxis=dict(title=None, gridcolor=BORDER),
+        yaxis=dict(title=None, automargin=True),
+    )
+    return fig
+
+
+def _activity_line(rows: list[dict[str, Any]]):
+    if not rows:
+        return None
+    fig = px.bar(
+        rows,
+        x="activity_day",
+        y="count",
+        title="Activity by day",
+        color_discrete_sequence=CHART_COLORS,
+        labels={"activity_day": "Day", "count": "Documents"},
+    )
+    _chart_layout(fig, height=280)
+    fig.update_layout(xaxis_title=None, yaxis_title=None, showlegend=False)
+    return fig
+
+
 # ---------------------------------------------------------------------------
 # Sidebar filters
 # ---------------------------------------------------------------------------
@@ -75,8 +360,7 @@ with st.sidebar:
         st.caption("Demo mode — filters still query the connected corpus.")
 
     juris_opts = [_ALL] + [
-        f"{label_for(j.get('jurisdiction_id'), short=True)}"
-        for j in _jurisdictions
+        f"{label_for(j.get('jurisdiction_id'), short=True)}" for j in _jurisdictions
     ]
     juris_sel = st.selectbox("Jurisdiction", juris_opts, key="dash_filter_juris")
 
@@ -149,7 +433,6 @@ with st.sidebar:
 def _resolve_filters() -> dict[str, Any]:
     jid: Optional[int] = None
     if juris_sel != _ALL:
-        # Match short label back to id
         for j in _jurisdictions:
             if label_for(j.get("jurisdiction_id"), short=True) == juris_sel:
                 try:
@@ -158,33 +441,21 @@ def _resolve_filters() -> dict[str, Any]:
                     jid = None
                 break
 
-    doc_type: Optional[str] = None
-    if type_sel != _ALL:
-        doc_type = _type_map.get(type_sel, type_sel)
-
+    doc_type = _type_map.get(type_sel) if type_sel != _ALL else None
     ts: Optional[bool] = None
     if ts_sel == "Yes":
         ts = True
     elif ts_sel == "No":
         ts = False
-
-    cat: Optional[str] = None if cat_sel == _ALL else str(cat_sel)
-
-    pf: Optional[str] = None
-    pt: Optional[str] = None
-    if isinstance(pub_from, date):
-        pf = pub_from.isoformat()
-    if isinstance(pub_to, date):
-        pt = pub_to.isoformat()
-
-    period_days: Optional[int]
+    cat = None if cat_sel == _ALL else str(cat_sel)
+    pf = pub_from.isoformat() if isinstance(pub_from, date) else None
+    pt = pub_to.isoformat() if isinstance(pub_to, date) else None
     if activity_window == "Day":
-        period_days = 1
+        period_days: Optional[int] = 1
     elif activity_window == "Week":
         period_days = 7
     else:
         period_days = None
-
     return {
         "jurisdiction_id": jid,
         "document_type": doc_type,
@@ -199,8 +470,8 @@ def _resolve_filters() -> dict[str, Any]:
 
 filters = _resolve_filters()
 st.session_state["dash_filters"] = filters
+fk = _filter_kwargs(filters)
 
-# Active filter chips
 _chips: list[str] = []
 if juris_sel != _ALL:
     _chips.append(f"Jurisdiction: {juris_sel}")
@@ -216,24 +487,13 @@ if filters.get("published_to"):
     _chips.append(f"To: {filters['published_to']}")
 _chips.append(f"Window: {filters['activity_window']}")
 
-# ---------------------------------------------------------------------------
-# Header + KPIs
-# ---------------------------------------------------------------------------
 render_dashboard_hero(
     subtitle="Corpus overview for V2G standards and source documents.",
 )
 
 try:
     with st.spinner("Loading KPIs…"):
-        kpis = cached_kpis_filtered(
-            jurisdiction_id=filters["jurisdiction_id"],
-            document_type=filters["document_type"],
-            time_sensitive=filters["time_sensitive"],
-            source_category=filters["source_category"],
-            published_from=filters["published_from"],
-            published_to=filters["published_to"],
-            expiring_within_days=90,
-        )
+        kpis = cached_kpis_filtered(**fk, expiring_within_days=90)
 except Exception as exc:  # noqa: BLE001
     render_db_error(exc)
 
@@ -261,7 +521,7 @@ if not kpis.get("documents"):
     )
 
 # ---------------------------------------------------------------------------
-# Tabs (shells — charts in Step C)
+# Tabs with charts (Step C)
 # ---------------------------------------------------------------------------
 tab_ov, tab_fr, tab_cov, tab_act = st.tabs(
     ["Overview", "Freshness & validity", "Coverage", "Activity"]
@@ -269,23 +529,196 @@ tab_ov, tab_fr, tab_cov, tab_act = st.tabs(
 
 with tab_ov:
     st.markdown("##### Overview")
-    st.caption("Map, jurisdiction bars, document types, and time-sensitive split.")
-    st.info("Overview charts arrive in Step C.")
+    try:
+        by_juris = rename_jurisdiction_rows(cached_docs_by_jurisdiction_filtered(**fk))
+        by_type = [
+            {**r, "label": _title_type(r.get("label") or r.get("document_type") or "")}
+            for r in cached_docs_by_document_type_filtered(**fk)
+        ]
+        by_ts = cached_docs_time_sensitive_split()
+    except Exception as exc:  # noqa: BLE001
+        render_db_error(exc)
+
+    map_col, bar_col = st.columns([1.15, 1], gap="large")
+    with map_col:
+        fig_map, intl_n = _jurisdiction_map(by_juris)
+        if fig_map:
+            st.plotly_chart(fig_map, use_container_width=True, key="dash_ov_map")
+            if intl_n:
+                st.caption(
+                    f"International: **{intl_n}** documents "
+                    "(global / multi-region — not pinned on the map)."
+                )
+        else:
+            _empty("No mappable jurisdiction data.")
+    with bar_col:
+        fig_j = _hbar(by_juris, "Documents by jurisdiction")
+        if fig_j:
+            st.plotly_chart(fig_j, use_container_width=True, key="dash_ov_juris")
+        else:
+            _empty("No jurisdiction data to chart.")
+
+    c2a, c2b = st.columns(2)
+    with c2a:
+        fig_t = _hbar(by_type, "Documents by type")
+        if fig_t:
+            st.plotly_chart(fig_t, use_container_width=True, key="dash_ov_type")
+        else:
+            _empty("No document-type data.")
+    with c2b:
+        fig_ts = _donut(by_ts, "Time-sensitive vs not")
+        if fig_ts:
+            st.plotly_chart(fig_ts, use_container_width=True, key="dash_ov_ts")
+        else:
+            _empty("No time-sensitivity split.")
 
 with tab_fr:
     st.markdown("##### Freshness & validity")
-    st.caption("Age buckets, validity Gantt, expiring-soon table, missing published_at.")
-    st.info("Freshness charts and tables arrive in Step C.")
+    try:
+        buckets = cached_docs_freshness_buckets(**fk)
+        gantt_rows = cached_docs_validity_windows(**fk, limit=60)
+        expiring = cached_docs_expiring_soon(**fk, within_days=90, limit=100)
+        missing_pub = cached_docs_missing_published_at_by_source(**fk)
+    except Exception as exc:  # noqa: BLE001
+        render_db_error(exc)
+
+    f1, f2 = st.columns(2)
+    with f1:
+        fig_b = _hbar(buckets, "Retrieval / publish age")
+        if fig_b:
+            st.plotly_chart(fig_b, use_container_width=True, key="dash_fr_buckets")
+        else:
+            _empty("No freshness bucket data.")
+    with f2:
+        fig_m = _hbar(missing_pub, "Missing published_at by source")
+        if fig_m:
+            st.plotly_chart(fig_m, use_container_width=True, key="dash_fr_missing")
+        else:
+            _empty("No missing-published_at rows (good).")
+
+    fig_g = _validity_gantt(gantt_rows)
+    if fig_g:
+        st.plotly_chart(fig_g, use_container_width=True, key="dash_fr_gantt")
+    else:
+        _empty("No validity windows to chart.")
+
+    st.markdown("###### Expiring within 90 days")
+    if expiring:
+        edf = pd.DataFrame(expiring)
+        show_cols = [
+            c
+            for c in (
+                "title",
+                "doc_code",
+                "source_code",
+                "jurisdiction_name",
+                "document_type",
+                "valid_to",
+                "published_at",
+            )
+            if c in edf.columns
+        ]
+        st.dataframe(edf[show_cols], use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download expiring CSV",
+            data=edf.to_csv(index=False).encode("utf-8"),
+            file_name="v2g-expiring-90d.csv",
+            mime="text/csv",
+            key="dash_fr_csv",
+        )
+    else:
+        _empty("No documents expiring in the next 90 days for these filters.")
 
 with tab_cov:
     st.markdown("##### Coverage")
-    st.caption("Jurisdiction × type heatmap, gap callouts, sources without documents.")
-    st.info("Coverage views arrive in Step C.")
+    try:
+        matrix = cached_coverage_matrix_jurisdiction_type(**fk)
+        gaps = cached_coverage_gap_cells(**fk)
+        orphan_sources = cached_sources_without_documents(
+            jurisdiction_id=filters.get("jurisdiction_id")
+        )
+    except Exception as exc:  # noqa: BLE001
+        render_db_error(exc)
+
+    fig_h = _heatmap(matrix)
+    if fig_h:
+        st.plotly_chart(fig_h, use_container_width=True, key="dash_cov_heat")
+    else:
+        _empty("No coverage matrix to chart.")
+
+    st.markdown("###### Coverage gaps (jurisdiction × type with zero docs)")
+    if gaps:
+        gdf = pd.DataFrame(gaps)
+        gdf["jurisdiction_label"] = gdf.apply(
+            lambda r: label_for(r.get("jurisdiction_id"), short=True),
+            axis=1,
+        )
+        gdf["document_type"] = gdf["document_type"].map(_title_type)
+        st.dataframe(
+            gdf[["jurisdiction_label", "document_type", "count"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.download_button(
+            "Download gaps CSV",
+            data=gdf.to_csv(index=False).encode("utf-8"),
+            file_name="v2g-coverage-gaps.csv",
+            mime="text/csv",
+            key="dash_cov_csv",
+        )
+    else:
+        st.caption("No gap cells under the current filter grid.")
+
+    st.markdown("###### Sources without documents")
+    if orphan_sources:
+        st.dataframe(pd.DataFrame(orphan_sources), use_container_width=True, hide_index=True)
+    else:
+        st.caption(
+            "None listed (Azure current-doc view only shows sources that already have docs)."
+        )
 
 with tab_act:
     st.markdown("##### Activity")
-    st.caption(f"Window: **{filters['activity_window']}**. Timeline and recent updates.")
-    st.info("Activity charts arrive in Step C.")
+    st.caption(f"Window: **{filters['activity_window']}**.")
+    try:
+        act_days = filters.get("period_days") or 30
+        by_day = cached_docs_activity_by_day(days=int(act_days), **fk)
+        activity = rename_activity_rows(
+            cached_recent_activity_filtered(
+                limit=40,
+                period_days=filters.get("period_days"),
+                **fk,
+            )
+        )
+        for r in activity:
+            r["label"] = str(r.get("label") or "")[:56]
+            r["jurisdiction_name"] = label_for(
+                r.get("jurisdiction_id"), short=True
+            ) or r.get("jurisdiction_name")
+            r["document_type"] = _title_type(r.get("document_type") or "")
+    except Exception as exc:  # noqa: BLE001
+        render_db_error(exc)
+
+    fig_line = _activity_line(by_day)
+    if fig_line:
+        st.plotly_chart(fig_line, use_container_width=True, key="dash_act_day")
+    else:
+        _empty("No daily activity in this window.")
+
+    fig_act = _activity_scatter(activity)
+    if fig_act:
+        st.plotly_chart(fig_act, use_container_width=True, key="dash_act_scatter")
+        adf = pd.DataFrame(activity)
+        if not adf.empty:
+            st.download_button(
+                "Download activity CSV",
+                data=adf.to_csv(index=False).encode("utf-8"),
+                file_name="v2g-activity.csv",
+                mime="text/csv",
+                key="dash_act_csv",
+            )
+    else:
+        _empty("No updates to show for this activity window.")
 
 # ---------------------------------------------------------------------------
 # Ask CTA
