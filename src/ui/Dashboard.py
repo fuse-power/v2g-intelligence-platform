@@ -95,9 +95,16 @@ def _filter_kwargs(filters: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _hbar(rows: list[dict[str, Any]], title: str, *, y: str = "label"):
+def _hbar(
+    rows: list[dict[str, Any]],
+    title: str,
+    *,
+    y: str = "label",
+    custom_cols: Optional[list[str]] = None,
+):
     if not rows:
         return None
+    custom_cols = custom_cols or []
     fig = px.bar(
         rows,
         x="count",
@@ -107,6 +114,7 @@ def _hbar(rows: list[dict[str, Any]], title: str, *, y: str = "label"):
         color=y,
         color_discrete_sequence=CHART_COLORS,
         labels={y: "", "count": "Count"},
+        custom_data=custom_cols if custom_cols else None,
     )
     fig.update_traces(marker_line_width=0, showlegend=False)
     _chart_layout(fig, height=max(280, 64 + 36 * len(rows)))
@@ -117,6 +125,45 @@ def _hbar(rows: list[dict[str, Any]], title: str, *, y: str = "label"):
         margin=dict(l=12, r=12, t=48, b=24),
     )
     return fig
+
+
+def _selection_point(state: Any) -> Optional[dict[str, Any]]:
+    try:
+        points = state.selection.points  # type: ignore[attr-defined]
+    except Exception:
+        return None
+    if not points:
+        return None
+    pt = points[0]
+    return pt if isinstance(pt, dict) else None
+
+
+def _go_documents(nav_token: str, **filt: Any) -> None:
+    if st.session_state.get("_dash_last_nav") == nav_token:
+        return
+    st.session_state["_dash_last_nav"] = nav_token
+    st.session_state["docs_chart_filter"] = {
+        k: v for k, v in filt.items() if v not in (None, "")
+    }
+    st.switch_page("pages/2_Documents.py")
+
+
+@st.dialog("Expiring document")
+def _expiring_dialog(row: dict[str, Any]) -> None:
+    st.markdown(f"**{row.get('title') or row.get('doc_code') or 'Document'}**")
+    st.caption(
+        f"{row.get('source_code') or '—'} · "
+        f"{label_for(row.get('jurisdiction_id'), short=True)} · "
+        f"valid_to {str(row.get('valid_to') or '—')[:10]}"
+    )
+    if st.button("Open in Documents", type="primary", use_container_width=True):
+        _go_documents(
+            f"expire::{row.get('document_id')}",
+            jurisdiction_id=row.get("jurisdiction_id"),
+            jurisdiction_code=code_for(row.get("jurisdiction_id")),
+            document_type_label=_title_type(row.get("document_type") or ""),
+            search=str(row.get("doc_code") or row.get("title") or ""),
+        )
 
 
 def _donut(rows: list[dict[str, Any]], title: str):
@@ -472,6 +519,31 @@ filters = _resolve_filters()
 st.session_state["dash_filters"] = filters
 fk = _filter_kwargs(filters)
 
+# Persist a light filter fingerprint in query params (shareable / refresh-friendly).
+_qp: dict[str, str] = {}
+if filters.get("jurisdiction_id") is not None:
+    _qp["juris"] = str(filters["jurisdiction_id"])
+if filters.get("document_type"):
+    _qp["type"] = str(filters["document_type"])
+if filters.get("time_sensitive") is True:
+    _qp["ts"] = "1"
+elif filters.get("time_sensitive") is False:
+    _qp["ts"] = "0"
+if filters.get("source_category"):
+    _qp["cat"] = str(filters["source_category"])
+if filters.get("published_from"):
+    _qp["pfrom"] = str(filters["published_from"])
+if filters.get("published_to"):
+    _qp["pto"] = str(filters["published_to"])
+if filters.get("activity_window") and filters["activity_window"] != "Week":
+    _qp["win"] = str(filters["activity_window"])
+try:
+    st.query_params.clear()
+    for _k, _v in _qp.items():
+        st.query_params[_k] = _v
+except Exception:  # noqa: BLE001
+    pass
+
 _chips: list[str] = []
 if juris_sel != _ALL:
     _chips.append(f"Jurisdiction: {juris_sel}")
@@ -521,14 +593,17 @@ if not kpis.get("documents"):
     )
 
 # ---------------------------------------------------------------------------
-# Tabs with charts (Step C)
+# Tabs — interactive charts (Step D)
 # ---------------------------------------------------------------------------
 tab_ov, tab_fr, tab_cov, tab_act = st.tabs(
     ["Overview", "Freshness & validity", "Coverage", "Activity"]
 )
 
-with tab_ov:
+
+@st.fragment
+def _overview_tab() -> None:
     st.markdown("##### Overview")
+    st.caption("Click a map marker or bar to open Documents with that filter.")
     try:
         by_juris = rename_jurisdiction_rows(cached_docs_by_jurisdiction_filtered(**fk))
         by_type = [
@@ -543,18 +618,61 @@ with tab_ov:
     with map_col:
         fig_map, intl_n = _jurisdiction_map(by_juris)
         if fig_map:
-            st.plotly_chart(fig_map, use_container_width=True, key="dash_ov_map")
+            state_m = st.plotly_chart(
+                fig_map,
+                use_container_width=True,
+                key="dash_ov_map",
+                on_select="rerun",
+                selection_mode="points",
+            )
             if intl_n:
                 st.caption(
                     f"International: **{intl_n}** documents "
                     "(global / multi-region — not pinned on the map)."
                 )
+            pt = _selection_point(state_m)
+            if pt:
+                cd = pt.get("customdata") or []
+                jid = cd[0] if isinstance(cd, (list, tuple)) and cd else None
+                code = cd[1] if isinstance(cd, (list, tuple)) and len(cd) > 1 else None
+                _go_documents(
+                    f"map::{jid}",
+                    jurisdiction_id=int(jid) if jid is not None else None,
+                    jurisdiction_code=str(code) if code else None,
+                    jurisdiction_label=str(pt.get("text") or label_for(jid, short=True)),
+                )
         else:
             _empty("No mappable jurisdiction data.")
     with bar_col:
-        fig_j = _hbar(by_juris, "Documents by jurisdiction")
+        fig_j = _hbar(
+            by_juris,
+            "Documents by jurisdiction",
+            custom_cols=["jurisdiction_id", "jurisdiction_code"],
+        )
         if fig_j:
-            st.plotly_chart(fig_j, use_container_width=True, key="dash_ov_juris")
+            fig_j.update_traces(
+                hovertemplate=(
+                    "<b>%{y}</b><br>%{x} documents<br>Code %{customdata[1]}<extra></extra>"
+                )
+            )
+            state_j = st.plotly_chart(
+                fig_j,
+                use_container_width=True,
+                key="dash_ov_juris",
+                on_select="rerun",
+                selection_mode="points",
+            )
+            pt = _selection_point(state_j)
+            if pt:
+                cd = pt.get("customdata") or []
+                jid = cd[0] if isinstance(cd, (list, tuple)) and cd else None
+                code = cd[1] if isinstance(cd, (list, tuple)) and len(cd) > 1 else None
+                _go_documents(
+                    f"juris::{pt.get('y')}",
+                    jurisdiction_id=int(jid) if jid is not None else None,
+                    jurisdiction_code=str(code) if code else None,
+                    jurisdiction_label=str(pt.get("y") or ""),
+                )
         else:
             _empty("No jurisdiction data to chart.")
 
@@ -562,7 +680,19 @@ with tab_ov:
     with c2a:
         fig_t = _hbar(by_type, "Documents by type")
         if fig_t:
-            st.plotly_chart(fig_t, use_container_width=True, key="dash_ov_type")
+            state_t = st.plotly_chart(
+                fig_t,
+                use_container_width=True,
+                key="dash_ov_type",
+                on_select="rerun",
+                selection_mode="points",
+            )
+            pt = _selection_point(state_t)
+            if pt and pt.get("y"):
+                _go_documents(
+                    f"type::{pt['y']}",
+                    document_type_label=str(pt["y"]),
+                )
         else:
             _empty("No document-type data.")
     with c2b:
@@ -572,7 +702,9 @@ with tab_ov:
         else:
             _empty("No time-sensitivity split.")
 
-with tab_fr:
+
+@st.fragment
+def _freshness_tab() -> None:
     st.markdown("##### Freshness & validity")
     try:
         buckets = cached_docs_freshness_buckets(**fk)
@@ -590,9 +722,25 @@ with tab_fr:
         else:
             _empty("No freshness bucket data.")
     with f2:
-        fig_m = _hbar(missing_pub, "Missing published_at by source")
+        fig_m = _hbar(
+            missing_pub,
+            "Missing published_at by source",
+            custom_cols=["source_code"],
+        )
         if fig_m:
-            st.plotly_chart(fig_m, use_container_width=True, key="dash_fr_missing")
+            state_m = st.plotly_chart(
+                fig_m,
+                use_container_width=True,
+                key="dash_fr_missing",
+                on_select="rerun",
+                selection_mode="points",
+            )
+            pt = _selection_point(state_m)
+            if pt and pt.get("y"):
+                _go_documents(
+                    f"missing_pub::{pt['y']}",
+                    search=str(pt["y"]),
+                )
         else:
             _empty("No missing-published_at rows (good).")
 
@@ -618,7 +766,22 @@ with tab_fr:
             )
             if c in edf.columns
         ]
-        st.dataframe(edf[show_cols], use_container_width=True, hide_index=True)
+        event = st.dataframe(
+            edf[show_cols],
+            use_container_width=True,
+            hide_index=True,
+            on_select="rerun",
+            selection_mode="single-row",
+            key="dash_fr_expire_table",
+        )
+        try:
+            rows_sel = event.selection.rows  # type: ignore[attr-defined]
+        except Exception:
+            rows_sel = []
+        if rows_sel:
+            idx = int(rows_sel[0])
+            if 0 <= idx < len(expiring):
+                _expiring_dialog(expiring[idx])
         st.download_button(
             "Download expiring CSV",
             data=edf.to_csv(index=False).encode("utf-8"),
@@ -629,7 +792,9 @@ with tab_fr:
     else:
         _empty("No documents expiring in the next 90 days for these filters.")
 
-with tab_cov:
+
+@st.fragment
+def _coverage_tab() -> None:
     st.markdown("##### Coverage")
     try:
         matrix = cached_coverage_matrix_jurisdiction_type(**fk)
@@ -654,11 +819,30 @@ with tab_cov:
             axis=1,
         )
         gdf["document_type"] = gdf["document_type"].map(_title_type)
-        st.dataframe(
-            gdf[["jurisdiction_label", "document_type", "count"]],
+        event = st.dataframe(
+            gdf[["jurisdiction_label", "document_type", "count", "jurisdiction_id"]],
             use_container_width=True,
             hide_index=True,
+            on_select="rerun",
+            selection_mode="single-row",
+            key="dash_cov_gaps_table",
+            column_config={"jurisdiction_id": None},
         )
+        try:
+            rows_sel = event.selection.rows  # type: ignore[attr-defined]
+        except Exception:
+            rows_sel = []
+        if rows_sel:
+            idx = int(rows_sel[0])
+            if 0 <= idx < len(gaps):
+                g = gaps[idx]
+                _go_documents(
+                    f"gap::{g.get('jurisdiction_id')}::{g.get('document_type')}",
+                    jurisdiction_id=g.get("jurisdiction_id"),
+                    jurisdiction_code=code_for(g.get("jurisdiction_id")),
+                    jurisdiction_label=label_for(g.get("jurisdiction_id"), short=True),
+                    document_type_label=_title_type(g.get("document_type") or ""),
+                )
         st.download_button(
             "Download gaps CSV",
             data=gdf.to_csv(index=False).encode("utf-8"),
@@ -677,9 +861,11 @@ with tab_cov:
             "None listed (Azure current-doc view only shows sources that already have docs)."
         )
 
-with tab_act:
+
+@st.fragment
+def _activity_tab() -> None:
     st.markdown("##### Activity")
-    st.caption(f"Window: **{filters['activity_window']}**.")
+    st.caption(f"Window: **{filters['activity_window']}**. Click a point to open Documents.")
     try:
         act_days = filters.get("period_days") or 30
         by_day = cached_docs_activity_by_day(days=int(act_days), **fk)
@@ -707,7 +893,39 @@ with tab_act:
 
     fig_act = _activity_scatter(activity)
     if fig_act:
-        st.plotly_chart(fig_act, use_container_width=True, key="dash_act_scatter")
+        # Attach customdata via update for handoff
+        fig_act.update_traces(
+            customdata=[
+                [
+                    r.get("doc_code"),
+                    r.get("document_type"),
+                    r.get("jurisdiction_name"),
+                    r.get("jurisdiction_id"),
+                ]
+                for r in activity
+            ]
+        )
+        state_a = st.plotly_chart(
+            fig_act,
+            use_container_width=True,
+            key="dash_act_scatter",
+            on_select="rerun",
+            selection_mode="points",
+        )
+        pt = _selection_point(state_a)
+        if pt:
+            cd = pt.get("customdata") or []
+            doc_type = cd[1] if isinstance(cd, (list, tuple)) and len(cd) > 1 else None
+            juris = cd[2] if isinstance(cd, (list, tuple)) and len(cd) > 2 else None
+            jid = cd[3] if isinstance(cd, (list, tuple)) and len(cd) > 3 else None
+            y_lab = str(pt.get("y") or "")
+            _go_documents(
+                f"act::{y_lab}::{juris}::{doc_type}",
+                jurisdiction_id=int(jid) if jid not in (None, "") else None,
+                jurisdiction_label=str(juris) if juris else None,
+                document_type_label=str(doc_type) if doc_type else None,
+                search=y_lab or None,
+            )
         adf = pd.DataFrame(activity)
         if not adf.empty:
             st.download_button(
@@ -719,6 +937,16 @@ with tab_act:
             )
     else:
         _empty("No updates to show for this activity window.")
+
+
+with tab_ov:
+    _overview_tab()
+with tab_fr:
+    _freshness_tab()
+with tab_cov:
+    _coverage_tab()
+with tab_act:
+    _activity_tab()
 
 # ---------------------------------------------------------------------------
 # Ask CTA
