@@ -1100,7 +1100,10 @@ def render_dashboard_hero(
     ),
     kpis: Optional[dict[str, Any]] = None,
 ) -> None:
-    """Brand-first hero on sidebar navy: logo, CTAs, optional glass KPIs.
+    """Brand-first hero on sidebar navy: logo, copy, optional glass KPIs.
+
+    CTAs are Streamlit buttons in Dashboard.py (st.switch_page) — not HTML <a>
+    links, which would open a new browser tab on Windows.
 
     Single HTML block (no st.columns) so Streamlit cannot break the hero wrapper
     and leave light title text on the page wash.
@@ -1156,10 +1159,6 @@ def render_dashboard_hero(
               </div>
             </div>
             <div class="v2g-hero-aside">
-              <div class="v2g-hero-ctas">
-                <a class="v2g-hero-cta v2g-hero-cta-primary" href="./Ask">Ask the corpus</a>
-                <a class="v2g-hero-cta" href="./Documents">Browse documents</a>
-              </div>
               {kpi_html}
             </div>
           </div>
