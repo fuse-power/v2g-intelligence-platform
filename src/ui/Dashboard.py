@@ -402,79 +402,77 @@ _type_labels = [_title_type(t) for t in _raw_types]
 _type_map = {_title_type(t): t for t in _raw_types}
 
 with st.sidebar:
-    st.markdown("##### Corpus filters")
-    if DEMO_MODE:
-        st.caption("Demo mode — filters still query the connected corpus.")
+    with st.expander("Filters", expanded=True):
+        if DEMO_MODE:
+            st.caption("Demo mode on.")
 
-    juris_opts = [_ALL] + [
-        f"{label_for(j.get('jurisdiction_id'), short=True)}" for j in _jurisdictions
-    ]
-    juris_sel = st.selectbox("Jurisdiction", juris_opts, key="dash_filter_juris")
+        juris_opts = [_ALL] + [
+            f"{label_for(j.get('jurisdiction_id'), short=True)}" for j in _jurisdictions
+        ]
+        juris_sel = st.selectbox("Jurisdiction", juris_opts, key="dash_filter_juris")
 
-    type_opts = [_ALL] + _type_labels
-    type_sel = st.selectbox("Document type", type_opts, key="dash_filter_type")
+        type_opts = [_ALL] + _type_labels
+        type_sel = st.selectbox("Document type", type_opts, key="dash_filter_type")
 
-    ts_sel = st.selectbox(
-        "Time-sensitive",
-        [_ALL, "Yes", "No"],
-        key="dash_filter_ts",
-        help="TimelyRAG time-sensitive flag.",
-    )
-
-    cat_opts = [_ALL] + list(_categories)
-    cat_sel = st.selectbox(
-        "Source category",
-        cat_opts,
-        key="dash_filter_cat",
-        help="SQLite: source_categories. Azure: document_type stand-in.",
-    )
-
-    use_pub_range = st.checkbox(
-        "Filter by published date",
-        value=False,
-        key="dash_filter_use_pub",
-    )
-    pub_from: Optional[date] = None
-    pub_to: Optional[date] = None
-    if use_pub_range:
-        pub_from = st.date_input(
-            "Published from",
-            value=date(2020, 1, 1),
-            key="dash_filter_pub_from",
-            format="YYYY-MM-DD",
-        )
-        pub_to = st.date_input(
-            "Published to",
-            value=date.today(),
-            key="dash_filter_pub_to",
-            format="YYYY-MM-DD",
+        ts_sel = st.selectbox(
+            "Time-sensitive",
+            [_ALL, "Yes", "No"],
+            key="dash_filter_ts",
+            help="TimelyRAG time-sensitive flag.",
         )
 
-    activity_window = st.segmented_control(
-        "Activity window",
-        options=["Day", "Week", "All"],
-        default="Week",
-        key="dash_activity_period",
-        help="Used by Freshness & Activity tabs.",
-    )
-    if activity_window is None:
-        activity_window = "Week"
+        cat_opts = [_ALL] + list(_categories)
+        cat_sel = st.selectbox(
+            "Source category",
+            cat_opts,
+            key="dash_filter_cat",
+            help="SQLite: source_categories. Azure: document_type stand-in.",
+        )
 
-    if st.button("Reset filters", use_container_width=True, key="dash_filter_reset"):
-        for k in (
-            "dash_filter_juris",
-            "dash_filter_type",
-            "dash_filter_ts",
-            "dash_filter_cat",
-            "dash_filter_use_pub",
-            "dash_filter_pub_from",
-            "dash_filter_pub_to",
-            "dash_activity_period",
-        ):
-            st.session_state.pop(k, None)
-        st.rerun()
+        use_pub_range = st.checkbox(
+            "Filter by published date",
+            value=False,
+            key="dash_filter_use_pub",
+        )
+        pub_from: Optional[date] = None
+        pub_to: Optional[date] = None
+        if use_pub_range:
+            pub_from = st.date_input(
+                "Published from",
+                value=date(2020, 1, 1),
+                key="dash_filter_pub_from",
+                format="YYYY-MM-DD",
+            )
+            pub_to = st.date_input(
+                "Published to",
+                value=date.today(),
+                key="dash_filter_pub_to",
+                format="YYYY-MM-DD",
+            )
 
-    st.caption("Filters apply to KPIs and the active tab.")
+        activity_window = st.segmented_control(
+            "Activity window",
+            options=["Day", "Week", "All"],
+            default="Week",
+            key="dash_activity_period",
+            help="Used by Freshness & Activity tabs.",
+        )
+        if activity_window is None:
+            activity_window = "Week"
+
+        if st.button("Reset filters", use_container_width=True, key="dash_filter_reset"):
+            for k in (
+                "dash_filter_juris",
+                "dash_filter_type",
+                "dash_filter_ts",
+                "dash_filter_cat",
+                "dash_filter_use_pub",
+                "dash_filter_pub_from",
+                "dash_filter_pub_to",
+                "dash_activity_period",
+            ):
+                st.session_state.pop(k, None)
+            st.rerun()
 
 
 def _resolve_filters() -> dict[str, Any]:
@@ -560,7 +558,10 @@ if filters.get("published_to"):
 _chips.append(f"Window: {filters['activity_window']}")
 
 render_dashboard_hero(
-    subtitle="Corpus overview for V2G standards and source documents.",
+    subtitle=(
+        "Policy, standards, and funding for vehicle-to-grid — "
+        "mapped across jurisdictions and ready to explore."
+    ),
 )
 
 try:

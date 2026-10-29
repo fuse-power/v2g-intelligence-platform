@@ -327,8 +327,8 @@ def render_logo(
 
 
 def backend_caption() -> str:
-    """User-facing corpus label (no infra details)."""
-    return "Connected corpus"
+    """User-facing hero caption (no infra details)."""
+    return "Explore · Compare · Ask with sources"
 
 
 def apply_page_config(page_title: str = "V2G Intelligence") -> None:
@@ -442,11 +442,58 @@ def inject_css() -> None:
             font-size: var(--v2g-size-dataframe);
           }}
 
-          /* Sidebar: colours mostly from [theme.sidebar]; no * !important hammer */
+          /* —— Sidebar chrome: Libre Franklin for nav/labels; serif brand only —— */
+          section[data-testid="stSidebar"] {{
+            font-family: var(--v2g-font-body) !important;
+          }}
+          /* Brand serif — beat .stMarkdown p specificity */
+          section[data-testid="stSidebar"] .stMarkdown p.v2g-sidebar-brand,
+          section[data-testid="stSidebar"] p.v2g-sidebar-brand {{
+            font-family: var(--v2g-font-display) !important;
+            font-size: 1.05rem !important;
+            font-weight: 650 !important;
+            color: {BG} !important;
+            letter-spacing: -0.01em;
+            margin: 0.15rem 0 0.55rem 0 !important;
+            line-height: 1.25 !important;
+          }}
+          /* Multipage nav — force body sans (config headingFont otherwise leaks serif) */
+          section[data-testid="stSidebar"] [data-testid="stSidebarNav"] a,
+          section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span,
+          section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"],
+          section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] span {{
+            font-family: var(--v2g-font-body) !important;
+            font-size: var(--v2g-size-sidebar) !important;
+            font-weight: 500 !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {{
+            border-radius: 8px !important;
+            transition: background 0.12s ease, color 0.12s ease;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover {{
+            background: rgba(153, 246, 228, 0.12) !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-selected="true"],
+          section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {{
+            background: rgba(153, 246, 228, 0.18) !important;
+            font-weight: 650 !important;
+          }}
+          section[data-testid="stSidebar"] label,
+          section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,
+          section[data-testid="stSidebar"] .stMarkdown p:not(.v2g-sidebar-brand),
+          section[data-testid="stSidebar"] .stMarkdown {{
+            font-family: var(--v2g-font-body) !important;
+            color: var(--v2g-text-on-dark) !important;
+          }}
+          section[data-testid="stSidebar"] label,
+          section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] {{
+            font-size: var(--v2g-size-sidebar-caption) !important;
+            font-weight: 600 !important;
+          }}
           section[data-testid="stSidebar"] div.stButton > button {{
             border-radius: 8px !important;
-            border: 1px solid var(--v2g-border) !important;
-            background: var(--v2g-surface) !important;
+            border: 1px solid #334155 !important;
+            background: rgba(248, 250, 252, 0.96) !important;
             color: var(--v2g-text) !important;
             text-align: left !important;
             justify-content: flex-start !important;
@@ -454,17 +501,83 @@ def inject_css() -> None:
             font-size: var(--v2g-size-sidebar) !important;
           }}
           section[data-testid="stSidebar"] div.stButton > button:hover {{
-            border-color: var(--v2g-teal) !important;
-            background: var(--v2g-surface-subtle) !important;
+            border-color: var(--v2g-primary-soft) !important;
+            background: #FFFFFF !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stExpander"] {{
+            border: 1px solid #334155 !important;
+            border-radius: 8px !important;
+            background: rgba(15, 23, 42, 0.45) !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stExpander"] summary {{
+            font-family: var(--v2g-font-body) !important;
+            font-size: var(--v2g-size-sidebar) !important;
+            font-weight: 600 !important;
+            color: {BG} !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stExpander"] summary [data-testid="stMarkdownContainer"],
+          section[data-testid="stSidebar"] [data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p {{
+            font-family: var(--v2g-font-body) !important;
+            font-weight: 600 !important;
+            color: {BG} !important;
+          }}
+          /* Material Symbols often fail → raw "keyboard_arrow_down". Hide + CSS chevron. */
+          section[data-testid="stSidebar"] [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {{
+            font-size: 0 !important;
+            width: 1rem !important;
+            min-width: 1rem !important;
+            height: 1rem !important;
+            line-height: 1 !important;
+            overflow: hidden !important;
+            color: transparent !important;
+            position: relative !important;
+            display: inline-block !important;
+            vertical-align: middle !important;
+            margin-right: 0.35rem !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stExpander"] summary [data-testid="stIconMaterial"]::before {{
+            content: "▸";
+            font-size: 0.85rem !important;
+            font-family: var(--v2g-font-body) !important;
+            font-weight: 700 !important;
+            color: {BG} !important;
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            speak: never;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stExpander"] details[open] > summary [data-testid="stIconMaterial"]::before {{
+            content: "▾";
+          }}
+          /* White select controls on dark sidebar — dark option text (WCAG) */
+          section[data-testid="stSidebar"] [data-baseweb="select"] > div,
+          section[data-testid="stSidebar"] [data-baseweb="select"] span,
+          section[data-testid="stSidebar"] [data-baseweb="select"] input {{
+            color: {TEXT} !important;
+          }}
+          /* BaseWeb menus portal to body — force dark text on white list */
+          div[data-baseweb="popover"] li[role="option"],
+          div[data-baseweb="popover"] ul[role="listbox"] li,
+          div[data-baseweb="popover"] [role="option"] span,
+          ul[data-testid="stSelectboxVirtualDropdown"] li,
+          ul[data-testid="stSelectboxVirtualDropdown"] li span {{
+            color: {TEXT} !important;
+          }}
+          div[data-baseweb="popover"] li[role="option"][aria-selected="true"],
+          ul[data-testid="stSelectboxVirtualDropdown"] li[aria-selected="true"] {{
+            color: {TEXT} !important;
+            font-weight: 600 !important;
           }}
 
-          /* Ask history list — Libre Franklin body, not mono/default */
+          /* Ask history — body sans section title */
           section[data-testid="stSidebar"] .v2g-ask-history h3 {{
-            font-family: var(--v2g-font-display) !important;
-            font-size: 1.15rem !important;
+            font-family: var(--v2g-font-body) !important;
+            font-size: 0.95rem !important;
             font-weight: 650 !important;
             color: {BG} !important;
-            margin: 0.35rem 0 0.5rem 0 !important;
+            margin: 0.25rem 0 0.4rem 0 !important;
+            letter-spacing: 0.01em;
           }}
           section[data-testid="stSidebar"] [class*="st-key-chat_"] button,
           section[data-testid="stSidebar"] [class*="st-key-ask_del_"] button,
@@ -508,6 +621,7 @@ def inject_css() -> None:
           section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{
             font-family: var(--v2g-font-body) !important;
             font-size: var(--v2g-size-sidebar-caption) !important;
+            color: var(--v2g-text-on-dark) !important;
           }}
 
           .v2g-logo-fallback {{
@@ -779,7 +893,7 @@ def inject_css() -> None:
 
 
 def sidebar_chrome() -> None:
-    """Brand + quiet backend caption. Logo tinted soft teal — never raw FUSE blue."""
+    """Compact sidebar brand: logo + short serif name. Nav is Streamlit multipage."""
     tinted = _tinted_logo_png(PRIMARY_SOFT, size=280)
     used_logo = False
     if tinted is not None and hasattr(st, "logo"):
@@ -791,16 +905,11 @@ def sidebar_chrome() -> None:
         except Exception:  # noqa: BLE001
             used_logo = False
     if not used_logo:
-        render_logo(width=132, location="sidebar", fallback_text="Fuse Power")
-    st.sidebar.markdown("### V2G Intelligence")
-    st.sidebar.caption(
-        "Knowledge dashboard for vehicle-to-grid standards and source documents."
-    )
-    st.sidebar.caption("V2G Intelligence")
-    st.sidebar.divider()
+        render_logo(width=120, location="sidebar", fallback_text="Fuse Power")
+    # Appears below multipage nav (Streamlit order: logo → nav → script). Keep short.
     st.sidebar.markdown(
-        "Ask retrieves from the connected corpus until RAG is wired. "
-        "Browse Dashboard, Sources, and Documents for evidence."
+        '<p class="v2g-sidebar-brand">V2G Intelligence</p>',
+        unsafe_allow_html=True,
     )
 
 
@@ -856,7 +965,8 @@ def page_header(title: str, subtitle: str) -> None:
 def render_dashboard_hero(
     *,
     subtitle: str = (
-        "Knowledge dashboard for vehicle-to-grid standards and source documents."
+        "Policy, standards, and funding for vehicle-to-grid — "
+        "mapped across jurisdictions and ready to explore."
     ),
 ) -> None:
     """Brand-first hero: tinted Fuse logo + V2G Intelligence on FUSE blue.

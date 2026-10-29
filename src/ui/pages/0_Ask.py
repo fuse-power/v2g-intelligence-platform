@@ -17,6 +17,7 @@ for _p in (str(_SRC), str(_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from jurisdiction_labels import label_for
 from rag.retrieval import ask as rag_ask
 from theme import bootstrap, page_header, render_db_error
 from ui_cache import cached_list_jurisdictions
@@ -273,7 +274,7 @@ if st.sidebar.button("＋ New chat", use_container_width=True, key="ask_new_chat
 
 saved = _list_saved_chats()
 if saved:
-    st.sidebar.caption("Recent questions from this browser session store.")
+    st.sidebar.caption("Open a past question or start a new chat.")
     pending_del = st.session_state.get("_ask_del_confirm")
     for chat in saved[:12]:
         label = chat["title"]
@@ -319,39 +320,50 @@ if saved:
 else:
     st.sidebar.caption("No saved chats yet — ask a question to create one.")
 
-st.sidebar.markdown("---")
-st.sidebar.markdown("**Scope**")
-st.sidebar.caption("RAG currently searches the full corpus.")
 try:
     jurisdictions = cached_list_jurisdictions()
 except Exception:
     jurisdictions = []
-juris_options = ["All"] + [
-    str(j.get("name") or j.get("jurisdiction_name") or j.get("id"))
-    for j in jurisdictions
-]
-st.sidebar.selectbox(
-    "Jurisdiction",
-    juris_options,
-    key="ask_juris",
-    help="Limits Ask scope when the retriever supports jurisdiction filters.",
-)
-st.sidebar.checkbox(
-    "Limit by as-of date",
-    key="ask_use_as_of",
-    help="TimelyRAG as-of — evaluate the corpus as it stood on a chosen date.",
-)
-if st.session_state.ask_use_as_of:
-    st.sidebar.date_input(
-        "As-of date",
-        value=st.session_state.ask_as_of or date.today(),
-        key="ask_as_of_widget",
-        help="Excludes sources outside that validity window when the corpus supports it.",
+# Short names (same map as Dashboard) — Azure often returns bare numeric ids.
+_juris_seen: set[str] = set()
+juris_options = ["All"]
+for j in jurisdictions:
+    lab = label_for(j.get("jurisdiction_id", j.get("id")), short=True)
+    if lab and lab not in _juris_seen and lab != "Unknown":
+        _juris_seen.add(lab)
+        juris_options.append(lab)
+# Migrate stale session values that were raw ids ("1"…"4")
+_prev_juris = st.session_state.get("ask_juris")
+if _prev_juris and _prev_juris not in juris_options:
+    _mapped = label_for(_prev_juris, short=True)
+    st.session_state.ask_juris = (
+        _mapped if _mapped in juris_options else "All"
     )
-    _as_widget = st.session_state.get("ask_as_of_widget")
-    st.session_state.ask_as_of = _as_widget if isinstance(_as_widget, date) else date.today()
-else:
-    st.session_state.ask_as_of = None
+with st.sidebar.expander("Ask scope", expanded=False):
+    st.selectbox(
+        "Jurisdiction",
+        juris_options,
+        key="ask_juris",
+        help="Limits Ask scope when the retriever supports jurisdiction filters.",
+    )
+    st.checkbox(
+        "Limit by as-of date",
+        key="ask_use_as_of",
+        help="TimelyRAG as-of — evaluate the corpus as it stood on a chosen date.",
+    )
+    if st.session_state.ask_use_as_of:
+        st.date_input(
+            "As-of date",
+            value=st.session_state.ask_as_of or date.today(),
+            key="ask_as_of_widget",
+            help="Excludes sources outside that validity window when the corpus supports it.",
+        )
+        _as_widget = st.session_state.get("ask_as_of_widget")
+        st.session_state.ask_as_of = (
+            _as_widget if isinstance(_as_widget, date) else date.today()
+        )
+    else:
+        st.session_state.ask_as_of = None
 
 if st.session_state.pop("_ask_toast_as_of", None):
     st.toast(
