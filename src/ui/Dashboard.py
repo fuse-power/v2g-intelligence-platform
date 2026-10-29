@@ -571,6 +571,24 @@ render_dashboard_hero(
     kpis=kpis,
 )
 
+# Hero CTAs: in-app page switch only (no link_button / markdown <a> / target=_blank)
+_hero_ask, _hero_docs, _ = st.columns([1.15, 1.15, 2])
+with _hero_ask:
+    if st.button(
+        "Ask the corpus",
+        type="primary",
+        use_container_width=True,
+        key="dash_hero_ask",
+    ):
+        st.switch_page("pages/0_Ask.py")
+with _hero_docs:
+    if st.button(
+        "Browse documents",
+        use_container_width=True,
+        key="dash_hero_docs",
+    ):
+        st.switch_page("pages/2_Documents.py")
+
 if _chips:
     st.caption(" · ".join(_chips))
 
