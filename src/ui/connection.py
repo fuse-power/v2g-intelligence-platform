@@ -1,12 +1,16 @@
-"""Dual backend for Streamlit: Azure SQL (real) or local SQLite (demo).
+﻿"""Dual backend for Streamlit: Azure SQL (real) or local SQLite (demo).
 
-Prefer Azure when V2G_DB_BACKEND=azure or AZURE_SQL_CONNECTION_STRING is set.
+Prefer Azure when ``V2G_DB_BACKEND`` is azure/mssql, or when
+``AZURE_SQL_CONNECTION_STRING`` / ``DATABASE_CONNECTION_STRING`` / server+db
+env vars are set (matches ``run-streamlit-azure.ps1``).
+
 Current documents come from dbo.VDocumentCurrent (alias of v_document_current).
 """
 
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -20,11 +24,19 @@ def current_doc_view() -> str:
     return os.environ.get("V2G_CURRENT_DOC_VIEW", "dbo.VDocumentCurrent").strip()
 
 
+def _odbc_connection_env() -> str:
+    """Raw ODBC string from either Azure-specific or Frank's DATABASE_CONNECTION_STRING."""
+    return (
+        os.environ.get("AZURE_SQL_CONNECTION_STRING", "").strip()
+        or os.environ.get("DATABASE_CONNECTION_STRING", "").strip()
+    )
+
+
 def use_azure() -> bool:
     backend = os.environ.get("V2G_DB_BACKEND", "").strip().lower()
     if backend in {"azure", "sqlserver", "mssql"}:
         return True
-    if os.environ.get("AZURE_SQL_CONNECTION_STRING", "").strip():
+    if _odbc_connection_env():
         return True
     if os.environ.get("AZURE_SQL_SERVER", "").strip() and os.environ.get(
         "AZURE_SQL_DATABASE", ""
@@ -40,20 +52,45 @@ def default_sqlite_path() -> Path:
     return (Path.cwd() / _DEFAULT_REL).resolve()
 
 
+def _parse_odbc_kv(conn_str: str) -> dict[str, str]:
+    """Parse ODBC key=value; pairs (case-insensitive keys)."""
+    out: dict[str, str] = {}
+    for piece in conn_str.split(";"):
+        piece = piece.strip()
+        if not piece or "=" not in piece:
+            continue
+        key, val = piece.split("=", 1)
+        out[key.strip().lower()] = val.strip()
+    return out
+
+
 def _azure_connection_string() -> str:
-    direct = os.environ.get("AZURE_SQL_CONNECTION_STRING", "").strip()
+    """Resolve ODBC string for pyodbc (never log this value)."""
+    direct = _odbc_connection_env()
     if direct:
         return direct
-    server = os.environ["AZURE_SQL_SERVER"].strip()
-    database = os.environ["AZURE_SQL_DATABASE"].strip()
+
+    server = os.environ.get("AZURE_SQL_SERVER", "").strip()
+    database = os.environ.get("AZURE_SQL_DATABASE", "").strip()
+    if not server or not database:
+        raise RuntimeError(
+            "Azure SQL selected but no connection string or "
+            "AZURE_SQL_SERVER + AZURE_SQL_DATABASE were set."
+        )
     user = os.environ.get("AZURE_SQL_USER", "").strip()
     password = os.environ.get("AZURE_SQL_PASSWORD", "").strip()
     driver = os.environ.get(
         "AZURE_SQL_DRIVER", "ODBC Driver 18 for SQL Server"
     ).strip()
+    host = server
+    m = re.match(r"tcp:(.+)$", server, flags=re.I)
+    if m:
+        host = m.group(1)
+    if "," not in host:
+        host = f"{host},1433"
     return (
         f"Driver={{{driver}}};"
-        f"Server=tcp:{server},1433;"
+        f"Server=tcp:{host};"
         f"Database={database};"
         f"Uid={user};"
         f"Pwd={password};"
@@ -80,7 +117,7 @@ def connect() -> Iterator[Any]:
     if not path.is_file():
         raise FileNotFoundError(
             f"SQLite database not found at {path}. "
-            "Set DATABASE_PATH or configure Azure (V2G_DB_BACKEND=azure)."
+            "Set DATABASE_PATH or configure Azure ("
         )
     uri = path.as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True)
@@ -133,7 +170,17 @@ def view_sql_name() -> str:
 
 
 def backend_label() -> str:
-    if use_azure():
-        db = os.environ.get("AZURE_SQL_DATABASE", "azure").strip() or "azure"
-        return f"Azure SQL ({db}) · {view_sql_name()}"
-    return f"SQLite · {view_sql_name()}"
+    """User-facing corpus label (no server / password details)."""
+    return "Connected corpus"
+
+
+def azure_database_name() -> str:
+    """Best-effort database name for diagnostics (no secrets)."""
+    db = os.environ.get("AZURE_SQL_DATABASE", "").strip()
+    if db:
+        return db
+    raw = _odbc_connection_env()
+    if raw:
+        return _parse_odbc_kv(raw).get("database", "azure") or "azure"
+    return "azure"
+
