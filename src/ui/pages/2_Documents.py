@@ -7,6 +7,7 @@ from typing import Any, Optional
 import pandas as pd
 import streamlit as st
 
+from jurisdiction_labels import CODES, code_for, label_for
 from theme import bootstrap, page_header, render_db_error
 from ui_cache import (
     cached_get_document_detail,
@@ -106,26 +107,74 @@ if chart_filter.get("document_type_label"):
     default_type = str(chart_filter["document_type_label"])
 if chart_filter.get("search"):
     default_search = str(chart_filter["search"])
-if chart_filter.get("jurisdiction_label"):
-    # Match against Title Case names in juris_labels
-    default_juris_name = str(chart_filter["jurisdiction_label"]).title()
-else:
-    default_juris_name = None
 
-juris_labels = [_ALL] + [
-    f"{str(j['name']).title()} ({str(j['jurisdiction_code']).upper()})"
-    for j in jurisdictions
-]
-if default_juris_name:
+# Short demo-ready labels; Azure list_jurisdictions often only has numeric ids.
+def _juris_label(j: dict[str, Any]) -> str:
+    jid = j.get("jurisdiction_id")
+    short = label_for(jid, short=True)
+    code = code_for(jid) or str(j.get("jurisdiction_code") or "").upper()
+    return f"{short} ({code})" if code else short
+
+
+juris_labels = [_ALL] + [_juris_label(j) for j in jurisdictions]
+_code_to_id = {str(v).upper(): k for k, v in CODES.items()}
+for j in jurisdictions:
+    jid = j.get("jurisdiction_id")
+    try:
+        jid_i = int(jid)
+    except (TypeError, ValueError):
+        continue
+    raw_code = str(j.get("jurisdiction_code") or "").upper()
+    if raw_code:
+        _code_to_id[raw_code] = jid_i
+    _code_to_id[str(jid_i)] = jid_i
+
+# Dashboard on_select passes jurisdiction_id / code / short label — prefer id.
+_chart_jid = chart_filter.get("jurisdiction_id")
+_chart_code = chart_filter.get("jurisdiction_code")
+_chart_label = chart_filter.get("jurisdiction_label")
+if _chart_jid not in (None, ""):
+    try:
+        want_id = int(_chart_jid)
+    except (TypeError, ValueError):
+        want_id = None
+    if want_id is not None:
+        match = None
+        for j in jurisdictions:
+            try:
+                if int(j.get("jurisdiction_id")) == want_id:
+                    match = _juris_label(j)
+                    break
+            except (TypeError, ValueError):
+                continue
+        if match:
+            default_juris = match
+elif _chart_code:
+    want_id = _code_to_id.get(str(_chart_code).upper())
+    if want_id is not None:
+        match = None
+        for j in jurisdictions:
+            try:
+                if int(j.get("jurisdiction_id")) == int(want_id):
+                    match = _juris_label(j)
+                    break
+            except (TypeError, ValueError):
+                continue
+        if match:
+            default_juris = match
+elif _chart_label:
+    needle = str(_chart_label).strip().casefold()
     match = next(
-        (lab for lab in juris_labels if lab.startswith(default_juris_name)),
+        (lab for lab in juris_labels if lab.casefold().startswith(needle)),
         None,
     )
     if match:
         default_juris = match
 elif default_juris != _ALL and default_juris not in juris_labels:
-    # query param may be bare name
-    match = next((lab for lab in juris_labels if lab.startswith(default_juris)), None)
+    match = next(
+        (lab for lab in juris_labels if lab.casefold().startswith(default_juris.casefold())),
+        None,
+    )
     default_juris = match or _ALL
 
 if default_source not in source_codes:
@@ -184,15 +233,17 @@ _sync_query_params(
 source_code = None if source_sel == _ALL else source_sel
 jurisdiction_id: Optional[int] = None
 if juris_sel != _ALL:
-    code = juris_sel.rsplit("(", 1)[-1].rstrip(")")
-    jurisdiction_id = next(
-        (
-            j["jurisdiction_id"]
-            for j in jurisdictions
-            if str(j["jurisdiction_code"]).upper() == code.upper()
-        ),
-        None,
-    )
+    code = juris_sel.rsplit("(", 1)[-1].rstrip(")") if "(" in juris_sel else ""
+    jurisdiction_id = _code_to_id.get(code.upper()) if code else None
+    if jurisdiction_id is None:
+        jurisdiction_id = next(
+            (
+                int(j["jurisdiction_id"])
+                for j in jurisdictions
+                if _juris_label(j) == juris_sel
+            ),
+            None,
+        )
 document_type = None if type_sel == _ALL else type_map.get(type_sel, type_sel)
 
 try:

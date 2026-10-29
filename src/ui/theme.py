@@ -7,6 +7,7 @@ cites, chips, chat, ask-example scoping). No db/RAG logic changes.
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 from typing import Any, Optional
 
@@ -103,6 +104,8 @@ _LOGO_CANDIDATES = (
     _ASSETS_DIR / "fuse-logo.svg",
     _ASSETS_DIR / "fuse-logo.webp",
 )
+# Subtle main-area watermark (does not cover chart hit-targets: pointer-events none)
+WATERMARK_OPACITY = 0.09
 
 
 def logo_path() -> Optional[Path]:
@@ -114,6 +117,58 @@ def logo_path() -> Optional[Path]:
     except OSError:
         return None
     return None
+
+
+def _logo_data_uri() -> Optional[str]:
+    """data: URI for CSS watermark / inline use. None if asset missing."""
+    path = logo_path()
+    if path is None:
+        return None
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return None
+    mime = "image/png"
+    suffix = path.suffix.lower()
+    if suffix == ".svg":
+        mime = "image/svg+xml"
+    elif suffix == ".webp":
+        mime = "image/webp"
+    elif suffix in {".jpg", ".jpeg"}:
+        mime = "image/jpeg"
+    b64 = base64.b64encode(raw).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+def _watermark_css() -> str:
+    """Fixed corner watermark; empty string when logo asset is absent."""
+    uri = _logo_data_uri()
+    if not uri:
+        return ""
+    return f"""
+          /* Fuse logo watermark — faint, non-interactive, bottom-right of app */
+          div[data-testid="stAppViewContainer"]::after {{
+            content: "";
+            position: fixed;
+            right: 1.5rem;
+            bottom: 1.1rem;
+            width: min(220px, 26vw);
+            height: min(115px, 14vw);
+            background: url("{uri}") center / contain no-repeat;
+            opacity: {WATERMARK_OPACITY};
+            pointer-events: none;
+            z-index: 40;
+          }}
+          @media (max-width: 720px) {{
+            div[data-testid="stAppViewContainer"]::after {{
+              width: min(140px, 38vw);
+              height: min(72px, 20vw);
+              opacity: {max(0.06, WATERMARK_OPACITY - 0.02)};
+              right: 0.75rem;
+              bottom: 0.75rem;
+            }}
+          }}
+    """
 
 
 def render_logo(
@@ -183,11 +238,14 @@ def apply_plotly_theme(fig: Any, *, height: Optional[int] = None) -> Any:
 
 def inject_css() -> None:
     """CSS beyond Streamlit 1.4x config: hero, cites/chips, chat, scoped ask examples."""
+    watermark = _watermark_css()
     st.markdown(
         f"""
         <style>
           /* Backup webfonts if config URL faces fail to load */
           @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Libre+Franklin:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap');
+
+          {watermark}
 
           :root {{
             --v2g-primary: {PRIMARY};
