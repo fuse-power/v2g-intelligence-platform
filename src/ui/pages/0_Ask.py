@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 import re
@@ -24,7 +24,14 @@ from ui_cache import cached_list_jurisdictions
 CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
 CHAT_DIR.mkdir(parents=True, exist_ok=True)
 
-bootstrap("V2G Intelligence — Ask")
+# Session keys before bootstrap so watermark can differ empty vs chatting.
+if "ask_messages" not in st.session_state:
+    st.session_state.ask_messages = []
+_ask_chatting = bool(st.session_state.ask_messages)
+bootstrap(
+    "V2G Intelligence — Ask",
+    watermark_position="bottom right" if _ask_chatting else "center",
+)
 page_header(
     "Ask",
     "Ask questions about V2G policy, standards, and funding. Your conversation stays in this session.",

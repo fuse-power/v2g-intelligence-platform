@@ -10,7 +10,7 @@ import streamlit as st
 from theme import bootstrap, page_header, render_db_error
 from ui_cache import cached_list_sources
 
-bootstrap("V2G Intelligence — Sources")
+bootstrap("V2G Intelligence — Sources", watermark_position="bottom right")
 page_header(
     "Sources",
     "Approved publishers with jurisdiction, site category, and active ingest endpoints.",

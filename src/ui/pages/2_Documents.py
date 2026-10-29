@@ -17,7 +17,7 @@ from ui_cache import (
     cached_list_source_codes,
 )
 
-bootstrap("V2G Intelligence — Documents")
+bootstrap("V2G Intelligence — Documents", watermark_position="bottom right")
 page_header(
     "Documents",
     "Search and filter active versions, then open detail for TimelyRAG provenance.",

@@ -45,7 +45,7 @@ from ui_cache import (
     cached_recent_activity,
 )
 
-bootstrap("V2G Intelligence")
+bootstrap("V2G Intelligence", watermark_position="center")
 
 
 def _empty(msg: str) -> None:

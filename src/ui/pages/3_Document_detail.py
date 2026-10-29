@@ -16,7 +16,7 @@ from ui_cache import (
     cached_list_documents,
 )
 
-bootstrap("V2G Intelligence — Document detail")
+bootstrap("V2G Intelligence — Document detail", watermark_enabled=False)
 page_header(
     "Document detail",
     "Active version text, endpoint provenance, tags, and TimelyRAG validity dates.",

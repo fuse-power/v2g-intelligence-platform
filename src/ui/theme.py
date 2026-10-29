@@ -28,6 +28,9 @@ except Exception:  # noqa: BLE001
 PRIMARY = "#0F766E"
 PRIMARY_BRIGHT = "#14B8A6"  # decorative / charts only
 PRIMARY_SOFT = "#99F6E4"  # links on dark sidebar
+# Logo source ink (~#0000FF). Named for Step 4 brand question — not wired to
+# primary button / hero until Frank picks option (b).
+FUSE_BLUE = "#0000FF"
 BG = "#F8FAFC"
 SURFACE = "#FFFFFF"
 SIDEBAR_BG = "#0F172A"
@@ -99,19 +102,25 @@ FONT_MONO = '"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace'
 
 _UI_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _UI_DIR / "assets"
-_LOGO_CANDIDATES = (
+_LOGO_ALPHA = _ASSETS_DIR / "fuse_logo_alpha.png"
+_LOGO_RAW = _ASSETS_DIR / "fuse_logo.png"
+_LOGO_ICON = _ASSETS_DIR / "fuse_logo_icon.png"
+_LOGO_LEGACY = (
     _ASSETS_DIR / "fuse-logo.png",
     _ASSETS_DIR / "fuse-logo.svg",
     _ASSETS_DIR / "fuse-logo.webp",
 )
-# Subtle main-area watermark (does not cover chart hit-targets: pointer-events none)
-WATERMARK_OPACITY = 0.09
+_WATERMARK_POSITIONS = {
+    "center": "center center",
+    "bottom right": "right 1.5rem bottom 1.25rem",
+    "top right": "right 1.5rem top 1.25rem",
+}
 
 
 def logo_path() -> Optional[Path]:
-    """Return path to Fuse logo if present; never raise."""
+    """Prefer alpha mask asset; fall back to raw / legacy filenames."""
     try:
-        for p in _LOGO_CANDIDATES:
+        for p in (_LOGO_ALPHA, _LOGO_RAW, *_LOGO_LEGACY):
             if p.is_file():
                 return p
     except OSError:
@@ -119,11 +128,27 @@ def logo_path() -> Optional[Path]:
     return None
 
 
-def _logo_data_uri() -> Optional[str]:
-    """data: URI for CSS watermark / inline use. None if asset missing."""
-    path = logo_path()
-    if path is None:
+def icon_path() -> Optional[Path]:
+    try:
+        if _LOGO_ICON.is_file():
+            return _LOGO_ICON
+    except OSError:
         return None
+    return logo_path()
+
+
+@st.cache_data(show_spinner=False)
+def _logo_data_uri(filename: str = "fuse_logo_alpha.png") -> Optional[str]:
+    """Cached base64 data URI for CSS mask / inline use."""
+    path = _ASSETS_DIR / filename
+    if not path.is_file():
+        # Fallbacks
+        for cand in (_LOGO_ALPHA, _LOGO_RAW, *_LOGO_LEGACY):
+            if cand.is_file():
+                path = cand
+                break
+        else:
+            return None
     try:
         raw = path.read_bytes()
     except OSError:
@@ -136,39 +161,125 @@ def _logo_data_uri() -> Optional[str]:
         mime = "image/webp"
     elif suffix in {".jpg", ".jpeg"}:
         mime = "image/jpeg"
-    b64 = base64.b64encode(raw).decode("ascii")
-    return f"data:{mime};base64,{b64}"
+    return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
 
 
-def _watermark_css() -> str:
-    """Fixed corner watermark; empty string when logo asset is absent."""
-    uri = _logo_data_uri()
+def _tinted_logo_png(color: str = PRIMARY_SOFT, size: Optional[int] = None) -> Optional[bytes]:
+    """Rasterize alpha mask filled with ``color`` (never raw FUSE blue on dark UI)."""
+    path = _LOGO_ALPHA if _LOGO_ALPHA.is_file() else logo_path()
+    if path is None:
+        return None
+    try:
+        from PIL import Image
+        import numpy as np
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        img = Image.open(path).convert("RGBA")
+        if size:
+            img.thumbnail((size, size), Image.Resampling.LANCZOS)
+        arr = np.asarray(img).copy()
+        hex_c = color.lstrip("#")
+        if len(hex_c) != 6:
+            return None
+        r, g, b = int(hex_c[0:2], 16), int(hex_c[2:4], 16), int(hex_c[4:6], 16)
+        alpha = arr[:, :, 3]
+        arr[:, :, 0] = r
+        arr[:, :, 1] = g
+        arr[:, :, 2] = b
+        arr[:, :, 3] = alpha
+        from io import BytesIO
+
+        buf = BytesIO()
+        Image.fromarray(arr, "RGBA").save(buf, format="PNG", optimize=True)
+        return buf.getvalue()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def watermark(
+    enabled: bool = True,
+    color: str = TEAL,
+    opacity: float = 0.06,
+    size: str = "min(42vw, 520px)",
+    position: str = "center",
+    rotate: float = 0,
+    tile: bool = False,
+) -> None:
+    """Inject a masked Fuse watermark under main content (pointer-events: none).
+
+    Uses ``mask-image`` so the mark is tinted with ``color`` (default teal),
+    never the source #0000FF ink. Positions: center | bottom right | top right.
+    """
+    if not enabled:
+        # Clear any prior watermark rules from a previous page in the session.
+        st.markdown(
+            """
+            <style>
+              div[data-testid="stAppViewContainer"]::before {
+                content: none !important;
+                display: none !important;
+              }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+        return
+
+    uri = _logo_data_uri("fuse_logo_alpha.png")
     if not uri:
-        return ""
-    return f"""
-          /* Fuse logo watermark — faint, non-interactive, bottom-right of app */
-          div[data-testid="stAppViewContainer"]::after {{
+        return
+
+    pos_key = (position or "center").strip().lower()
+    mask_pos = _WATERMARK_POSITIONS.get(pos_key, _WATERMARK_POSITIONS["center"])
+    if tile:
+        opacity = 0.035
+        size = "180px"
+        rotate = -18.0 if rotate == 0 else rotate
+        repeat = "repeat"
+        mask_pos = "center"
+    else:
+        repeat = "no-repeat"
+
+    rotate_rule = f"transform: rotate({rotate}deg);" if rotate else ""
+    # Large fixed layer; mask places the glyph. Under content, never intercepts clicks.
+    st.markdown(
+        f"""
+        <style>
+          div[data-testid="stAppViewContainer"]::before {{
             content: "";
             position: fixed;
-            right: 1.5rem;
-            bottom: 1.1rem;
-            width: min(220px, 26vw);
-            height: min(115px, 14vw);
-            background: url("{uri}") center / contain no-repeat;
-            opacity: {WATERMARK_OPACITY};
+            inset: 0;
             pointer-events: none;
-            z-index: 40;
+            z-index: 0;
+            background-color: {color};
+            opacity: {opacity};
+            -webkit-mask-image: url("{uri}");
+            mask-image: url("{uri}");
+            -webkit-mask-size: {size};
+            mask-size: {size};
+            -webkit-mask-repeat: {repeat};
+            mask-repeat: {repeat};
+            -webkit-mask-position: {mask_pos};
+            mask-position: {mask_pos};
+            {rotate_rule}
           }}
-          @media (max-width: 720px) {{
-            div[data-testid="stAppViewContainer"]::after {{
-              width: min(140px, 38vw);
-              height: min(72px, 20vw);
-              opacity: {max(0.06, WATERMARK_OPACITY - 0.02)};
-              right: 0.75rem;
-              bottom: 0.75rem;
+          /* Keep page content above the watermark layer */
+          section.main, [data-testid="stSidebar"] {{
+            position: relative;
+            z-index: 1;
+          }}
+          @media (max-width: 420px) {{
+            div[data-testid="stAppViewContainer"]::before {{
+              -webkit-mask-size: min(70vw, 280px);
+              mask-size: min(70vw, 280px);
+              opacity: {max(0.04, opacity - 0.01)};
             }}
           }}
-    """
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def render_logo(
@@ -177,7 +288,20 @@ def render_logo(
     location: str = "sidebar",
     fallback_text: str = "Fuse Power",
 ) -> bool:
-    """Render logo image if file exists; else text fallback. Returns True if image shown."""
+    """Render tinted logo if asset exists; else text fallback. Returns True if image shown."""
+    tinted = _tinted_logo_png(PRIMARY_SOFT if location == "sidebar" else PRIMARY_SOFT, size=width * 2)
+    if tinted is not None:
+        try:
+            from io import BytesIO
+
+            bio = BytesIO(tinted)
+            if location == "sidebar":
+                st.sidebar.image(bio, width=width)
+            else:
+                st.image(bio, width=width)
+            return True
+        except Exception:  # noqa: BLE001
+            pass
     path = logo_path()
     if path is not None:
         try:
@@ -207,9 +331,10 @@ def backend_caption() -> str:
 
 
 def apply_page_config(page_title: str = "V2G Intelligence") -> None:
+    icon = icon_path()
     st.set_page_config(
         page_title=page_title,
-        page_icon=None,
+        page_icon=str(icon) if icon is not None else None,
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -238,14 +363,16 @@ def apply_plotly_theme(fig: Any, *, height: Optional[int] = None) -> Any:
 
 def inject_css() -> None:
     """CSS beyond Streamlit 1.4x config: hero, cites/chips, chat, scoped ask examples."""
-    watermark = _watermark_css()
     st.markdown(
         f"""
         <style>
           /* Backup webfonts if config URL faces fail to load */
           @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Libre+Franklin:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap');
 
-          {watermark}
+          /* Quiet page wash — watermark sits above this, under content */
+          .stApp {{
+            background: linear-gradient(165deg, {BG} 0%, {SURFACE_SUBTLE} 55%, #E8EEF4 100%);
+          }}
 
           :root {{
             --v2g-primary: {PRIMARY};
@@ -561,8 +688,19 @@ def inject_css() -> None:
 
 
 def sidebar_chrome() -> None:
-    """Brand + quiet backend caption. No assignment / mock / Schema chrome."""
-    render_logo(width=132, location="sidebar", fallback_text="Fuse Power")
+    """Brand + quiet backend caption. Logo tinted soft teal — never raw FUSE blue."""
+    tinted = _tinted_logo_png(PRIMARY_SOFT, size=280)
+    used_logo = False
+    if tinted is not None and hasattr(st, "logo"):
+        try:
+            from io import BytesIO
+
+            st.logo(BytesIO(tinted), size="large")
+            used_logo = True
+        except Exception:  # noqa: BLE001
+            used_logo = False
+    if not used_logo:
+        render_logo(width=132, location="sidebar", fallback_text="Fuse Power")
     st.sidebar.markdown("### V2G Intelligence")
     st.sidebar.caption(
         "Knowledge dashboard for vehicle-to-grid standards and source documents."
@@ -630,25 +768,25 @@ def render_dashboard_hero(
         "Knowledge dashboard for vehicle-to-grid standards and source documents."
     ),
 ) -> None:
-    """Brand-first hero: Fuse logo + V2G Intelligence, quiet backend caption."""
+    """Brand-first hero: tinted Fuse logo + V2G Intelligence, quiet backend caption."""
     from html import escape
+    from io import BytesIO
 
-    path = logo_path()
     cap = escape(backend_caption())
     sub = escape(subtitle)
+    tinted = _tinted_logo_png(PRIMARY_SOFT, size=128)
 
     st.markdown('<div class="v2g-hero">', unsafe_allow_html=True)
     logo_col, text_col = st.columns([0.14, 0.86], gap="small")
     with logo_col:
-        if path is not None:
+        shown = False
+        if tinted is not None:
             try:
-                st.image(str(path), width=64)
+                st.image(BytesIO(tinted), width=64)
+                shown = True
             except Exception:  # noqa: BLE001
-                st.markdown(
-                    '<span class="v2g-logo-fallback-inline">Fuse Power</span>',
-                    unsafe_allow_html=True,
-                )
-        else:
+                shown = False
+        if not shown:
             st.markdown(
                 '<span class="v2g-logo-fallback-inline">Fuse Power</span>',
                 unsafe_allow_html=True,
@@ -667,9 +805,24 @@ def render_dashboard_hero(
     st.markdown("</div>", unsafe_allow_html=True)
 
 
-def bootstrap(page_title: str) -> None:
-    """Page config + CSS + sidebar + DB gate. Call once at top of each page."""
+def bootstrap(
+    page_title: str,
+    *,
+    watermark_enabled: bool = True,
+    watermark_position: str = "center",
+    watermark_tile: bool = False,
+    watermark_opacity: float = 0.06,
+    watermark_color: str = TEAL,
+) -> None:
+    """Page config + CSS + watermark + sidebar + DB gate. Call once per page."""
     apply_page_config(page_title)
     inject_css()
+    watermark(
+        enabled=watermark_enabled,
+        color=watermark_color,
+        opacity=watermark_opacity,
+        position=watermark_position,
+        tile=watermark_tile,
+    )
     sidebar_chrome()
     require_db()
