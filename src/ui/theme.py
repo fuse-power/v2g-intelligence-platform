@@ -476,27 +476,44 @@ def inject_css() -> None:
             margin: 0 -1rem 1.35rem -1rem;
             padding: 1.75rem 1.5rem 1.6rem;
             background: var(--v2g-fuse-blue);
-            color: {BG};
+            color: #FFFFFF;
             overflow: hidden;
+          }}
+          .v2g-hero-row {{
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            position: relative;
+            z-index: 1;
+          }}
+          .v2g-hero-logo-wrap {{
+            flex: 0 0 auto;
+            padding-top: 0.15rem;
+          }}
+          .v2g-hero-logo {{
+            display: block;
+            width: 64px;
+            height: auto;
           }}
           .v2g-hero-inner {{
             position: relative;
             z-index: 1;
             max-width: 52rem;
+            flex: 1 1 auto;
           }}
           .v2g-hero-brand {{
             font-family: var(--v2g-font-display);
             font-size: var(--v2g-size-hero);
             font-weight: 650;
             letter-spacing: -0.02em;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             line-height: 1.15;
             margin: 0;
           }}
           .v2g-hero-sub {{
             font-family: var(--v2g-font-body);
             font-size: {SIZE_BODY};
-            color: rgba(255, 255, 255, 0.88);
+            color: rgba(255, 255, 255, 0.88) !important;
             max-width: 46ch;
             margin: 0.35rem 0 0;
             line-height: 1.5;
@@ -504,7 +521,7 @@ def inject_css() -> None:
           .v2g-hero-caption {{
             font-family: var(--v2g-font-body);
             font-size: var(--v2g-size-caption);
-            color: rgba(255, 255, 255, 0.78);
+            color: rgba(255, 255, 255, 0.78) !important;
             margin: 0.85rem 0 0;
           }}
 
@@ -787,41 +804,39 @@ def render_dashboard_hero(
         "Knowledge dashboard for vehicle-to-grid standards and source documents."
     ),
 ) -> None:
-    """Brand-first hero: tinted Fuse logo + V2G Intelligence, quiet backend caption."""
+    """Brand-first hero: tinted Fuse logo + V2G Intelligence on FUSE blue.
+
+    Single HTML block (no st.columns) so Streamlit cannot break the hero wrapper
+    and leave white title text on the light page wash.
+    """
     from html import escape
-    from io import BytesIO
 
     cap = escape(backend_caption())
     sub = escape(subtitle)
+    logo_html = '<span class="v2g-logo-fallback-inline">Fuse Power</span>'
     tinted = _tinted_logo_png(PRIMARY_SOFT, size=128)
+    if tinted is not None:
+        b64 = base64.b64encode(tinted).decode("ascii")
+        logo_html = (
+            f'<img class="v2g-hero-logo" src="data:image/png;base64,{b64}" '
+            'alt="Fuse" width="64" height="auto" />'
+        )
 
-    st.markdown('<div class="v2g-hero">', unsafe_allow_html=True)
-    logo_col, text_col = st.columns([0.14, 0.86], gap="small")
-    with logo_col:
-        shown = False
-        if tinted is not None:
-            try:
-                st.image(BytesIO(tinted), width=64)
-                shown = True
-            except Exception:  # noqa: BLE001
-                shown = False
-        if not shown:
-            st.markdown(
-                '<span class="v2g-logo-fallback-inline">Fuse Power</span>',
-                unsafe_allow_html=True,
-            )
-    with text_col:
-        st.markdown(
-            f"""
+    st.markdown(
+        f"""
+        <div class="v2g-hero">
+          <div class="v2g-hero-row">
+            <div class="v2g-hero-logo-wrap">{logo_html}</div>
             <div class="v2g-hero-inner">
               <p class="v2g-hero-brand">V2G Intelligence</p>
               <p class="v2g-hero-sub">{sub}</p>
               <p class="v2g-hero-caption">{cap}</p>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    st.markdown("</div>", unsafe_allow_html=True)
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def bootstrap(
