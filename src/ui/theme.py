@@ -1,18 +1,17 @@
 """Shared Fuse teal/slate chrome for the V2G Streamlit UI.
 
-Design system: cool electric grid look. Colours / type / charts are named
-constants; CSS covers what Streamlit 1.39 config.toml cannot (webfonts,
-dark sidebar, hero, chat, cites). Does not touch connection.py / db.py logic.
+Step 2 design tokens (approved Step 1). Colours / type / charts are named
+constants. CSS covers only what Streamlit 1.4x config.toml cannot (hero,
+cites, chips, chat, ask-example scoping). No db/RAG logic changes.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import streamlit as st
 
-# Prefer Frank's live helpers; fall back gracefully if names differ.
 try:
     from db import db_exists, default_db_path
 except Exception:  # noqa: BLE001
@@ -23,30 +22,41 @@ except Exception:  # noqa: BLE001
         return Path("src") / "database" / "data" / "v2g.sqlite3"
 
 # ---------------------------------------------------------------------------
-# Palette (approved design system)
+# Colour tokens (Step 1)
 # ---------------------------------------------------------------------------
 PRIMARY = "#0F766E"
-PRIMARY_BRIGHT = "#14B8A6"  # decorative / charts only — not small text on light
+PRIMARY_BRIGHT = "#14B8A6"  # decorative / charts only
+PRIMARY_SOFT = "#99F6E4"  # links on dark sidebar
 BG = "#F8FAFC"
-BG_SECONDARY = "#FFFFFF"
+SURFACE = "#FFFFFF"
 SIDEBAR_BG = "#0F172A"
 TEXT = "#0F172A"
-MUTED = "#475569"  # AA on light (~7.24:1); do not use SLATE_400 on light text
-MUTED_ON_DARK = "#CBD5E1"
+TEXT_MUTED = "#475569"
+TEXT_ON_DARK = "#CBD5E1"
+TEXT_ON_PRIMARY = "#FFFFFF"
 BORDER = "#CBD5E1"
 SUCCESS = "#047857"
 WARNING = "#B45309"
 ERROR = "#B91C1C"
+CITE = PRIMARY
+TAG_BG = "rgba(15, 118, 110, 0.12)"
+TAG_BORDER = "rgba(15, 118, 110, 0.25)"
+DATE_CHIP = TEXT_MUTED
+EXPIRED_OPACITY = "0.72"
+SURFACE_SUBTLE = "#F1F5F9"
 
-# Backward-compatible aliases used by Dashboard / older imports
+# Backward-compatible aliases
+BG_SECONDARY = SURFACE
+MUTED = TEXT_MUTED
+MUTED_ON_DARK = TEXT_ON_DARK
 TEAL = PRIMARY
 TEAL_BRIGHT = PRIMARY_BRIGHT
-TEAL_SOFT = "#99F6E4"  # links on dark sidebar only
+TEAL_SOFT = PRIMARY_SOFT
 SLATE_900 = TEXT
 SLATE_700 = "#334155"
-SLATE_600 = MUTED
-SLATE_400 = "#94A3B8"  # dark surfaces / charts only — not light-bg body text
-SLATE_100 = "#F1F5F9"
+SLATE_600 = TEXT_MUTED
+SLATE_400 = "#94A3B8"  # dark/charts only — not light-bg body text
+SLATE_100 = SURFACE_SUBTLE
 
 CHART_COLORS = [
     "#0F766E",
@@ -62,18 +72,25 @@ CHART_COLORS = [
 # ---------------------------------------------------------------------------
 # Type scale (rem) + font stacks
 # ---------------------------------------------------------------------------
+SIZE_HERO = "clamp(1.75rem, 3vw, 2.25rem)"
 SIZE_TITLE = "2rem"
-SIZE_TITLE_HERO = "clamp(1.75rem, 3vw, 2.25rem)"
 SIZE_H2 = "1.5rem"
 SIZE_H3 = "1.25rem"
 SIZE_BODY = "1rem"
+SIZE_ANSWER = "1.0625rem"
+SIZE_SOURCE_META = "0.875rem"
+SIZE_CHIP = "0.8125rem"
 SIZE_CAPTION = "0.875rem"
 SIZE_METRIC_VALUE = "1.5rem"
 SIZE_METRIC_LABEL = "0.875rem"
 SIZE_SIDEBAR = "0.9375rem"
 SIZE_SIDEBAR_CAPTION = "0.8125rem"
-SIZE_TABLE = "0.875rem"
-SIZE_CITE = "0.8125rem"
+SIZE_DATAFRAME = "0.875rem"
+
+# Legacy aliases
+SIZE_TITLE_HERO = SIZE_HERO
+SIZE_TABLE = SIZE_DATAFRAME
+SIZE_CITE = SIZE_CHIP
 
 FONT_DISPLAY = '"Source Serif 4", "Iowan Old Style", Georgia, serif'
 FONT_BODY = '"Libre Franklin", "Segoe UI", system-ui, sans-serif'
@@ -143,52 +160,66 @@ def apply_page_config(page_title: str = "V2G Intelligence") -> None:
     )
 
 
+def apply_plotly_theme(fig: Any, *, height: Optional[int] = None) -> Any:
+    """Apply the shared Plotly layout from design tokens. Returns fig."""
+    fig.update_layout(
+        showlegend=getattr(fig.layout, "showlegend", None),
+        margin=dict(l=12, r=12, t=52, b=16),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=FONT_BODY, color=SLATE_700, size=12),
+        title_font=dict(family=FONT_DISPLAY, size=16, color=TEXT),
+        hoverlabel=dict(
+            bgcolor=TEXT,
+            font_size=12,
+            font_family=FONT_BODY,
+            font_color=SURFACE,
+        ),
+        height=height,
+        colorway=list(CHART_COLORS),
+    )
+    return fig
+
+
 def inject_css() -> None:
-    """CSS beyond Streamlit 1.39 config.toml (webfonts, sidebar, hero, chat, cites)."""
+    """CSS beyond Streamlit 1.4x config: hero, cites/chips, chat, scoped ask examples."""
     st.markdown(
         f"""
         <style>
+          /* Backup webfonts if config URL faces fail to load */
           @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Libre+Franklin:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap');
 
           :root {{
             --v2g-primary: {PRIMARY};
             --v2g-primary-bright: {PRIMARY_BRIGHT};
+            --v2g-primary-soft: {PRIMARY_SOFT};
             --v2g-bg: {BG};
-            --v2g-bg-secondary: {BG_SECONDARY};
+            --v2g-surface: {SURFACE};
             --v2g-sidebar-bg: {SIDEBAR_BG};
             --v2g-text: {TEXT};
-            --v2g-muted: {MUTED};
-            --v2g-muted-on-dark: {MUTED_ON_DARK};
+            --v2g-text-muted: {TEXT_MUTED};
+            --v2g-text-on-dark: {TEXT_ON_DARK};
+            --v2g-text-on-primary: {TEXT_ON_PRIMARY};
             --v2g-border: {BORDER};
             --v2g-success: {SUCCESS};
             --v2g-warning: {WARNING};
             --v2g-error: {ERROR};
-            --v2g-teal-soft: {TEAL_SOFT};
+            --v2g-cite: {CITE};
+            --v2g-tag-bg: {TAG_BG};
+            --v2g-tag-border: {TAG_BORDER};
+            --v2g-surface-subtle: {SURFACE_SUBTLE};
             --v2g-font-display: {FONT_DISPLAY};
             --v2g-font-body: {FONT_BODY};
             --v2g-font-mono: {FONT_MONO};
-            --v2g-size-title: {SIZE_TITLE};
-            --v2g-size-title-hero: {SIZE_TITLE_HERO};
-            --v2g-size-h2: {SIZE_H2};
-            --v2g-size-h3: {SIZE_H3};
-            --v2g-size-body: {SIZE_BODY};
+            --v2g-size-hero: {SIZE_HERO};
+            --v2g-size-answer: {SIZE_ANSWER};
+            --v2g-size-source-meta: {SIZE_SOURCE_META};
+            --v2g-size-chip: {SIZE_CHIP};
             --v2g-size-caption: {SIZE_CAPTION};
             --v2g-size-metric-value: {SIZE_METRIC_VALUE};
             --v2g-size-metric-label: {SIZE_METRIC_LABEL};
-            --v2g-size-sidebar: {SIZE_SIDEBAR};
-            --v2g-size-sidebar-caption: {SIZE_SIDEBAR_CAPTION};
-            --v2g-size-table: {SIZE_TABLE};
-            --v2g-size-cite: {SIZE_CITE};
-          }}
-
-          html, body, [data-testid="stAppViewContainer"] {{
-            font-family: var(--v2g-font-body);
-            font-size: var(--v2g-size-body);
-            color: var(--v2g-text);
-          }}
-
-          .stApp {{
-            background: var(--v2g-bg);
+            --v2g-size-dataframe: {SIZE_DATAFRAME};
+            --v2g-expired-opacity: {EXPIRED_OPACITY};
           }}
 
           .block-container {{
@@ -197,42 +228,9 @@ def inject_css() -> None:
             max-width: 1280px;
           }}
 
-          h1 {{
-            color: var(--v2g-text);
-            font-family: var(--v2g-font-display);
-            font-size: var(--v2g-size-title);
-            font-weight: 650;
-            letter-spacing: -0.02em;
-          }}
-          h2 {{
-            color: var(--v2g-text);
-            font-family: var(--v2g-font-display);
-            font-size: var(--v2g-size-h2);
-            font-weight: 650;
-            letter-spacing: -0.02em;
-          }}
-          h3 {{
-            color: var(--v2g-text);
-            font-family: var(--v2g-font-display);
-            font-size: var(--v2g-size-h3);
-            font-weight: 650;
-            letter-spacing: -0.02em;
-          }}
-
-          [data-testid="stCaption"] {{
-            font-size: var(--v2g-size-caption) !important;
-            color: var(--v2g-muted) !important;
-            font-family: var(--v2g-font-body);
-          }}
-
-          [data-testid="stDataFrame"],
-          [data-testid="stTable"] {{
-            font-size: var(--v2g-size-table);
-            font-family: var(--v2g-font-body);
-          }}
-
+          /* Metric cards — config lacks metricValueFontSize on 1.49 */
           div[data-testid="stMetric"] {{
-            background: var(--v2g-bg-secondary);
+            background: var(--v2g-surface);
             border: 1px solid var(--v2g-border);
             border-radius: 10px;
             padding: 0.65rem 0.85rem 0.75rem;
@@ -245,39 +243,20 @@ def inject_css() -> None:
           }}
           div[data-testid="stMetricLabel"] {{
             font-size: var(--v2g-size-metric-label);
-            color: var(--v2g-muted);
+            color: var(--v2g-text-muted);
             font-family: var(--v2g-font-body);
           }}
 
-          /* Dark sidebar — config.toml secondaryBackgroundColor stays white for widgets */
-          section[data-testid="stSidebar"] {{
-            background: var(--v2g-sidebar-bg);
-            border-right: 1px solid rgba(203, 213, 225, 0.18);
+          [data-testid="stDataFrame"],
+          [data-testid="stTable"] {{
+            font-size: var(--v2g-size-dataframe);
           }}
-          section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-          section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] li,
-          section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] span {{
-            color: var(--v2g-muted-on-dark) !important;
-            font-size: var(--v2g-size-sidebar);
-            font-family: var(--v2g-font-body);
-          }}
-          section[data-testid="stSidebar"] h1,
-          section[data-testid="stSidebar"] h2,
-          section[data-testid="stSidebar"] h3 {{
-            color: {BG} !important;
-            font-family: var(--v2g-font-display);
-          }}
-          section[data-testid="stSidebar"] a {{
-            color: var(--v2g-teal-soft) !important;
-          }}
-          section[data-testid="stSidebar"] [data-testid="stCaption"] {{
-            color: var(--v2g-muted-on-dark) !important;
-            font-size: var(--v2g-size-sidebar-caption) !important;
-          }}
+
+          /* Sidebar: colours mostly from [theme.sidebar]; no * !important hammer */
           section[data-testid="stSidebar"] div.stButton > button {{
             border-radius: 8px !important;
             border: 1px solid var(--v2g-border) !important;
-            background: var(--v2g-bg-secondary) !important;
+            background: var(--v2g-surface) !important;
             color: var(--v2g-text) !important;
             text-align: left !important;
             justify-content: flex-start !important;
@@ -285,12 +264,12 @@ def inject_css() -> None:
           }}
           section[data-testid="stSidebar"] div.stButton > button:hover {{
             border-color: var(--v2g-primary) !important;
-            background: {SLATE_100} !important;
+            background: var(--v2g-surface-subtle) !important;
           }}
 
           .v2g-logo-fallback {{
             font-family: var(--v2g-font-display);
-            font-size: var(--v2g-size-h3);
+            font-size: 1.25rem;
             font-weight: 650;
             color: {BG} !important;
             letter-spacing: 0.02em;
@@ -299,7 +278,7 @@ def inject_css() -> None:
           .v2g-logo-fallback-inline {{
             font-family: var(--v2g-font-display);
             font-weight: 650;
-            color: var(--v2g-teal-soft);
+            color: var(--v2g-primary-soft);
             margin-right: 0.5rem;
           }}
 
@@ -319,7 +298,7 @@ def inject_css() -> None:
           }}
           .v2g-hero-brand {{
             font-family: var(--v2g-font-display);
-            font-size: var(--v2g-size-title-hero);
+            font-size: var(--v2g-size-hero);
             font-weight: 650;
             letter-spacing: -0.02em;
             color: {BG};
@@ -328,8 +307,8 @@ def inject_css() -> None:
           }}
           .v2g-hero-sub {{
             font-family: var(--v2g-font-body);
-            font-size: var(--v2g-size-body);
-            color: var(--v2g-muted-on-dark);
+            font-size: {SIZE_BODY};
+            color: var(--v2g-text-on-dark);
             max-width: 46ch;
             margin: 0.35rem 0 0;
             line-height: 1.5;
@@ -337,13 +316,13 @@ def inject_css() -> None:
           .v2g-hero-caption {{
             font-family: var(--v2g-font-body);
             font-size: var(--v2g-size-caption);
-            color: var(--v2g-muted-on-dark);
+            color: var(--v2g-text-on-dark);
             margin: 0.85rem 0 0;
           }}
 
           .v2g-muted {{
-            color: var(--v2g-muted);
-            font-size: var(--v2g-size-body);
+            color: var(--v2g-text-muted);
+            font-size: {SIZE_BODY};
             margin-top: -0.25rem;
             margin-bottom: 1rem;
             max-width: 58ch;
@@ -362,7 +341,7 @@ def inject_css() -> None:
             margin-top: 0.15rem;
           }}
           .v2g-kpi-note {{
-            color: var(--v2g-muted);
+            color: var(--v2g-text-muted);
             font-size: var(--v2g-size-caption);
           }}
           .v2g-banner {{
@@ -370,25 +349,25 @@ def inject_css() -> None:
             background: rgba(15, 118, 110, 0.08);
             padding: 0.7rem 0.95rem;
             border-radius: 0 8px 8px 0;
-            color: var(--v2g-muted);
-            font-size: var(--v2g-size-body);
+            color: var(--v2g-text-muted);
+            font-size: {SIZE_BODY};
             margin: 0 0 1rem 0;
           }}
           .v2g-tag {{
             display: inline-block;
-            background: rgba(15, 118, 110, 0.12);
+            background: var(--v2g-tag-bg);
             color: var(--v2g-primary);
-            border: 1px solid rgba(15, 118, 110, 0.25);
+            border: 1px solid var(--v2g-tag-border);
             border-radius: 4px;
             padding: 0.15rem 0.45rem;
             margin: 0.15rem 0.25rem 0.15rem 0;
-            font-size: var(--v2g-size-cite);
+            font-size: var(--v2g-size-chip);
             font-family: var(--v2g-font-mono);
           }}
           .v2g-answer {{
             max-width: 72ch;
             color: var(--v2g-text);
-            font-size: var(--v2g-size-body);
+            font-size: var(--v2g-size-answer);
             line-height: 1.6;
             margin: 0.35rem 0 0.85rem 0;
             font-family: var(--v2g-font-body);
@@ -398,14 +377,15 @@ def inject_css() -> None:
           }}
 
           .v2g-source-row {{
-            background: var(--v2g-bg-secondary);
+            background: var(--v2g-surface);
             border: 1px solid var(--v2g-border);
             border-radius: 8px;
             padding: 0.7rem 0.85rem;
             margin: 0.45rem 0;
           }}
           .v2g-source-row.v2g-expired {{
-            opacity: 0.72;
+            opacity: var(--v2g-expired-opacity);
+            border-left: 3px solid {WARNING};
           }}
           .v2g-cite {{
             display: inline-flex;
@@ -415,39 +395,54 @@ def inject_css() -> None:
             height: 1.6rem;
             margin-right: 0.45rem;
             border-radius: 4px;
-            background: var(--v2g-primary);
-            color: {BG_SECONDARY};
+            background: var(--v2g-cite);
+            color: var(--v2g-text-on-primary);
             font-family: var(--v2g-font-mono);
             font-weight: 700;
-            font-size: var(--v2g-size-cite);
+            font-size: var(--v2g-size-chip);
           }}
-          .v2g-date,
+          .v2g-date {{
+            color: {DATE_CHIP};
+            font-size: var(--v2g-size-source-meta);
+            margin: 0.2rem 0;
+          }}
           .v2g-source-meta {{
-            color: var(--v2g-muted);
-            font-size: var(--v2g-size-caption);
+            color: var(--v2g-text-muted);
+            font-size: var(--v2g-size-source-meta);
             margin: 0.2rem 0;
           }}
           .v2g-excerpt {{
-            color: var(--v2g-muted);
-            font-size: var(--v2g-size-caption);
+            color: var(--v2g-text-muted);
+            font-size: var(--v2g-size-source-meta);
             line-height: 1.45;
             margin: 0.35rem 0 0.15rem 0;
             max-width: 68ch;
             font-style: italic;
           }}
           .v2g-ask-examples {{
-            background: var(--v2g-bg-secondary);
+            background: var(--v2g-surface);
             border: 1px dashed var(--v2g-border);
             border-radius: 8px;
             padding: 1rem 1.1rem;
             margin-bottom: 0.85rem;
           }}
           .v2g-ask-examples-label {{
-            color: var(--v2g-muted);
+            color: var(--v2g-text-muted);
             font-size: var(--v2g-size-caption);
             font-weight: 600;
             margin-bottom: 0.35rem;
             font-family: var(--v2g-font-body);
+          }}
+          /* Scoped example Q buttons (Ask keys ask_ex_*) — not all secondary buttons */
+          [class*="st-key-ask_ex_"] button {{
+            text-align: left !important;
+            justify-content: flex-start !important;
+            border: 1px solid var(--v2g-border) !important;
+            background: var(--v2g-surface) !important;
+            color: var(--v2g-text) !important;
+            border-radius: 6px !important;
+            font-weight: 500 !important;
+            font-family: var(--v2g-font-body) !important;
           }}
           .v2g-hairline {{
             border: none;
@@ -462,18 +457,18 @@ def inject_css() -> None:
           }}
 
           [data-testid="stChatMessage"] {{
-            background: var(--v2g-bg-secondary) !important;
+            background: var(--v2g-surface) !important;
             border: 1px solid var(--v2g-border) !important;
             border-radius: 8px !important;
             padding: 0.85rem 1rem !important;
             margin: 0.55rem 0 !important;
           }}
           [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
-            background: {SLATE_100} !important;
+            background: var(--v2g-surface-subtle) !important;
             border-color: var(--v2g-border) !important;
           }}
           [data-testid="stChatMessage"] p {{
-            font-size: var(--v2g-size-body) !important;
+            font-size: {SIZE_BODY} !important;
             line-height: 1.55 !important;
             color: var(--v2g-text) !important;
             font-family: var(--v2g-font-body);
@@ -485,7 +480,7 @@ def inject_css() -> None:
           [data-testid="stChatInput"] textarea {{
             border-radius: 8px !important;
             border: 1px solid var(--v2g-border) !important;
-            background: var(--v2g-bg-secondary) !important;
+            background: var(--v2g-surface) !important;
             font-family: var(--v2g-font-body) !important;
           }}
 
@@ -545,8 +540,8 @@ The read-only database was not found at:
 `{path}`
 
 **Fix:** place the SQLite file at `src/database/data/v2g.sqlite3`, set
-`DATABASE_PATH`, or configure Azure SQL (`
-connection env vars). No passwords are stored in this kit.
+`DATABASE_PATH`, or configure Azure SQL connection env vars.
+No passwords are stored in this kit.
         """
     )
     st.stop()

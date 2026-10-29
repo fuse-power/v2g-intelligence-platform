@@ -11,7 +11,7 @@ RAG connect is out of scope until Task 4 (`retrieve_or_stub` is the seam).
 ```bash
 # once per machine / venv
 pip install -r requirements.txt
-# or: pip install "streamlit>=1.28,<1.40" "pandas>=2.0,<3" "plotly>=5.18,<6"
+# or: pip install "streamlit>=1.44,<1.50" "pandas>=2.0,<3" "plotly>=5.18,<6"
 
 # Prefer python -m (avoids PATH issues on Windows when Scripts/ is not on PATH)
 # Main entry is Dashboard.py so the sidebar label shows "Dashboard"
@@ -21,8 +21,9 @@ python -m streamlit run src/ui/Dashboard.py
 Default DB path: `src/database/data/v2g.sqlite3`  
 Optional override: `DATABASE_PATH=/absolute/path/to.sqlite3`
 
-Optional theme: copy kit `.streamlit/config.toml` to the repo root so Streamlit
-picks up teal primary / slate text.
+Theme: repo-root `.streamlit/config.toml` (Streamlit 1.4x) sets colours, fonts,
+sidebar, and chart categorical colours. Extra chrome (hero/cites/chat) is in
+`theme.py` CSS.
 
 ## Layout
 

@@ -25,13 +25,10 @@ from db import (
 )
 from jurisdiction_labels import rename_activity_rows, rename_jurisdiction_rows
 from theme import (
-    BG,
     BORDER,
     CHART_COLORS,
-    FONT_BODY,
-    FONT_DISPLAY,
-    SLATE_700,
     TEXT,
+    apply_plotly_theme,
     bootstrap,
     render_dashboard_hero,
     render_db_error,
@@ -45,21 +42,7 @@ def _empty(msg: str) -> None:
 
 
 def _chart_layout(fig, *, height: Optional[int] = None) -> None:
-    fig.update_layout(
-        showlegend=getattr(fig.layout, "showlegend", None),
-        margin=dict(l=12, r=12, t=52, b=16),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=FONT_BODY, color=SLATE_700, size=12),
-        title_font=dict(family=FONT_DISPLAY, size=16, color=TEXT),
-        hoverlabel=dict(
-            bgcolor=TEXT,
-            font_size=12,
-            font_family=FONT_BODY,
-            font_color=BG,
-        ),
-        height=height,
-    )
+    apply_plotly_theme(fig, height=height)
 
 
 def _bar_chart(rows: list[dict[str, Any]], title: str, x_title: str):
