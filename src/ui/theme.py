@@ -25,12 +25,16 @@ except Exception:  # noqa: BLE001
 # ---------------------------------------------------------------------------
 # Colour tokens (Step 1)
 # ---------------------------------------------------------------------------
-PRIMARY = "#0F766E"
-PRIMARY_BRIGHT = "#14B8A6"  # decorative / charts only
-PRIMARY_SOFT = "#99F6E4"  # links on dark sidebar
-# Logo source ink (~#0000FF). Named for Step 4 brand question — not wired to
-# primary button / hero until Frank picks option (b).
+# Frank Step 4 (b): FUSE blue for hero + primary button. Charts stay teal.
+# Contrast (WCAG): white↔#0000FF = 8.59:1 (AA/AAA text). #0000FF on sidebar
+# #0F172A = 2.08:1 (fails AA) — sidebar primary/link stay teal / soft teal.
 FUSE_BLUE = "#0000FF"
+PRIMARY = FUSE_BLUE  # Streamlit primary buttons + hero accent
+PRIMARY_BRIGHT = "#3B82F6"  # lighter blue hover/decorative (not charts)
+PRIMARY_SOFT = "#99F6E4"  # logo/links on dark sidebar (14.16:1 on #0F172A)
+TEAL = "#0F766E"  # charts, cites, watermark, sidebar primary
+TEAL_BRIGHT = "#14B8A6"
+TEAL_SOFT = PRIMARY_SOFT
 BG = "#F8FAFC"
 SURFACE = "#FFFFFF"
 SIDEBAR_BG = "#0F172A"
@@ -42,7 +46,7 @@ BORDER = "#CBD5E1"
 SUCCESS = "#047857"
 WARNING = "#B45309"
 ERROR = "#B91C1C"
-CITE = PRIMARY
+CITE = TEAL
 TAG_BG = "rgba(15, 118, 110, 0.12)"
 TAG_BORDER = "rgba(15, 118, 110, 0.25)"
 DATE_CHIP = TEXT_MUTED
@@ -53,9 +57,6 @@ SURFACE_SUBTLE = "#F1F5F9"
 BG_SECONDARY = SURFACE
 MUTED = TEXT_MUTED
 MUTED_ON_DARK = TEXT_ON_DARK
-TEAL = PRIMARY
-TEAL_BRIGHT = PRIMARY_BRIGHT
-TEAL_SOFT = PRIMARY_SOFT
 SLATE_900 = TEXT
 SLATE_700 = "#334155"
 SLATE_600 = TEXT_MUTED
@@ -376,6 +377,8 @@ def inject_css() -> None:
 
           :root {{
             --v2g-primary: {PRIMARY};
+            --v2g-fuse-blue: {FUSE_BLUE};
+            --v2g-teal: {TEAL};
             --v2g-primary-bright: {PRIMARY_BRIGHT};
             --v2g-primary-soft: {PRIMARY_SOFT};
             --v2g-bg: {BG};
@@ -448,7 +451,7 @@ def inject_css() -> None:
             font-family: var(--v2g-font-body) !important;
           }}
           section[data-testid="stSidebar"] div.stButton > button:hover {{
-            border-color: var(--v2g-primary) !important;
+            border-color: var(--v2g-teal) !important;
             background: var(--v2g-surface-subtle) !important;
           }}
 
@@ -472,7 +475,7 @@ def inject_css() -> None:
             border-radius: 0;
             margin: 0 -1rem 1.35rem -1rem;
             padding: 1.75rem 1.5rem 1.6rem;
-            background: var(--v2g-sidebar-bg);
+            background: var(--v2g-fuse-blue);
             color: {BG};
             overflow: hidden;
           }}
@@ -486,14 +489,14 @@ def inject_css() -> None:
             font-size: var(--v2g-size-hero);
             font-weight: 650;
             letter-spacing: -0.02em;
-            color: {BG};
+            color: #FFFFFF;
             line-height: 1.15;
             margin: 0;
           }}
           .v2g-hero-sub {{
             font-family: var(--v2g-font-body);
             font-size: {SIZE_BODY};
-            color: var(--v2g-text-on-dark);
+            color: rgba(255, 255, 255, 0.88);
             max-width: 46ch;
             margin: 0.35rem 0 0;
             line-height: 1.5;
@@ -501,8 +504,24 @@ def inject_css() -> None:
           .v2g-hero-caption {{
             font-family: var(--v2g-font-body);
             font-size: var(--v2g-size-caption);
-            color: var(--v2g-text-on-dark);
+            color: rgba(255, 255, 255, 0.78);
             margin: 0.85rem 0 0;
+          }}
+
+          /* Primary CTA — FUSE blue; white label (8.59:1) */
+          div.stButton > button[kind="primary"],
+          button[data-testid="baseButton-primary"],
+          div.stButton > button[data-testid="baseButton-primary"] {{
+            background-color: var(--v2g-fuse-blue) !important;
+            border-color: var(--v2g-fuse-blue) !important;
+            color: #FFFFFF !important;
+          }}
+          div.stButton > button[kind="primary"]:hover,
+          button[data-testid="baseButton-primary"]:hover,
+          div.stButton > button[data-testid="baseButton-primary"]:hover {{
+            background-color: {PRIMARY_BRIGHT} !important;
+            border-color: {PRIMARY_BRIGHT} !important;
+            color: #FFFFFF !important;
           }}
 
           .v2g-muted {{
@@ -517,7 +536,7 @@ def inject_css() -> None:
             font-size: var(--v2g-size-caption);
             letter-spacing: 0.14em;
             text-transform: uppercase;
-            color: var(--v2g-primary);
+            color: var(--v2g-fuse-blue);
             font-weight: 700;
             font-family: var(--v2g-font-body);
             margin-bottom: 0.35rem;
@@ -530,7 +549,7 @@ def inject_css() -> None:
             font-size: var(--v2g-size-caption);
           }}
           .v2g-banner {{
-            border-left: 3px solid var(--v2g-primary);
+            border-left: 3px solid var(--v2g-teal);
             background: rgba(15, 118, 110, 0.08);
             padding: 0.7rem 0.95rem;
             border-radius: 0 8px 8px 0;
@@ -541,7 +560,7 @@ def inject_css() -> None:
           .v2g-tag {{
             display: inline-block;
             background: var(--v2g-tag-bg);
-            color: var(--v2g-primary);
+            color: var(--v2g-teal);
             border: 1px solid var(--v2g-tag-border);
             border-radius: 4px;
             padding: 0.15rem 0.45rem;
