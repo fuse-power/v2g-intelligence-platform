@@ -557,32 +557,32 @@ if filters.get("published_to"):
     _chips.append(f"To: {filters['published_to']}")
 _chips.append(f"Window: {filters['activity_window']}")
 
-render_dashboard_hero(
-    subtitle=(
-        "Policy, standards, and funding for vehicle-to-grid — "
-        "mapped across jurisdictions and ready to explore."
-    ),
-)
-
 try:
     with st.spinner("Loading KPIs…"):
         kpis = cached_kpis_filtered(**fk, expiring_within_days=90)
 except Exception as exc:  # noqa: BLE001
     render_db_error(exc)
 
+render_dashboard_hero(
+    subtitle=(
+        "Policy, standards, and funding for vehicle-to-grid — "
+        "mapped across jurisdictions and ready to explore."
+    ),
+    kpis=kpis,
+)
+
 if _chips:
     st.caption(" · ".join(_chips))
 
-k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Sources", kpis.get("sources", 0))
-k2.metric("Documents", kpis.get("documents", 0))
-k3.metric("Versions", kpis.get("versions", 0))
-k4.metric(
+# Compact secondary strip (Versions kept here; glass KPIs live in the hero)
+k1, k2, k3 = st.columns(3)
+k1.metric("Versions", kpis.get("versions", 0))
+k2.metric(
     "Time-sensitive",
     kpis.get("time_sensitive", 0),
     help="Documents flagged time-sensitive in the corpus.",
 )
-k5.metric(
+k3.metric(
     "Expiring 90d",
     kpis.get("expiring_90d", 0),
     help="Active documents with valid_to within the next 90 days.",

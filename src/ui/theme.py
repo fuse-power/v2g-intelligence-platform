@@ -29,7 +29,7 @@ except Exception:  # noqa: BLE001
 # Contrast (WCAG): white↔#0000FF = 8.59:1 (AA/AAA text). #0000FF on sidebar
 # #0F172A = 2.08:1 (fails AA) — sidebar primary/link stay teal / soft teal.
 FUSE_BLUE = "#0000FF"
-PRIMARY = FUSE_BLUE  # Streamlit primary buttons + hero accent
+PRIMARY = FUSE_BLUE  # Streamlit primary buttons; tiny accents only (not hero fill)
 PRIMARY_BRIGHT = "#3B82F6"  # lighter blue hover/decorative (not charts)
 PRIMARY_SOFT = "#99F6E4"  # logo/links on dark sidebar (14.16:1 on #0F172A)
 TEAL = "#0F766E"  # charts, cites, watermark, sidebar primary
@@ -52,6 +52,13 @@ TAG_BORDER = "rgba(15, 118, 110, 0.25)"
 DATE_CHIP = TEXT_MUTED
 EXPIRED_OPACITY = "0.72"
 SURFACE_SUBTLE = "#F1F5F9"
+
+# Dashboard hero — match sidebar navy (not flat FUSE blue fill)
+HERO_BG_START = SIDEBAR_BG  # #0F172A
+HERO_BG_END = "#1E293B"  # slate-800, same navy/slate family
+HERO_ACCENT = PRIMARY_SOFT  # soft teal corner glow
+HERO_TEXT = TEXT_ON_PRIMARY  # #FFFFFF — 17.85:1 on START
+HERO_TEXT_MUTED = TEXT_ON_DARK  # #CBD5E1 — 12.02:1 on START
 
 # Backward-compatible aliases
 BG_SECONDARY = SURFACE
@@ -643,10 +650,44 @@ def inject_css() -> None:
             position: relative;
             border-radius: 0;
             margin: 0 -1rem 1.35rem -1rem;
-            padding: 1.75rem 1.5rem 1.6rem;
-            background: var(--v2g-fuse-blue);
-            color: #FFFFFF;
+            padding: 1.75rem 1.5rem 1.5rem;
+            background:
+              radial-gradient(
+                ellipse 55% 80% at 100% 0%,
+                rgba(153, 246, 228, 0.14) 0%,
+                transparent 55%
+              ),
+              linear-gradient(
+                135deg,
+                {HERO_BG_START} 0%,
+                {HERO_BG_START} 42%,
+                {HERO_BG_END} 100%
+              );
+            color: {HERO_TEXT};
             overflow: hidden;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+          }}
+          .v2g-hero::before {{
+            content: "";
+            position: absolute;
+            inset: auto -10% -40% auto;
+            width: 55%;
+            height: 90%;
+            background: radial-gradient(
+              circle at center,
+              rgba(153, 246, 228, 0.10) 0%,
+              transparent 70%
+            );
+            pointer-events: none;
+            z-index: 0;
+          }}
+          .v2g-hero-grid {{
+            display: grid;
+            grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 0.85fr);
+            gap: 1.5rem 2rem;
+            align-items: start;
+            position: relative;
+            z-index: 1;
           }}
           .v2g-hero-row {{
             display: flex;
@@ -663,11 +704,13 @@ def inject_css() -> None:
             display: block;
             width: 64px;
             height: auto;
+            filter: brightness(0) invert(1);
+            opacity: 0.95;
           }}
           .v2g-hero-inner {{
             position: relative;
             z-index: 1;
-            max-width: 52rem;
+            max-width: 40rem;
             flex: 1 1 auto;
           }}
           .v2g-hero-brand {{
@@ -675,23 +718,103 @@ def inject_css() -> None:
             font-size: var(--v2g-size-hero);
             font-weight: 650;
             letter-spacing: -0.02em;
-            color: #FFFFFF !important;
+            color: {HERO_TEXT} !important;
             line-height: 1.15;
             margin: 0;
           }}
           .v2g-hero-sub {{
             font-family: var(--v2g-font-body);
             font-size: {SIZE_BODY};
-            color: rgba(255, 255, 255, 0.88) !important;
+            color: {HERO_TEXT_MUTED} !important;
             max-width: 46ch;
-            margin: 0.35rem 0 0;
+            margin: 0.4rem 0 0;
             line-height: 1.5;
           }}
           .v2g-hero-caption {{
             font-family: var(--v2g-font-body);
             font-size: var(--v2g-size-caption);
-            color: rgba(255, 255, 255, 0.78) !important;
-            margin: 0.85rem 0 0;
+            color: rgba(203, 213, 225, 0.88) !important;
+            margin: 0.75rem 0 0;
+          }}
+          .v2g-hero-accent {{
+            display: inline-block;
+            width: 2.25rem;
+            height: 3px;
+            margin-top: 0.85rem;
+            border-radius: 2px;
+            background: {FUSE_BLUE};
+          }}
+          .v2g-hero-aside {{
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            min-width: 0;
+          }}
+          .v2g-hero-ctas {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+          }}
+          .v2g-hero-cta {{
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--v2g-font-body);
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-decoration: none !important;
+            border-radius: 8px;
+            padding: 0.55rem 0.95rem;
+            line-height: 1.2;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            color: {HERO_TEXT} !important;
+            background: rgba(248, 250, 252, 0.08);
+            transition: background 0.12s ease, border-color 0.12s ease;
+          }}
+          .v2g-hero-cta:hover {{
+            background: rgba(248, 250, 252, 0.16);
+            border-color: {HERO_ACCENT};
+            color: {HERO_TEXT} !important;
+          }}
+          .v2g-hero-cta-primary {{
+            background: {FUSE_BLUE};
+            border-color: {FUSE_BLUE};
+            color: #FFFFFF !important;
+          }}
+          .v2g-hero-cta-primary:hover {{
+            background: {PRIMARY_BRIGHT};
+            border-color: {PRIMARY_BRIGHT};
+            color: #FFFFFF !important;
+          }}
+          .v2g-hero-kpis {{
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.5rem;
+          }}
+          .v2g-hero-kpi {{
+            background: rgba(248, 250, 252, 0.07);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 10px;
+            padding: 0.55rem 0.7rem;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+          }}
+          .v2g-hero-kpi-label {{
+            font-family: var(--v2g-font-body);
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: {HERO_TEXT_MUTED};
+            margin: 0;
+          }}
+          .v2g-hero-kpi-value {{
+            font-family: var(--v2g-font-body);
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: {HERO_TEXT};
+            margin: 0.15rem 0 0;
+            line-height: 1.1;
           }}
 
           /* Primary CTA — FUSE blue; white label (8.59:1) */
@@ -879,6 +1002,13 @@ def inject_css() -> None:
               margin: 0 0 1rem 0;
               padding: 1.25rem 1rem 1.15rem;
             }}
+            .v2g-hero-grid {{
+              grid-template-columns: 1fr;
+              gap: 1.1rem;
+            }}
+            .v2g-hero-kpis {{
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+            }}
             .v2g-meta-grid {{
               grid-template-columns: 1fr;
             }}
@@ -968,18 +1098,22 @@ def render_dashboard_hero(
         "Policy, standards, and funding for vehicle-to-grid — "
         "mapped across jurisdictions and ready to explore."
     ),
+    kpis: Optional[dict[str, Any]] = None,
 ) -> None:
-    """Brand-first hero: tinted Fuse logo + V2G Intelligence on FUSE blue.
+    """Brand-first hero on sidebar navy: logo, CTAs, optional glass KPIs.
 
     Single HTML block (no st.columns) so Streamlit cannot break the hero wrapper
-    and leave white title text on the light page wash.
+    and leave light title text on the page wash.
     """
     from html import escape
 
     cap = escape(backend_caption())
     sub = escape(subtitle)
     logo_html = '<span class="v2g-logo-fallback-inline">Fuse Power</span>'
-    tinted = _tinted_logo_png(PRIMARY_SOFT, size=128)
+    # White-tinted logo for navy hero (CSS also inverts as fallback)
+    tinted = _tinted_logo_png("#FFFFFF", size=128)
+    if tinted is None:
+        tinted = _tinted_logo_png(PRIMARY_SOFT, size=128)
     if tinted is not None:
         b64 = base64.b64encode(tinted).decode("ascii")
         logo_html = (
@@ -987,15 +1121,46 @@ def render_dashboard_hero(
             'alt="Fuse" width="64" height="auto" />'
         )
 
+    kpi = kpis or {}
+    chips = [
+        ("Sources", kpi.get("sources")),
+        ("Documents", kpi.get("documents")),
+        ("Time-sensitive", kpi.get("time_sensitive")),
+        ("Expiring 90d", kpi.get("expiring_90d")),
+    ]
+    kpi_html = ""
+    if any(v is not None for _, v in chips):
+        cells = []
+        for label, val in chips:
+            if val is None:
+                continue
+            cells.append(
+                "<div class='v2g-hero-kpi'>"
+                f"<p class='v2g-hero-kpi-label'>{escape(label)}</p>"
+                f"<p class='v2g-hero-kpi-value'>{escape(str(val))}</p>"
+                "</div>"
+            )
+        kpi_html = f"<div class='v2g-hero-kpis'>{''.join(cells)}</div>"
+
     st.markdown(
         f"""
         <div class="v2g-hero">
-          <div class="v2g-hero-row">
-            <div class="v2g-hero-logo-wrap">{logo_html}</div>
-            <div class="v2g-hero-inner">
-              <p class="v2g-hero-brand">V2G Intelligence</p>
-              <p class="v2g-hero-sub">{sub}</p>
-              <p class="v2g-hero-caption">{cap}</p>
+          <div class="v2g-hero-grid">
+            <div class="v2g-hero-row">
+              <div class="v2g-hero-logo-wrap">{logo_html}</div>
+              <div class="v2g-hero-inner">
+                <p class="v2g-hero-brand">V2G Intelligence</p>
+                <p class="v2g-hero-sub">{sub}</p>
+                <p class="v2g-hero-caption">{cap}</p>
+                <span class="v2g-hero-accent" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="v2g-hero-aside">
+              <div class="v2g-hero-ctas">
+                <a class="v2g-hero-cta v2g-hero-cta-primary" href="./Ask">Ask the corpus</a>
+                <a class="v2g-hero-cta" href="./Documents">Browse documents</a>
+              </div>
+              {kpi_html}
             </div>
           </div>
         </div>
