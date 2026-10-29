@@ -280,39 +280,41 @@ if saved:
         cid = str(chat["id"])
         active = cid == st.session_state.chat_id
         prefix = "● " if active else ""
-        row = st.sidebar.container()
-        with row:
-            c_open, c_del = st.columns([5, 1], gap="small")
-            with c_open:
-                if st.button(
-                    f"{prefix}{label}",
-                    key=f"chat_{cid}",
-                    use_container_width=True,
-                    disabled=active,
-                ):
-                    st.session_state.pop("_ask_del_confirm", None)
-                    _load_chat(cid)
+        # One horizontal block per chat: CSS shows ✕ only on row hover/focus.
+        confirming = pending_del == cid
+        c_open, c_del = st.sidebar.columns([5, 1], gap="small")
+        with c_open:
+            if st.button(
+                f"{prefix}{label}",
+                key=f"chat_{cid}",
+                use_container_width=True,
+                disabled=active,
+            ):
+                st.session_state.pop("_ask_del_confirm", None)
+                _load_chat(cid)
+                st.rerun()
+        with c_del:
+            del_label = "✓" if confirming else "✕"
+            help_txt = (
+                "Tap again to confirm remove"
+                if confirming
+                else "Remove this question"
+            )
+            # ask_del_confirm_* stays visible; ask_del_* is hover-only (theme CSS).
+            del_key = f"ask_del_confirm_{cid}" if confirming else f"ask_del_{cid}"
+            if st.button(
+                del_label,
+                key=del_key,
+                use_container_width=True,
+                help=help_txt,
+            ):
+                if confirming:
+                    _delete_chat(cid)
                     st.rerun()
-            with c_del:
-                del_label = "✓" if pending_del == cid else "✕"
-                help_txt = (
-                    "Tap again to confirm remove"
-                    if pending_del == cid
-                    else "Remove this question"
-                )
-                if st.button(
-                    del_label,
-                    key=f"ask_del_{cid}",
-                    use_container_width=True,
-                    help=help_txt,
-                ):
-                    if pending_del == cid:
-                        _delete_chat(cid)
-                        st.rerun()
-                    else:
-                        st.session_state["_ask_del_confirm"] = cid
-                        st.rerun()
-        if pending_del == cid:
+                else:
+                    st.session_state["_ask_del_confirm"] = cid
+                    st.rerun()
+        if confirming:
             st.sidebar.caption("Tap ✕ again to remove — or open another chat to cancel.")
 else:
     st.sidebar.caption("No saved chats yet — ask a question to create one.")

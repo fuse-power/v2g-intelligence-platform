@@ -480,6 +480,30 @@ def inject_css() -> None:
             padding-right: 0.35rem !important;
             min-height: 2.25rem !important;
           }}
+          /* Ask history ✕: hidden until row hover / keyboard focus (fine pointers) */
+          @media (hover: hover) and (pointer: fine) {{
+            section[data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:has([class*="st-key-ask_del_"]) [class*="st-key-ask_del_"]:not([class*="st-key-ask_del_confirm_"]) {{
+              opacity: 0;
+              pointer-events: none;
+              transition: opacity 0.12s ease;
+            }}
+            section[data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:has([class*="st-key-ask_del_"]):hover [class*="st-key-ask_del_"],
+            section[data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:has([class*="st-key-ask_del_"]):focus-within [class*="st-key-ask_del_"] {{
+              opacity: 1;
+              pointer-events: auto;
+            }}
+          }}
+          /* Touch / coarse pointer: faint persistent hit target */
+          @media (hover: none), (pointer: coarse) {{
+            section[data-testid="stSidebar"] [class*="st-key-ask_del_"]:not([class*="st-key-ask_del_confirm_"]) {{
+              opacity: 0.35;
+            }}
+          }}
+          /* Confirm step always visible */
+          section[data-testid="stSidebar"] [class*="st-key-ask_del_confirm_"] {{
+            opacity: 1 !important;
+            pointer-events: auto !important;
+          }}
           section[data-testid="stSidebar"] .stCaption,
           section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{
             font-family: var(--v2g-font-body) !important;
