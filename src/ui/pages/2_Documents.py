@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Any, Optional
+
 import pandas as pd
 import streamlit as st
 
-from db import (
-    list_document_types,
-    list_documents,
-    list_jurisdictions,
-    list_source_codes,
-)
 from theme import bootstrap, page_header, render_db_error
+from ui_cache import (
+    cached_get_document_detail,
+    cached_list_document_types,
+    cached_list_documents,
+    cached_list_jurisdictions,
+    cached_list_source_codes,
+)
 
 bootstrap("V2G Intelligence — Documents")
 page_header(
@@ -27,41 +30,159 @@ def _title_type(raw: str) -> str:
 
 
 def _type_display_map(raw_types: list[str]) -> dict[str, str]:
-    """Map Title Case label → raw DB value."""
     return {_title_type(t): t for t in raw_types}
+
+
+def _sync_query_params(
+    *,
+    source: str,
+    juris: str,
+    doc_type: str,
+    ts_only: bool,
+    search: str,
+) -> None:
+    qp: dict[str, Any] = {}
+    if source != _ALL:
+        qp["source"] = source
+    if juris != _ALL:
+        qp["juris"] = juris
+    if doc_type != _ALL:
+        qp["type"] = doc_type
+    if ts_only:
+        qp["ts"] = "1"
+    if search.strip():
+        qp["q"] = search.strip()
+    st.query_params.clear()
+    for k, v in qp.items():
+        st.query_params[k] = v
+
+
+@st.dialog("Document preview")
+def _preview_dialog(document_id: int, title: str) -> None:
+    st.markdown(f"**{title}**")
+    detail = cached_get_document_detail(document_id)
+    raw = (detail or {}).get("raw_text") or ""
+    if not raw.strip():
+        st.info("No text available for preview (Azure view may omit raw_text).")
+    else:
+        preview = raw.strip()[:500]
+        st.text(preview + ("…" if len(raw.strip()) > 500 else ""))
+    if st.button("Open full detail", type="primary", use_container_width=True):
+        st.session_state["selected_doc_id"] = int(document_id)
+        st.switch_page("pages/3_Document_detail.py")
 
 
 try:
     with st.spinner("Loading filters…"):
-        source_codes = [_ALL] + list_source_codes()
-        jurisdictions = list_jurisdictions()
-        raw_types = list_document_types()
+        source_codes = [_ALL] + cached_list_source_codes()
+        jurisdictions = cached_list_jurisdictions()
+        raw_types = cached_list_document_types()
         type_map = _type_display_map(raw_types)
         doc_type_labels = [_ALL] + sorted(type_map.keys())
 except Exception as exc:  # noqa: BLE001
     render_db_error(exc)
 
+# Apply chart / sources handoff filters once
+chart_filter = st.session_state.pop("docs_chart_filter", None) or {}
+qp = st.query_params
+
+def _qp(name: str, default: str = _ALL) -> str:
+    val = qp.get(name)
+    if isinstance(val, list):
+        val = val[0] if val else default
+    return str(val) if val else default
+
+
+# Defaults from query params, then chart filter
+default_source = _qp("source", _ALL)
+default_type = _qp("type", _ALL)
+default_search = _qp("q", "")
+default_ts = _qp("ts", "") == "1"
+default_juris = _qp("juris", _ALL)
+
+if chart_filter.get("source_code"):
+    default_source = str(chart_filter["source_code"])
+if chart_filter.get("document_type_label"):
+    default_type = str(chart_filter["document_type_label"])
+if chart_filter.get("search"):
+    default_search = str(chart_filter["search"])
+if chart_filter.get("jurisdiction_label"):
+    # Match against Title Case names in juris_labels
+    default_juris_name = str(chart_filter["jurisdiction_label"]).title()
+else:
+    default_juris_name = None
+
+juris_labels = [_ALL] + [
+    f"{str(j['name']).title()} ({str(j['jurisdiction_code']).upper()})"
+    for j in jurisdictions
+]
+if default_juris_name:
+    match = next(
+        (lab for lab in juris_labels if lab.startswith(default_juris_name)),
+        None,
+    )
+    if match:
+        default_juris = match
+elif default_juris != _ALL and default_juris not in juris_labels:
+    # query param may be bare name
+    match = next((lab for lab in juris_labels if lab.startswith(default_juris)), None)
+    default_juris = match or _ALL
+
+if default_source not in source_codes:
+    default_source = _ALL
+if default_type not in doc_type_labels:
+    default_type = _ALL
+
+r1, r2 = st.columns([5, 1])
+with r2:
+    if st.button("Reset filters", use_container_width=True):
+        st.query_params.clear()
+        st.session_state.pop("docs_chart_filter", None)
+        st.rerun()
+
 f1, f2, f3, f4 = st.columns([1.2, 1.4, 1.2, 1])
 with f1:
-    source_sel = st.selectbox("Source", source_codes)
+    source_sel = st.selectbox(
+        "Source",
+        source_codes,
+        index=source_codes.index(default_source),
+        help="Publisher source code",
+    )
 with f2:
-    juris_labels = [_ALL] + [
-        f"{str(j['name']).title()} ({str(j['jurisdiction_code']).upper()})"
-        for j in jurisdictions
-    ]
-    juris_sel = st.selectbox("Jurisdiction", juris_labels)
+    juris_sel = st.selectbox(
+        "Jurisdiction",
+        juris_labels,
+        index=juris_labels.index(default_juris) if default_juris in juris_labels else 0,
+    )
 with f3:
-    type_sel = st.selectbox("Document type", doc_type_labels)
+    type_sel = st.selectbox(
+        "Document type",
+        doc_type_labels,
+        index=doc_type_labels.index(default_type),
+    )
 with f4:
-    ts_only = st.checkbox("Time-sensitive only", value=False)
+    ts_only = st.checkbox(
+        "Time-sensitive only",
+        value=default_ts,
+        help="TimelyRAG time-sensitive — documents with policy windows that may expire.",
+    )
 
 search = st.text_input(
     "Search",
+    value=default_search,
     placeholder="Title, doc code, publisher, or source…",
 )
 
+_sync_query_params(
+    source=source_sel,
+    juris=juris_sel,
+    doc_type=type_sel,
+    ts_only=ts_only,
+    search=search,
+)
+
 source_code = None if source_sel == _ALL else source_sel
-jurisdiction_id = None
+jurisdiction_id: Optional[int] = None
 if juris_sel != _ALL:
     code = juris_sel.rsplit("(", 1)[-1].rstrip(")")
     jurisdiction_id = next(
@@ -76,7 +197,7 @@ document_type = None if type_sel == _ALL else type_map.get(type_sel, type_sel)
 
 try:
     with st.spinner("Loading documents…"):
-        rows = list_documents(
+        rows = cached_list_documents(
             source_code=source_code,
             jurisdiction_id=jurisdiction_id,
             document_type=document_type,
@@ -107,9 +228,10 @@ display = [
         "Type": _title_type(r["document_type"]) if r.get("document_type") else "—",
         "Endpoint": r.get("endpoint_id"),
         "Version": r.get("current_version"),
-        "Time-sensitive": "Yes" if r.get("is_time_sensitive") else "No",
+        "Time-sensitive": bool(r.get("is_time_sensitive")),
         "Published": r.get("published_at"),
         "Retrieved": r.get("retrieved_at"),
+        "Valid to": r.get("valid_to"),
     }
     for r in rows
 ]
@@ -123,6 +245,27 @@ event = st.dataframe(
     on_select="rerun",
     selection_mode="single-row",
     key="docs_table",
+    column_config={
+        "Published": st.column_config.TextColumn(
+            "Published",
+            help="Document published_at",
+        ),
+        "Retrieved": st.column_config.TextColumn(
+            "Retrieved",
+            help="When the active version was retrieved",
+        ),
+        "Valid to": st.column_config.TextColumn(
+            "Valid to",
+            help="TimelyRAG valid_to — end of validity window (empty = current).",
+        ),
+        "Time-sensitive": st.column_config.CheckboxColumn(
+            "Time-sensitive",
+            help="TimelyRAG time-sensitive flag",
+            disabled=True,
+        ),
+        "ID": st.column_config.NumberColumn("ID", format="%d"),
+        "Version": st.column_config.NumberColumn("Version", format="%d"),
+    },
 )
 
 doc_ids = [int(r["document_id"]) for r in rows]
@@ -131,36 +274,25 @@ try:
     sel_rows = event.selection.rows  # type: ignore[attr-defined]
     if sel_rows:
         selected_from_table = doc_ids[sel_rows[0]]
-except Exception:  # noqa: BLE001 — older Streamlit without selection API
+except Exception:  # noqa: BLE001
     selected_from_table = None
 
-raw_default = st.session_state.get("selected_doc_id")
-try:
-    default_pick = selected_from_table or (
-        int(raw_default) if raw_default is not None else None
+if selected_from_table is not None:
+    title = next(
+        (str(r.get("title") or "Untitled") for r in rows if int(r["document_id"]) == selected_from_table),
+        "Untitled",
     )
-except (TypeError, ValueError):
-    default_pick = None
-if default_pick not in doc_ids:
-    default_pick = doc_ids[0]
-
-labels = {
-    int(r["document_id"]): f"{r['document_id']} — {r['doc_code']}" for r in rows
-}
-label_list = [labels[i] for i in doc_ids]
-
-pick_label = st.selectbox(
-    "Open detail for",
-    label_list,
-    index=doc_ids.index(default_pick),
-    key="doc_pick",
-)
-pick = int(pick_label.split(" — ", 1)[0])
-
-col_a, col_b = st.columns([1, 4])
-with col_a:
-    if st.button("View document detail", type="primary", use_container_width=True):
-        st.session_state["selected_doc_id"] = pick
-        st.switch_page("pages/3_Document_detail.py")
-with col_b:
-    st.caption("Select a table row or choose a document, then open detail.")
+    st.session_state["selected_doc_id"] = selected_from_table
+    c_a, c_b = st.columns([1, 1])
+    with c_a:
+        if st.button("Preview", use_container_width=True):
+            _preview_dialog(selected_from_table, title)
+    with c_b:
+        if st.button("Open full detail", type="primary", use_container_width=True):
+            st.switch_page("pages/3_Document_detail.py")
+else:
+    raw_default = st.session_state.get("selected_doc_id")
+    st.caption(
+        "Select a table row for preview or full detail"
+        + (f" (last opened id {raw_default})." if raw_default else ".")
+    )

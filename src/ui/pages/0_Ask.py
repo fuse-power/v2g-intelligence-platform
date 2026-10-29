@@ -1,281 +1,415 @@
-"""Ask page — chat-like Q&A with dated corpus sources.
+﻿from __future__ import annotations
 
-RAG retrieval is stubbed until Task 4; citations still come from the connected
-corpus (Azure SQL when configured).
-"""
-
-from __future__ import annotations
-
+import json
 import re
-from datetime import date, datetime
+import sys
+import uuid
+from datetime import date, datetime, timezone
 from html import escape
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Generator, Optional
 
 import streamlit as st
 
-from db import list_jurisdictions, retrieve_or_stub
-from theme import backend_caption, bootstrap, page_header, render_db_error
+_ROOT = Path(__file__).resolve().parents[3]
+_SRC = _ROOT / "src"
+for _p in (str(_SRC), str(_ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from rag.retrieval import ask as rag_ask
+from theme import bootstrap, page_header, render_db_error
+from ui_cache import cached_list_jurisdictions
+
+CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
+CHAT_DIR.mkdir(parents=True, exist_ok=True)
 
 bootstrap("V2G Intelligence — Ask")
 page_header(
     "Ask",
-    "Grounded answers from the V2G corpus — every claim tied to dated sources.",
+    "Ask questions about V2G policy, standards, and funding. Your conversation stays in this session.",
 )
 
-EXAMPLE_QUESTIONS = [
-    "Which BC CleanBC Go Electric incentives apply to fleet charging eligibility?",
-    "How does California Rule 29 / VGI policy treat fleets and interconnection?",
-    "What does Ontario’s GIF evaluation expect for EV charging projects?",
-]
 
-_CITE_RE = re.compile(r"\[(\d+)\]")
-_ALL = "All"
+def _chat_path(chat_id: str) -> Path:
+    return CHAT_DIR / f"{chat_id}.json"
+
+
+def _list_saved_chats() -> list[dict[str, Any]]:
+    chats: list[dict[str, Any]] = []
+    for path in sorted(CHAT_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            chats.append(
+                {
+                    "id": data.get("id") or path.stem,
+                    "title": data.get("title") or "Untitled chat",
+                    "updated_at": data.get("updated_at") or "",
+                }
+            )
+        except Exception:
+            continue
+    return chats
+
+
+def _save_chat() -> None:
+    chat_id = st.session_state.chat_id
+    messages = st.session_state.ask_messages
+    title = "New chat"
+    for m in messages:
+        if m.get("role") == "user" and str(m.get("content") or "").strip():
+            title = str(m["content"]).strip()
+            break
+    if len(title) > 56:
+        title = title[:53] + "…"
+    payload = {
+        "id": chat_id,
+        "title": title,
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds") + "Z",
+        "messages": messages,
+    }
+    _chat_path(chat_id).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def _load_chat(chat_id: str) -> None:
+    path = _chat_path(chat_id)
+    if not path.is_file():
+        return
+    data = json.loads(path.read_text(encoding="utf-8"))
+    st.session_state.chat_id = data.get("id") or chat_id
+    st.session_state.ask_messages = data.get("messages") or []
+    st.session_state.ask_pending_q = None
+
+
+def _new_chat() -> None:
+    st.session_state.chat_id = str(uuid.uuid4())
+    st.session_state.ask_messages = []
+    st.session_state.ask_pending_q = None
 
 
 def _init_state() -> None:
+    if "chat_id" not in st.session_state:
+        st.session_state.chat_id = str(uuid.uuid4())
     if "ask_messages" not in st.session_state:
-        st.session_state.ask_messages: list[dict[str, Any]] = []
+        st.session_state.ask_messages = []
     if "ask_pending_q" not in st.session_state:
         st.session_state.ask_pending_q = None
+    if "ask_as_of" not in st.session_state:
+        st.session_state.ask_as_of = None
+    if "ask_use_as_of" not in st.session_state:
+        st.session_state.ask_use_as_of = False
 
 
-def _parse_as_of(value: Optional[date]) -> Optional[str]:
-    if value is None:
-        return None
-    return value.isoformat()
+def _fmt_date(value: Any) -> str:
+    if value is None or value == "":
+        return "—"
+    text = str(value)
+    return text[:10] if len(text) >= 10 else text
 
 
-def _is_expired(valid_to: Optional[str], as_of: Optional[str]) -> bool:
-    if not valid_to or not as_of:
-        return False
-    try:
-        vt = datetime.fromisoformat(str(valid_to).replace("Z", "+00:00")).date()
-        ao = date.fromisoformat(as_of)
-        return vt < ao
-    except ValueError:
-        return False
-
-
-def _corpus_label() -> str:
-    cap = backend_caption()
-    if "Azure" in cap:
-        return "Azure corpus"
-    return "connected corpus"
+def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    mapped: list[dict[str, Any]] = []
+    for src in sources:
+        mapped.append(
+            {
+                "cite_n": src.get("Number"),
+                "title": src.get("Title") or "Untitled",
+                "canonical_url": src.get("URL") or "",
+                "published_at": src.get("PublishedDate"),
+                "publisher": "",
+                "jurisdiction_name": "",
+                "excerpt": src.get("Excerpt") or src.get("excerpt") or "",
+                "tags": [],
+                "categories": [],
+                "valid_from": src.get("ValidFrom") or src.get("valid_from"),
+                "valid_to": src.get("ValidTo") or src.get("valid_to"),
+                "version": None,
+                "document_id": src.get("DocumentId") or src.get("document_id"),
+                "doc_code": src.get("DocCode") or src.get("doc_code"),
+            }
+        )
+    return mapped
 
 
 def _answer_html(text: str) -> str:
-    parts: list[str] = []
-    last = 0
-    for m in _CITE_RE.finditer(text):
-        parts.append(escape(text[last : m.start()]))
-        n = m.group(1)
-        parts.append(f'<span class="v2g-cite">[{escape(n)}]</span>')
-        last = m.end()
-    parts.append(escape(text[last:]))
-    body = "".join(parts)
-    return f'<div class="v2g-answer"><p>{body}</p></div>'
+    """Wrap answer and turn [n] markers into .v2g-cite spans (final HTML)."""
+    safe = escape(text)
+    safe = re.sub(
+        r"\[(\d+)\]",
+        r'<span class="v2g-cite">[\1]</span>',
+        safe,
+    )
+    paras = "".join(f"<p>{p}</p>" for p in safe.split("\n") if p.strip())
+    return f'<div class="v2g-answer">{paras or f"<p>{safe}</p>"}</div>'
 
 
-def _source_row_html(src: dict[str, Any], as_of: Optional[str]) -> str:
-    n = int(src.get("cite_n") or 0)
-    title = escape(str(src.get("title") or "Untitled"))
-    publisher = escape(str(src.get("publisher") or "—"))
-    juris_raw = src.get("jurisdiction_name") or src.get("jurisdiction_id") or "—"
-    juris = escape(str(juris_raw).title() if isinstance(juris_raw, str) else juris_raw)
-    published = escape(str(src.get("published_at") or "—"))
-    retrieved = escape(str(src.get("retrieved_at") or "—"))
-    valid_from = escape(str(src.get("valid_from") or "—"))
-    valid_to_raw = src.get("valid_to")
-    valid_to = escape(str(valid_to_raw) if valid_to_raw else "current")
-    version = escape(str(src.get("version") or "—"))
-    url = src.get("canonical_url") or ""
-    url_safe = escape(url, quote=True)
+def _chunk_stream(text: str, size: int = 24) -> Generator[str, None, None]:
+    words = text.split(" ")
+    buf: list[str] = []
+    for w in words:
+        buf.append(w)
+        if sum(len(x) for x in buf) + len(buf) >= size:
+            yield " ".join(buf) + " "
+            buf = []
+    if buf:
+        yield " ".join(buf)
+
+
+@st.dialog("Citation")
+def _cite_dialog(src: dict[str, Any]) -> None:
+    n = src.get("cite_n") or "?"
+    st.markdown(f"**[{n}] {src.get('title') or 'Untitled'}**")
+    st.caption(f"Published {_fmt_date(src.get('published_at'))}")
+    if src.get("valid_to"):
+        st.caption(
+            f"Valid to {_fmt_date(src.get('valid_to'))}",
+            help="TimelyRAG valid_to — end of the document’s validity window (empty means still current).",
+        )
     excerpt = str(src.get("excerpt") or "").strip()
-    excerpt_html = (
-        f'<div class="v2g-excerpt">{escape(excerpt)}</div>' if excerpt else ""
-    )
-
-    chips: list[str] = []
-    for t in src.get("tags") or []:
-        chips.append(f'<span class="v2g-tag">{escape(str(t))}</span>')
-    for c in src.get("categories") or []:
-        chips.append(f'<span class="v2g-tag">{escape(str(c))}</span>')
-    chips_html = "".join(chips) if chips else '<span class="v2g-date">No tags</span>'
-
-    expired = _is_expired(str(valid_to_raw) if valid_to_raw else None, as_of)
-    row_cls = "v2g-source-row v2g-expired" if expired else "v2g-source-row"
-    expired_note = (
-        ' <span class="v2g-date">(expired vs as-of)</span>' if expired else ""
-    )
-    link_html = (
-        f'<a href="{url_safe}" target="_blank" rel="noopener noreferrer">Open source</a>'
-        if url
-        else '<span class="v2g-date">No URL</span>'
-    )
-    doc_code = escape(str(src.get("doc_code") or src.get("document_id") or ""))
-
-    return f"""
-    <div class="{row_cls}" id="v2g-cite-{n}">
-      <div><span class="v2g-cite">[{n}]</span><strong>{title}</strong>{expired_note}</div>
-      <div class="v2g-source-meta">{publisher} — {juris}</div>
-      <div>{chips_html}</div>
-      {excerpt_html}
-      <div class="v2g-date">Published {published} · Retrieved {retrieved}</div>
-      <div class="v2g-date">Valid {valid_from} → {valid_to} · version {version}</div>
-      <div class="v2g-source-meta">{link_html} — doc <code>{doc_code}</code></div>
-    </div>
-    """
+    if excerpt:
+        st.markdown(f'<p class="v2g-excerpt">{escape(excerpt)}</p>', unsafe_allow_html=True)
+    else:
+        st.caption("No excerpt available for this citation.")
+    url = src.get("canonical_url") or ""
+    if url:
+        st.link_button("Open source URL", url, use_container_width=True)
+    doc_id = src.get("document_id")
+    if doc_id is not None:
+        if st.button("Open in Documents", type="primary", use_container_width=True):
+            st.session_state["selected_doc_id"] = int(doc_id)
+            st.switch_page("pages/3_Document_detail.py")
 
 
-def _render_sources(sources: list[dict[str, Any]], as_of: Optional[str]) -> None:
+def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
     n = len(sources)
-    with st.expander(f"Sources ({n} reference{'s' if n != 1 else ''})", expanded=True):
+    with st.expander(f"Sources ({n})", expanded=bool(n)):
         if not sources:
-            st.info(f"No matching documents in the {_corpus_label()} for these filters.")
+            st.caption("No cited sources for this reply.")
             return
         for src in sources:
-            st.markdown(_source_row_html(src, as_of), unsafe_allow_html=True)
-            document_id = src.get("document_id")
-            doc_code = src.get("doc_code") or document_id
-            if document_id is not None:
-                if st.button(
-                    f"Open in Documents — {doc_code}",
-                    key=f"ask_open_{document_id}_{src.get('cite_n')}",
-                    use_container_width=False,
-                ):
-                    st.session_state["selected_doc_id"] = int(document_id)
-                    st.switch_page("pages/3_Document_detail.py")
+            cn = src.get("cite_n") or "?"
+            cols = st.columns([4, 1])
+            with cols[0]:
+                st.markdown(
+                    f'<div class="v2g-source-row">'
+                    f'<span class="v2g-cite">[{escape(str(cn))}]</span>'
+                    f'<strong>{escape(str(src.get("title") or "Untitled"))}</strong>'
+                    f'<div class="v2g-date">Published {_fmt_date(src.get("published_at"))}</div>'
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+            with cols[1]:
+                if st.button("View", key=f"cite_btn_{msg_idx}_{cn}", use_container_width=True):
+                    _cite_dialog(src)
 
 
-def _run_ask(
-    question: str, jurisdiction_id: Optional[int], as_of: Optional[str]
-) -> None:
+def _run_ask(question: str) -> None:
     st.session_state.ask_messages.append({"role": "user", "content": question})
     try:
-        with st.status(f"Retrieving from {_corpus_label()}…", expanded=True) as status:
-            status.write("Matching documents…")
-            result = retrieve_or_stub(
-                question,
-                jurisdiction_id=jurisdiction_id,
-                as_of=as_of,
-                limit=5,
-            )
-            n = len(result.get("sources") or [])
-            status.update(
-                label=f"Retrieved {n} corpus hit{'s' if n != 1 else ''}",
-                state="complete",
-            )
+        with st.status("Thinking…", expanded=False) as status:
+            status.write("Searching corpus and drafting answer…")
+            answer_text, rag_sources = rag_ask(question)
+            mapped = _map_rag_sources(rag_sources)
+            status.update(label="Answer ready", state="complete")
     except Exception as exc:  # noqa: BLE001
         render_db_error(exc)
+        st.session_state.ask_messages.pop()
         return
 
     st.session_state.ask_messages.append(
         {
             "role": "assistant",
-            "content": result["answer"],
-            "sources": result.get("sources") or [],
-            "mode": result.get("mode", "stub"),
-            "as_of": as_of,
+            "content": answer_text,
+            "sources": mapped,
+            "mode": "rag",
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds") + "Z",
+            "stream_once": True,
         }
     )
+    as_of = st.session_state.get("ask_as_of")
+    if as_of:
+        st.session_state["_ask_toast_as_of"] = True
+    _save_chat()
 
 
 _init_state()
 
-st.markdown(
-    f'<div class="v2g-banner">'
-    f"<strong>RAG not connected yet.</strong> "
-    f"Answers are stubbed until retrieval is wired; citations still come from the "
-    f"{escape(_corpus_label())} ({escape(backend_caption())})."
-    f"</div>",
-    unsafe_allow_html=True,
-)
-
-try:
-    jurisdictions = list_jurisdictions()
-except Exception as exc:  # noqa: BLE001
-    render_db_error(exc)
-
-st.sidebar.markdown("**Ask filters**")
-st.sidebar.caption("Scope the corpus before you ask.")
-juris_options = [_ALL] + [
-    f"{str(j['name']).title()} ({str(j['jurisdiction_code']).upper()})"
-    for j in jurisdictions
+EXAMPLE_Qs = [
+    "What is vehicle-to-grid?",
+    "What incentives support V2G in British Columbia?",
+    "How does California regulate bidirectional charging?",
 ]
-juris_sel = st.sidebar.selectbox("Jurisdiction", juris_options, key="ask_juris")
-as_of_val = st.sidebar.date_input(
-    "As-of date",
-    value=date.today(),
-    key="ask_as_of",
-    help="Keep documents whose validity window covers this date.",
-)
-use_as_of = st.sidebar.checkbox("Apply as-of filter", value=False, key="ask_use_as_of")
 
-jurisdiction_id: Optional[int] = None
-if juris_sel != _ALL:
-    code = juris_sel.rsplit("(", 1)[-1].rstrip(")")
-    jurisdiction_id = next(
-        (
-            int(j["jurisdiction_id"])
-            for j in jurisdictions
-            if str(j["jurisdiction_code"]).upper() == code.upper()
-        ),
-        None,
-    )
-as_of_str = _parse_as_of(as_of_val) if use_as_of else None
-
-# Recent questions + New chat (DocsBot-style, kept)
-recent = [
-    m["content"]
-    for m in st.session_state.ask_messages
-    if m.get("role") == "user"
-]
-if recent:
-    st.sidebar.markdown("**Recent questions**")
-    for i, q in enumerate(reversed(recent[-6:])):
-        short = q if len(q) <= 64 else q[:61] + "…"
-        if st.sidebar.button(short, key=f"ask_recent_{i}", use_container_width=True):
-            st.session_state.ask_pending_q = q
-            st.rerun()
-
-if st.sidebar.button("New chat", use_container_width=True):
-    st.session_state.ask_messages = []
-    st.session_state.ask_pending_q = None
+st.sidebar.markdown("### Conversations")
+if st.sidebar.button("＋ New chat", use_container_width=True):
+    _new_chat()
     st.rerun()
 
+saved = _list_saved_chats()
+if saved:
+    st.sidebar.caption("Saved on this machine")
+    for chat in saved[:12]:
+        label = chat["title"]
+        active = chat["id"] == st.session_state.chat_id
+        prefix = "● " if active else ""
+        if st.sidebar.button(
+            f"{prefix}{label}",
+            key=f"chat_{chat['id']}",
+            use_container_width=True,
+            disabled=active,
+        ):
+            _load_chat(chat["id"])
+            st.rerun()
+else:
+    st.sidebar.caption("No saved chats yet — ask a question to create one.")
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("**Scope**")
+st.sidebar.caption("RAG currently searches the full corpus.")
+try:
+    jurisdictions = cached_list_jurisdictions()
+except Exception:
+    jurisdictions = []
+juris_options = ["All"] + [
+    str(j.get("name") or j.get("jurisdiction_name") or j.get("id"))
+    for j in jurisdictions
+]
+st.sidebar.selectbox(
+    "Jurisdiction",
+    juris_options,
+    key="ask_juris",
+    help="Limits Ask scope when the retriever supports jurisdiction filters.",
+)
+st.sidebar.checkbox(
+    "Limit by as-of date",
+    key="ask_use_as_of",
+    help="TimelyRAG as-of — evaluate the corpus as it stood on a chosen date.",
+)
+if st.session_state.ask_use_as_of:
+    st.sidebar.date_input(
+        "As-of date",
+        value=st.session_state.ask_as_of or date.today(),
+        key="ask_as_of_widget",
+        help="Excludes sources outside that validity window when the corpus supports it.",
+    )
+    _as_widget = st.session_state.get("ask_as_of_widget")
+    st.session_state.ask_as_of = _as_widget if isinstance(_as_widget, date) else date.today()
+else:
+    st.session_state.ask_as_of = None
+
+if st.session_state.pop("_ask_toast_as_of", None):
+    st.toast(
+        "As-of date is set — sources outside that validity window are excluded when the corpus supports it.",
+        icon="📅",
+    )
+
+# Removable active-filter chips
+chip_cols = st.columns([6, 1])
+with chip_cols[0]:
+    chips: list[str] = []
+    juris_val = st.session_state.get("ask_juris") or "All"
+    if juris_val and juris_val != "All":
+        chips.append(f"Jurisdiction: {juris_val}")
+    if st.session_state.get("ask_as_of"):
+        chips.append(f"As-of: {st.session_state.ask_as_of.isoformat()}")
+    if chips:
+        st.caption("Active filters")
+        c_row = st.columns(len(chips))
+        for i, chip in enumerate(chips):
+            with c_row[i]:
+                st.markdown(
+                    f'<span class="v2g-tag">{escape(chip)}</span>',
+                    unsafe_allow_html=True,
+                )
+with chip_cols[1]:
+    if (st.session_state.get("ask_juris") not in (None, "All")) or st.session_state.get(
+        "ask_as_of"
+    ):
+        if st.button("Clear filters", use_container_width=True):
+            st.session_state.ask_juris = "All"
+            st.session_state.ask_as_of = None
+            st.session_state.ask_use_as_of = False
+            st.rerun()
+
+# Chat transcript
 if not st.session_state.ask_messages:
     st.markdown(
         '<div class="v2g-ask-examples">'
-        '<div class="v2g-ask-examples-label">Try an example, or type your own question below.</div>'
+        '<div class="v2g-ask-examples-label">Start a conversation — try an example or type below.</div>'
         "</div>",
         unsafe_allow_html=True,
     )
-    for i, q in enumerate(EXAMPLE_QUESTIONS):
-        if st.button(q, key=f"ask_ex_{i}", use_container_width=True):
-            st.session_state.ask_pending_q = q
+    if hasattr(st, "pills"):
+        pick = st.pills(
+            "Examples",
+            options=EXAMPLE_Qs,
+            selection_mode="single",
+            key="ask_example_pills",
+            label_visibility="collapsed",
+        )
+        if pick and st.session_state.get("_ask_pill_fired") != pick:
+            st.session_state._ask_pill_fired = pick
+            st.session_state.ask_pending_q = pick
             st.rerun()
-    st.markdown('<hr class="v2g-hairline" />', unsafe_allow_html=True)
+    else:
+        for i, q in enumerate(EXAMPLE_Qs):
+            if st.button(q, key=f"ask_ex_{i}", use_container_width=True):
+                st.session_state.ask_pending_q = q
+                st.rerun()
+else:
+    for idx, msg in enumerate(st.session_state.ask_messages):
+        with st.chat_message(msg["role"]):
+            if msg.get("role") == "assistant":
+                content = str(msg.get("content") or "")
+                # Stream once for the newest assistant turn
+                if msg.get("stream_once") and idx == len(st.session_state.ask_messages) - 1:
+                    st.write_stream(_chunk_stream(content))
+                    msg["stream_once"] = False
+                    _save_chat()
+                st.markdown(_answer_html(content), unsafe_allow_html=True)
+                # Clickable [n] shortcuts
+                sources = msg.get("sources") or []
+                by_n = {str(s.get("cite_n")): s for s in sources if s.get("cite_n") is not None}
+                cite_nums = sorted(
+                    {m.group(1) for m in re.finditer(r"\[(\d+)\]", content)},
+                    key=lambda x: int(x),
+                )
+                if cite_nums:
+                    bcols = st.columns(min(len(cite_nums), 8))
+                    for i, num in enumerate(cite_nums):
+                        with bcols[i % len(bcols)]:
+                            if st.button(f"[{num}]", key=f"inline_cite_{idx}_{num}"):
+                                src = by_n.get(num) or {
+                                    "cite_n": num,
+                                    "title": f"Citation [{num}]",
+                                    "excerpt": "",
+                                }
+                                _cite_dialog(src)
+                a1, a2, a3 = st.columns([1, 1, 2])
+                with a1:
+                    st.feedback("thumbs", key=f"ask_fb_{idx}")
+                with a2:
+                    st.download_button(
+                        "Copy answer",
+                        data=content,
+                        file_name=f"v2g-answer-{idx + 1}.txt",
+                        mime="text/plain",
+                        key=f"ask_copy_{idx}",
+                        use_container_width=True,
+                    )
+                with a3:
+                    st.caption("Download the answer text, then paste where you need it.")
+                _render_sources(sources, msg_idx=idx)
+            else:
+                st.markdown(msg["content"])
 
 pending = st.session_state.ask_pending_q
 if pending:
     st.session_state.ask_pending_q = None
-    _run_ask(pending, jurisdiction_id, as_of_str)
+    _run_ask(pending)
     st.rerun()
 
-for msg in st.session_state.ask_messages:
-    with st.chat_message(msg["role"]):
-        if msg["role"] == "user":
-            st.markdown(msg["content"])
-        else:
-            st.markdown("**Answer**")
-            st.markdown(_answer_html(str(msg["content"])), unsafe_allow_html=True)
-            if msg.get("mode") == "stub":
-                st.caption(
-                    f"Stub response — RAG will replace this; sources are from the {_corpus_label()}."
-                )
-            _render_sources(msg.get("sources") or [], msg.get("as_of"))
-
-prompt = st.chat_input("Ask about V2G policy, funding, or standards…")
-if prompt:
-    _run_ask(prompt.strip(), jurisdiction_id, as_of_str)
+prompt = st.chat_input("Message V2G Intelligence…")
+if prompt and prompt.strip():
+    _run_ask(prompt.strip())
     st.rerun()
