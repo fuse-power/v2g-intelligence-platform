@@ -28,6 +28,63 @@ def _doc_code(endpoint_id: int, canonical_url: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{endpoint_id}:{canonical_url}"))
 
 
+def _normalized_title(title: str) -> str:
+    return " ".join(title.split()).casefold()
+
+
+def plan_document_version(
+    connection: DatabaseConnection,
+    endpoint_id: int,
+    document: Document,
+    filename: str | None = None,
+) -> tuple[str, int | None]:
+    """Return duplicate/new/new_version and the version to use for a blob."""
+    import re
+    from pathlib import Path
+
+    content_hash = hashlib.sha256(document.content.encode("utf-8")).hexdigest()
+    rows = _execute(
+        connection,
+        "SELECT DocumentId, Title, BlobStoragePath FROM Documents WHERE EndpointId = ?",
+        (endpoint_id,),
+    ).fetchall()
+    document_id = None
+    if filename:
+        normalized_filename = Path(filename).stem.casefold()
+        for row in rows:
+            blob_path = str(row[2] or "")
+            blob_filename = Path(blob_path.replace("\\", "/")).stem.casefold()
+            blob_filename = re.sub(r"_v\d+$", "", blob_filename)
+            if blob_filename == normalized_filename:
+                document_id = int(row[0])
+                break
+    if document_id is None:
+        document_id = next(
+            (
+                int(row[0])
+                for row in rows
+                if _normalized_title(str(row[1])) == _normalized_title(document.title)
+            ),
+            None,
+        )
+    if document_id is None:
+        return "new", 1
+
+    latest_row = _execute(
+        connection,
+        """
+        SELECT Version, ContentHash, Status
+        FROM DocumentVersions
+        WHERE DocumentId = ?
+        ORDER BY Version DESC
+        """,
+        (document_id,),
+    ).fetchone()
+    if latest_row and latest_row[1] == content_hash and latest_row[2] == "active":
+        return "duplicate", None
+    return "new_version", (int(latest_row[0]) if latest_row else 0) + 1
+
+
 def _sql_server_input_sizes(
     parameters: Sequence[object],
 ) -> list[tuple[int, int, int] | None]:
@@ -60,15 +117,32 @@ def store_document_version(
     if document.document_type not in {"article", "news", "event", "policy"}:
         raise ValueError(f"Unsupported document type: {document.document_type}")
     doc_code = _doc_code(endpoint_id, document.url)
-    existing_document = _execute(
+    existing_document = None
+    title_rows = _execute(
         connection,
-        """
-        SELECT DocumentId
-        FROM Documents
-        WHERE DocCode = ?
-        """,
-        (doc_code,),
-    ).fetchone()
+        "SELECT DocumentId, Title FROM Documents WHERE EndpointId = ?",
+        (endpoint_id,),
+    ).fetchall()
+    title_document_id = next(
+        (
+            int(row[0])
+            for row in title_rows
+            if _normalized_title(str(row[1])) == _normalized_title(document.title)
+        ),
+        None,
+    )
+    if title_document_id is not None:
+        existing_document = (title_document_id,)
+    else:
+        existing_document = _execute(
+            connection,
+            """
+            SELECT DocumentId
+            FROM Documents
+            WHERE DocCode = ?
+            """,
+            (doc_code,),
+        ).fetchone()
     doc_id = int(existing_document[0]) if existing_document else None
     content_hash = hashlib.sha256(document.content.encode("utf-8")).hexdigest()
 

@@ -13,6 +13,7 @@ from urllib.parse import unquote, urljoin, urlparse
 import requests
 
 from ..database.connection import DatabaseConnection
+from ..database.document_repository import plan_document_version
 from .document import Document
 from .pdf_blob_uploader import upload_pdf_blobs
 from .pdf_reader import (
@@ -20,6 +21,7 @@ from .pdf_reader import (
     _persist_pdf_documents,
     _record_endpoint_status,
     _first_date,
+    _versioned_blob_name,
     extract_pdf,
 )
 
@@ -201,6 +203,8 @@ def crawl_pdf_endpoints(
 
     documents: list[tuple[int, Document, str, str, str | None]] = []
     pdf_files: list[tuple[Path, str]] = []
+    seen_content: dict[str, set[str]] = {}
+    batch_versions: dict[str, int] = {}
     statuses: list[tuple[str, bool, str | None, int]] = []
     errors: list[tuple[int, str]] = []
     with tempfile.TemporaryDirectory(prefix="v2g-pdf-crawl-") as temporary_directory:
@@ -283,6 +287,21 @@ def crawl_pdf_endpoints(
                             effective_date=extracted.effective_date,
                             document_type="policy",
                         )
+                        normalized_title = " ".join(document.title.split()).casefold()
+                        content_hash = hashlib.sha256(document.content.encode("utf-8")).hexdigest()
+                        if content_hash in seen_content.setdefault(normalized_title, set()):
+                            continue
+                        seen_content[normalized_title].add(content_hash)
+                        with closing(connection_factory()) as planning_connection:
+                            plan, planned_version = plan_document_version(
+                                planning_connection, current_endpoint_id, document
+                            )
+                        if plan == "duplicate":
+                            continue
+                        if planned_version is None:
+                            raise RuntimeError("A new document or version must have a version number.")
+                        version = max(planned_version, batch_versions.get(normalized_title, 0) + 1)
+                        batch_versions[normalized_title] = version
                         notes: list[str] = []
                         if extracted.published_date is None:
                             notes.append("Publication date was not found in the PDF or webpage metadata.")
@@ -291,7 +310,7 @@ def crawl_pdf_endpoints(
                         filename = Path(unquote(urlparse(pdf_url).path)).name
                         blob_files = (
                             local_pdf,
-                            _blob_name(str(endpoint_name), filename),
+                            _versioned_blob_name(str(endpoint_name), filename, version),
                         )
                         pdf_files.append(blob_files)
                         documents.append(
@@ -317,7 +336,7 @@ def crawl_pdf_endpoints(
                 statuses.append((fetched_at, True, None, current_endpoint_id))
 
         try:
-            blob_paths = upload_pdf_blobs(pdf_files)
+            blob_paths = upload_pdf_blobs(pdf_files) if pdf_files else {}
             documents = [
                 (ep_id, document, retrieved_at, blob_paths[path], notes)
                 for (ep_id, document, retrieved_at, _, notes), (path, _) in zip(
