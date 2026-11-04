@@ -300,24 +300,25 @@ def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
             )
             cols = st.columns([4, 1])
             with cols[0]:
-                if url:
-                    link = (
-                        f'<a href="{escape(url, quote=True)}" target="_blank" '
-                        f'rel="noopener noreferrer">{escape(title)}</a>'
-                    )
-                else:
-                    link = escape(title)
+                # Title is plain text — outbound URL only from the side panel
+                # (Open original / Open in new tab). View must never leave Ask.
                 row_cls = "v2g-source-row v2g-source-active" if is_active else "v2g-source-row"
+                meta = (
+                    f'<div class="v2g-source-meta">URL available — use View, then Open original</div>'
+                    if url
+                    else ""
+                )
                 st.markdown(
                     f'<div class="{row_cls}">'
                     f'<span class="v2g-cite">[{escape(str(cn))}]</span> '
-                    f"<strong>{link}</strong>"
+                    f"<strong>{escape(title)}</strong>"
                     f'<div class="v2g-date">Published {_fmt_date(src.get("published_at"))}</div>'
+                    f"{meta}"
                     f"</div>",
                     unsafe_allow_html=True,
                 )
             with cols[1]:
-                # View always opens the in-page side panel — never navigates away.
+                # View: session-state side panel only — no switch_page, no new tab.
                 view_label = "Viewing" if is_active else "View"
                 if st.button(
                     view_label,
