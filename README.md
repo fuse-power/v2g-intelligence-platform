@@ -39,7 +39,7 @@ On Windows with Azure SQL: `.\run-streamlit-azure.ps1` (loads `.env`).
 
 ## Render deploy
 
-See [`docs/render.md`](docs/render.md). Blueprint: repo-root `render.yaml` (service `v2g-streamlit`). Set `OPENAI_API_KEY` and `DATABASE_CONNECTION_STRING` in the Render dashboard — never commit secrets. Azure SQL may still need a Dockerfile with ODBC Driver 18 if the native Python runtime lacks the driver.
+See [`docs/render.md`](docs/render.md). Blueprint `render.yaml` runs **Docker** (`Dockerfile` installs Microsoft ODBC Driver 18 + Python 3.12). Set `OPENAI_API_KEY` and `DATABASE_CONNECTION_STRING` in the Render dashboard — never commit secrets. Allow Render IPs on the Azure SQL firewall.
 
 ## Project team
 
