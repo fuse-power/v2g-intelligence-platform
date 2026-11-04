@@ -219,41 +219,72 @@ def _close_side_panel() -> None:
 
 
 def _render_side_panel(src: dict[str, Any]) -> None:
+    """Right-hand source drawer — chat stays visible; Document detail is optional only."""
     n = src.get("cite_n") or "?"
-    st.markdown(f"##### Source [{escape(str(n))}]")
-    st.markdown(f"**{escape(str(src.get('title') or 'Untitled'))}**")
-    st.caption(f"Published {_fmt_date(src.get('published_at'))}")
+    title = str(src.get("title") or "Untitled")
+    excerpt = str(src.get("excerpt") or "").strip()
+    url = source_url(src)
+    pub = _fmt_date(src.get("published_at"))
+
+    head_cols = st.columns([5, 1])
+    with head_cols[0]:
+        st.markdown(
+            f'<div class="v2g-ask-side-panel" style="border:none;padding:0;min-height:0">'
+            f"<h3>Source [{escape(str(n))}]</h3>"
+            f'<div class="v2g-ask-side-title">{escape(title)}</div>'
+            f'<div class="v2g-date">Published {escape(pub)}</div>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    with head_cols[1]:
+        if st.button("✕", key="ask_side_close", help="Close source panel", use_container_width=True):
+            _close_side_panel()
+            st.rerun()
+
     if src.get("valid_to"):
         st.caption(f"Valid to {_fmt_date(src.get('valid_to'))}")
-    excerpt = str(src.get("excerpt") or "").strip()
+
     if excerpt:
         st.markdown(
-            f'<p class="v2g-excerpt">{escape(excerpt)}</p>',
+            f'<div class="v2g-ask-side-snippet">{escape(excerpt)}</div>',
             unsafe_allow_html=True,
         )
     else:
-        st.caption("No excerpt available for this citation.")
-    url = source_url(src)
-    if url:
         st.markdown(
-            f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">'
-            "Open original</a>",
+            '<div class="v2g-ask-side-snippet">No excerpt available for this citation.</div>',
             unsafe_allow_html=True,
         )
+
+    if url:
+        st.link_button("Open original", url, use_container_width=True, type="primary")
         st.link_button("Open in new tab", url, use_container_width=True)
+    else:
+        st.caption("No source URL on this citation.")
+
+    st.markdown(
+        '<p class="v2g-ask-side-note">Chat stays open on this page — '
+        "you can keep asking follow-ups while inspecting the source.</p>",
+        unsafe_allow_html=True,
+    )
+
     doc_id = src.get("document_id")
     if doc_id is not None:
-        st.caption("Full document view stays optional — chat remains open here.")
-        if st.button("Open in Documents", key="ask_side_open_doc", use_container_width=True):
+        st.caption("Optional — leave Ask only if you need the full Documents page.")
+        if st.button(
+            "Open in Documents",
+            key="ask_side_open_doc",
+            use_container_width=True,
+            type="secondary",
+        ):
             st.session_state["selected_doc_id"] = int(doc_id)
             st.switch_page("pages/3_Document_detail.py")
-    if st.button("Close panel", key="ask_side_close", use_container_width=True):
-        _close_side_panel()
-        st.rerun()
 
 
 def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
     n = len(sources)
+    active = st.session_state.get("ask_side_source") or {}
+    active_n = active.get("cite_n")
+    active_msg = st.session_state.get("ask_side_msg_idx")
     with st.expander(f"References ({n})", expanded=bool(n)):
         if not sources:
             st.caption("No cited sources for this reply.")
@@ -262,6 +293,11 @@ def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
             cn = src.get("cite_n") or "?"
             title = str(src.get("title") or "Untitled")
             url = source_url(src)
+            is_active = (
+                active_msg == msg_idx
+                and active_n is not None
+                and str(active_n) == str(cn)
+            )
             cols = st.columns([4, 1])
             with cols[0]:
                 if url:
@@ -271,8 +307,9 @@ def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
                     )
                 else:
                     link = escape(title)
+                row_cls = "v2g-source-row v2g-source-active" if is_active else "v2g-source-row"
                 st.markdown(
-                    f'<div class="v2g-source-row">'
+                    f'<div class="{row_cls}">'
                     f'<span class="v2g-cite">[{escape(str(cn))}]</span> '
                     f"<strong>{link}</strong>"
                     f'<div class="v2g-date">Published {_fmt_date(src.get("published_at"))}</div>'
@@ -280,7 +317,14 @@ def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
                     unsafe_allow_html=True,
                 )
             with cols[1]:
-                if st.button("View", key=f"cite_btn_{msg_idx}_{cn}", use_container_width=True):
+                # View always opens the in-page side panel — never navigates away.
+                view_label = "Viewing" if is_active else "View"
+                if st.button(
+                    view_label,
+                    key=f"cite_btn_{msg_idx}_{cn}",
+                    use_container_width=True,
+                    type="primary" if is_active else "secondary",
+                ):
                     _open_side_panel(src, msg_idx=msg_idx)
                     st.rerun()
 
@@ -562,13 +606,14 @@ with chip_cols[1]:
             st.session_state.ask_use_as_of = False
             st.rerun()
 
-# Chat + optional source side panel (split view keeps chat visible)
+# Chat + optional source side panel (ChatGPT-style split — chat stays visible)
 _side = st.session_state.get("ask_side_source")
 if _side:
-    _chat_col, _src_col = st.columns([3, 2], gap="large")
+    _chat_col, _src_col = st.columns([5, 3], gap="medium")
     with _chat_col:
         _render_transcript()
     with _src_col:
+        # Bordered container = right drawer; View never leaves this page.
         with st.container(border=True):
             _render_side_panel(_side)
 else:

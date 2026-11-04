@@ -932,6 +932,52 @@ def inject_css() -> None:
             max-width: 68ch;
             font-style: italic;
           }}
+          /* Ask ChatGPT-style split: chat left, source drawer right */
+          .v2g-ask-side-panel {{
+            position: sticky;
+            top: 0.5rem;
+            background: var(--v2g-surface);
+            border: 1px solid var(--v2g-border);
+            border-radius: 10px;
+            padding: 0.85rem 1rem 1rem 1rem;
+            min-height: 18rem;
+          }}
+          .v2g-ask-side-panel h3 {{
+            margin: 0 0 0.55rem 0;
+            font-size: 1.05rem;
+            font-family: var(--v2g-font-display);
+            color: var(--v2g-text);
+          }}
+          .v2g-ask-side-title {{
+            font-weight: 650;
+            font-size: 0.98rem;
+            line-height: 1.35;
+            margin: 0 0 0.35rem 0;
+            color: var(--v2g-text);
+            font-family: var(--v2g-font-body);
+          }}
+          .v2g-ask-side-snippet {{
+            background: rgba(15, 23, 42, 0.04);
+            border-left: 3px solid var(--v2g-cite);
+            border-radius: 0 6px 6px 0;
+            padding: 0.65rem 0.75rem;
+            margin: 0.65rem 0 0.85rem 0;
+            color: var(--v2g-text);
+            font-size: var(--v2g-size-source-meta);
+            line-height: 1.5;
+            font-style: normal;
+            max-height: 14rem;
+            overflow-y: auto;
+          }}
+          .v2g-ask-side-note {{
+            color: var(--v2g-text-muted);
+            font-size: var(--v2g-size-caption);
+            margin: 0.55rem 0 0.35rem 0;
+          }}
+          .v2g-source-row.v2g-source-active {{
+            border-color: var(--v2g-cite);
+            box-shadow: inset 3px 0 0 var(--v2g-cite);
+          }}
           .v2g-ask-examples {{
             background: var(--v2g-surface);
             border: 1px dashed var(--v2g-border);
