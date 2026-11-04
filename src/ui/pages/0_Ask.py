@@ -27,18 +27,15 @@ from ask_format import (  # noqa: E402
 )
 from ask_logging import log_ask_interaction  # noqa: E402
 from jurisdiction_labels import label_for  # noqa: E402
-from rag.retrieval import (  # noqa: E402
-    ANSWER_MODEL,
-    HISTORY_MAX_MESSAGES,
-    ask as rag_ask,
-)
+from rag.conversation import HISTORY_TURN_LIMIT, clear_conversation_state  # noqa: E402
+from rag.retrieval import ANSWER_MODEL, ask as rag_ask  # noqa: E402
 from theme import bootstrap, page_header, render_db_error  # noqa: E402
 from ui_cache import cached_list_jurisdictions  # noqa: E402
 
 CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
 CHAT_DIR.mkdir(parents=True, exist_ok=True)
-# Match retrieval soft cap — full multi-turn messages[] style memory.
-HISTORY_TURNS = HISTORY_MAX_MESSAGES
+# Configurable last-N turns into the model (default 10; env V2G_ASK_HISTORY_TURNS).
+HISTORY_TURNS = HISTORY_TURN_LIMIT
 
 # Session keys before bootstrap so watermark can differ empty vs chatting.
 if "ask_messages" not in st.session_state:
@@ -99,11 +96,14 @@ def _load_chat(chat_id: str) -> None:
     if not path.is_file():
         return
     data = json.loads(path.read_text(encoding="utf-8"))
-    st.session_state.chat_id = data.get("id") or chat_id
+    cid = data.get("id") or chat_id
+    st.session_state.chat_id = cid
+    st.session_state.conversation_id = cid
     st.session_state.ask_messages = data.get("messages") or []
     st.session_state.ask_pending_q = None
     st.session_state.pop("ask_side_source", None)
     st.session_state.pop("ask_side_msg_idx", None)
+    st.session_state.pop("_ask_follow_fired", None)
 
 
 def _delete_chat(chat_id: str) -> None:
@@ -120,16 +120,22 @@ def _delete_chat(chat_id: str) -> None:
 
 
 def _new_chat() -> None:
-    st.session_state.chat_id = str(uuid.uuid4())
+    """Clear conversation memory and mint a new chat_id / conversation_id."""
+    fresh = clear_conversation_state()
+    st.session_state.chat_id = fresh["chat_id"]
+    st.session_state.conversation_id = fresh["chat_id"]
     st.session_state.ask_messages = []
     st.session_state.ask_pending_q = None
     st.session_state.pop("ask_side_source", None)
     st.session_state.pop("ask_side_msg_idx", None)
+    st.session_state.pop("_ask_follow_fired", None)
 
 
 def _init_state() -> None:
     if "chat_id" not in st.session_state:
         st.session_state.chat_id = str(uuid.uuid4())
+    # Alias for checklist naming — same UUID as chat_id.
+    st.session_state.conversation_id = st.session_state.chat_id
     if "ask_messages" not in st.session_state:
         st.session_state.ask_messages = []
     if "ask_pending_q" not in st.session_state:
@@ -138,6 +144,8 @@ def _init_state() -> None:
         st.session_state.ask_as_of = None
     if "ask_use_as_of" not in st.session_state:
         st.session_state.ask_use_as_of = False
+    if "ask_suggest_followups" not in st.session_state:
+        st.session_state.ask_suggest_followups = True
 
 
 def _fmt_date(value: Any) -> str:
@@ -356,30 +364,48 @@ def _postprocess_answer(
 
 
 def _run_ask(question: str) -> None:
+    # Append user first so history exclude-last works; roll back on any model/RAG failure
+    # so we never poison ask_messages with a corrupt assistant turn.
     st.session_state.ask_messages.append({"role": "user", "content": question})
     history = _prior_history()
+    suggest = bool(st.session_state.get("ask_suggest_followups", True))
     try:
         with st.status("Thinking…", expanded=False) as status:
             if history:
                 status.write(
-                    f"Using {len(history)} prior turn(s), searching corpus, drafting answer…"
+                    f"Using {len(history)} prior turn(s); rewriting follow-up if needed…"
                 )
             else:
                 status.write("Searching corpus and drafting answer…")
-            answer_text, rag_sources = rag_ask(question, history=history)
+            result = rag_ask(
+                question,
+                history=history,
+                suggest_followups=suggest,
+                history_max=HISTORY_TURNS,
+            )
+            if len(result) == 3:
+                answer_text, rag_sources, meta = result
+            else:
+                answer_text, rag_sources = result
+                meta = {}
             answer_text, mapped = _postprocess_answer(question, answer_text, rag_sources)
             status.update(label="Answer ready", state="complete")
     except Exception as exc:  # noqa: BLE001
         render_db_error(exc)
-        st.session_state.ask_messages.pop()
+        # Drop the user turn we just appended — do not keep a failed half-exchange.
+        if st.session_state.ask_messages and st.session_state.ask_messages[-1].get("role") == "user":
+            st.session_state.ask_messages.pop()
         return
 
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds") + "Z"
+    followups = list(meta.get("followups") or []) if suggest else []
     st.session_state.ask_messages.append(
         {
             "role": "assistant",
             "content": answer_text,
             "sources": mapped,
+            "followups": followups,
+            "rewritten": meta.get("rewritten"),
             "mode": "rag",
             "model": ANSWER_MODEL,
             "at": created_at,
@@ -477,6 +503,20 @@ def _render_transcript() -> None:
                 with a3:
                     st.caption("Download the answer text, then paste where you need it.")
                 _render_sources(sources, msg_idx=idx)
+                # Suggested follow-ups → ask_pending_q (same path as example chips)
+                tips = [t for t in (msg.get("followups") or []) if str(t).strip()]
+                if tips and idx == len(st.session_state.ask_messages) - 1:
+                    st.caption("Suggested follow-ups")
+                    tip_cols = st.columns(min(len(tips), 3))
+                    for i, tip in enumerate(tips[:3]):
+                        with tip_cols[i]:
+                            if st.button(
+                                tip,
+                                key=f"ask_follow_{idx}_{i}",
+                                use_container_width=True,
+                            ):
+                                st.session_state.ask_pending_q = tip
+                                st.rerun()
             else:
                 st.markdown(msg["content"])
 
@@ -499,6 +539,9 @@ if st.sidebar.button("＋ New chat", use_container_width=True, key="ask_new_chat
     st.session_state.pop("_ask_del_confirm", None)
     _new_chat()
     st.rerun()
+st.sidebar.caption(
+    "New chat clears the thread and starts a fresh conversation id."
+)
 
 saved = _list_saved_chats()
 if saved:
@@ -575,6 +618,12 @@ with st.sidebar.expander("Ask scope", expanded=False):
         key="ask_juris",
         help="Limits Ask scope when the retriever supports jurisdiction filters.",
     )
+    st.checkbox(
+        "Suggest follow-ups",
+        key="ask_suggest_followups",
+        help="After each answer, show 1–3 clickable follow-up questions.",
+    )
+    st.caption(f"Model context: last {HISTORY_TURNS} turns (older summarized).")
     st.checkbox(
         "Limit by as-of date",
         key="ask_use_as_of",

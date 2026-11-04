@@ -3,6 +3,7 @@
 - The question is embedded with EMBEDDING_MODEL at EMBEDDING_DIMENSIONS, the same as the stored chunks.
 - Distance is VECTOR_DISTANCE('cosine', ...) against dbo.Embeddings.Embedding; smaller is closer.
 - Each chunk is joined to its Documents row and to the DocumentVersions row it was cut from.
+- Multi-turn: rewrite follow-ups to standalone questions before retrieve; answer with history.
 
     python src/rag/retrieval.py "your question"
 """
@@ -19,6 +20,23 @@ import pyodbc
 from dotenv import load_dotenv
 from openai import OpenAI
 
+try:
+    from rag.conversation import (  # type: ignore
+        HISTORY_TURN_LIMIT,
+        llm_summarize,
+        prepare_prompt_history,
+        rewrite_standalone,
+        split_followups,
+    )
+except ImportError:  # running as a script from src/rag/
+    from conversation import (  # type: ignore
+        HISTORY_TURN_LIMIT,
+        llm_summarize,
+        prepare_prompt_history,
+        rewrite_standalone,
+        split_followups,
+    )
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
@@ -32,22 +50,17 @@ YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
 CITATION_PATTERN = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 ANSWER_MODEL = "gpt-4o-mini"
 ANSWER_TEMPERATURE = 0.2
-# Soft cap matching a template-style messages[] list (user+assistant pairs).
-HISTORY_MAX_MESSAGES = 20
-FOLLOWUP_RE = re.compile(
-    r"^\s*(what|when|where|who|which|how|is|are|can|does|do|will|why|"
-    r"tell me|and|also|about)\b|"
-    r"\b(it|that|those|this|these|them|the program|the incentive|the grant|"
-    r"due date|deadline|eligib|blocker|condition)\b|"
-    r"\?$",
-    re.I,
-)
+# Back-compat alias — prompt window uses HISTORY_TURN_LIMIT (default 10).
+HISTORY_MAX_MESSAGES = HISTORY_TURN_LIMIT
+
 ANSWER_INSTRUCTIONS = (
     "Answer the question using only the numbered sources provided. "
     "Cite sources inline with their numbers, like [1] or [2]. "
     "Every factual claim must carry a citation; leave out any claim the sources do not support. "
     "Do not use sources that are not relevant to the question. "
     "If the sources do not cover the question, or the region it asks about, say so instead of guessing. "
+    "If the user's question is ambiguous even with prior turns, ask a short clarifying question "
+    "instead of inventing details. "
     "Keep the answer concise. "
     "Do not repeat the same sentence or claim. "
     "When the user asks about funding, programs, incentives, tariffs, or pilots, "
@@ -58,6 +71,12 @@ ANSWER_INSTRUCTIONS = (
     "resolve pronouns (it, that program, those incentives) against the last listed "
     "programs or cited documents, and answer follow-ups about due dates, eligibility, "
     "company-condition eligibility, and special policy blockers."
+)
+
+FOLLOWUP_INSTRUCTIONS = (
+    " After the answer, optionally add a final section titled "
+    "'Suggested follow-ups:' with 1 to 3 short bullet questions the user could ask next "
+    "about due dates, eligibility, or policy blockers. Do not invent facts in those bullets."
 )
 
 SEARCH = f"""
@@ -201,61 +220,20 @@ def _renumber_by_appearance(text, sources):
     return new_text, remapped
 
 
-def _history_messages(history):
-    """Prior chat turns as OpenAI messages (user/assistant only), like a template messages[].
-
-    Caps at HISTORY_MAX_MESSAGES but trims to a user-start boundary so we do not
-    drop a lone assistant reply without its question.
-    """
-    if not history:
-        return []
-    cleaned = []
-    for turn in history:
-        role = (turn.get("role") or "").strip()
-        content = (turn.get("content") or "").strip()
-        if role not in {"user", "assistant"} or not content:
-            continue
-        # Keep assistant turns shorter in the prompt to leave room for sources.
-        if role == "assistant" and len(content) > 1200:
-            content = content[:1197].rstrip() + "…"
-        cleaned.append({"role": role, "content": content})
-    if len(cleaned) > HISTORY_MAX_MESSAGES:
-        cleaned = cleaned[-HISTORY_MAX_MESSAGES:]
-        while cleaned and cleaned[0]["role"] != "user":
-            cleaned.pop(0)
-    return cleaned
-
-
-def _retrieval_query(question, history=None):
-    """Embed/search text: expand short follow-ups with recent chat context."""
-    q = (question or "").strip()
-    hist = _history_messages(history)
-    if not hist:
-        return q
-    looks_followup = len(q.split()) <= 18 or bool(FOLLOWUP_RE.search(q))
-    if not looks_followup:
-        return q
-    # Last user question + truncated last assistant answer give pronoun targets.
-    prior_bits = []
-    for turn in hist[-4:]:
-        label = "User" if turn["role"] == "user" else "Assistant"
-        snippet = turn["content"]
-        if turn["role"] == "assistant" and len(snippet) > 400:
-            snippet = snippet[:397].rstrip() + "…"
-        prior_bits.append(f"{label}: {snippet}")
-    return (
-        "Conversation so far:\n"
-        + "\n".join(prior_bits)
-        + f"\nFollow-up question: {q}"
-    )
-
-
-def answer(question, results, history=None):
+def answer(
+    question,
+    results,
+    history=None,
+    *,
+    rewritten=None,
+    suggest_followups=True,
+    history_max=None,
+):
     """Answer question from the reranked results with ANSWER_MODEL, citing sources by number.
-    Returns (answer text, sources), where sources lists only the sources the answer cites, as dicts with
-    Number, Title, URL, Excerpt, DocumentId and PublishedDate; Number is renumbered by first
-    appearance in the answer, and PublishedDate is left out of a source whose PublishedAt is NULL.
-    Optional history is prior user/assistant turns for multi-turn follow-ups."""
+
+    Returns (answer text, sources, meta) where meta includes rewritten query and
+    suggested follow-ups (also stripped from the returned answer body when present).
+    """
     sources = []
     blocks = []
     for number, row in enumerate(results, start=1):
@@ -277,13 +255,38 @@ def answer(question, results, history=None):
         sources.append(source)
         blocks.append(f"{header}\n{row['ChunkText']}")
 
-    prior = _history_messages(history)
-    messages = [{"role": "system", "content": ANSWER_INSTRUCTIONS}]
+    max_turns = history_max if history_max is not None else HISTORY_TURN_LIMIT
+    client = None
+    try:
+        client = openai_client()
+    except SystemExit:
+        client = None
+
+    def _summ(older):
+        return llm_summarize(older, client=client, model=ANSWER_MODEL)
+
+    prior, summary = prepare_prompt_history(
+        history, max_turns=max_turns, summarize_fn=_summ if client else None
+    )
+
+    system = ANSWER_INSTRUCTIONS
+    if suggest_followups:
+        system = system + FOLLOWUP_INSTRUCTIONS
+
+    messages = [{"role": "system", "content": system}]
+    if summary:
+        messages.append({
+            "role": "system",
+            "content": f"Earlier conversation summary:\n{summary}",
+        })
     messages.extend(prior)
+
     user_body = "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
-    if prior:
+    if rewritten and rewritten.strip() and rewritten.strip() != (question or "").strip():
+        user_body += f"\n\n(Retrieval used standalone form: {rewritten.strip()})"
+    if prior or summary:
         user_body += (
-            "\n\n(Use the prior conversation turns above to resolve pronouns "
+            "\n\n(Use the prior conversation turns / summary above to resolve pronouns "
             "and answer this as a follow-up when relevant.)"
         )
     messages.append({"role": "user", "content": user_body})
@@ -293,18 +296,40 @@ def answer(question, results, history=None):
         temperature=ANSWER_TEMPERATURE,
         messages=messages)
     text = response.choices[0].message.content or ""
-    cited = {int(n) for group in CITATION_PATTERN.findall(text) for n in group.split(",")}
+    body, followups = split_followups(text)
+    cited = {int(n) for group in CITATION_PATTERN.findall(body) for n in group.split(",")}
     cited_sources = [source for source in sources if source["Number"] in cited]
-    return _renumber_by_appearance(text, cited_sources)
+    body, cited_sources = _renumber_by_appearance(body, cited_sources)
+    meta = {
+        "rewritten": rewritten or question,
+        "followups": followups if suggest_followups else [],
+        "summary_used": bool(summary),
+    }
+    return body, cited_sources, meta
 
 
-def ask(question, history=None):
-    """Search, rerank and answer question. Returns (answer text, sources) as answer() does.
-    Pass prior chat turns as history=[{role, content}, ...] for multi-turn follow-ups.
-    Retrieval query is expanded for short follow-ups; the answer prompt receives the
-    full prior messages list (capped)."""
-    query = _retrieval_query(question, history)
-    return answer(question, rerank(query, search(query)), history=history)
+def ask(question, history=None, *, suggest_followups=True, history_max=None):
+    """Rewrite follow-up → search/rerank → answer with history.
+
+    Returns (answer text, sources, meta). meta has rewritten, followups, summary_used.
+    """
+    client = None
+    try:
+        client = openai_client()
+    except SystemExit:
+        client = None
+    rewritten = rewrite_standalone(
+        question, history, client=client, model=ANSWER_MODEL
+    )
+    results = rerank(rewritten, search(rewritten))
+    return answer(
+        question,
+        results,
+        history=history,
+        rewritten=rewritten,
+        suggest_followups=suggest_followups,
+        history_max=history_max,
+    )
 
 
 def main(argv=None):
@@ -312,8 +337,12 @@ def main(argv=None):
     parser.add_argument("question", help="the question to answer")
     args = parser.parse_args(argv)
 
-    text, sources = ask(args.question)
+    text, sources, meta = ask(args.question)
     print(text)
+    if meta.get("followups"):
+        print("\nSuggested follow-ups:")
+        for tip in meta["followups"]:
+            print(f"- {tip}")
     print("\nSources:")
     for source in sources:
         date_text = f" ({source['PublishedDate']})" if "PublishedDate" in source else ""
