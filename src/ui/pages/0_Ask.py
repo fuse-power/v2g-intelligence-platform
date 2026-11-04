@@ -27,13 +27,18 @@ from ask_format import (  # noqa: E402
 )
 from ask_logging import log_ask_interaction  # noqa: E402
 from jurisdiction_labels import label_for  # noqa: E402
-from rag.retrieval import ANSWER_MODEL, ask as rag_ask  # noqa: E402
+from rag.retrieval import (  # noqa: E402
+    ANSWER_MODEL,
+    HISTORY_MAX_MESSAGES,
+    ask as rag_ask,
+)
 from theme import bootstrap, page_header, render_db_error  # noqa: E402
 from ui_cache import cached_list_jurisdictions  # noqa: E402
 
 CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
 CHAT_DIR.mkdir(parents=True, exist_ok=True)
-HISTORY_TURNS = 8  # prior messages passed into RAG (user + assistant)
+# Match retrieval soft cap — full multi-turn messages[] style memory.
+HISTORY_TURNS = HISTORY_MAX_MESSAGES
 
 # Session keys before bootstrap so watermark can differ empty vs chatting.
 if "ask_messages" not in st.session_state:
@@ -167,7 +172,11 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _prior_history() -> list[dict[str, str]]:
-    """Prior turns (excluding the just-appended user message) for multi-turn RAG."""
+    """Full prior chat as messages[] for rag.ask (excludes the just-appended user turn).
+
+    Mirrors a simple Streamlit+OpenAI chatbot's session_state.messages handoff:
+    every prior user/assistant content is passed so follow-ups resolve pronouns.
+    """
     msgs = st.session_state.get("ask_messages") or []
     # Last message is the current user question — exclude it from history.
     prior = msgs[:-1] if msgs else []
@@ -176,9 +185,11 @@ def _prior_history() -> list[dict[str, str]]:
         role = m.get("role")
         content = str(m.get("content") or "").strip()
         if role in {"user", "assistant"} and content:
-            out.append({"role": role, "content": content})
+            out.append({"role": str(role), "content": content})
     if len(out) > HISTORY_TURNS:
         out = out[-HISTORY_TURNS:]
+        while out and out[0]["role"] != "user":
+            out.pop(0)
     return out
 
 
@@ -196,8 +207,9 @@ def _answer_markdown(text: str) -> str:
     return re.sub(r"\[(\d+)\]", _cite, text or "")
 
 
-def _chunk_stream(text: str, size: int = 24) -> Generator[str, None, None]:
-    words = text.split(" ")
+def _chunk_stream(text: str, size: int = 18) -> Generator[str, None, None]:
+    """Typing-effect generator over already post-processed answer text."""
+    words = (text or "").split(" ")
     buf: list[str] = []
     for w in words:
         buf.append(w)
@@ -348,7 +360,12 @@ def _run_ask(question: str) -> None:
     history = _prior_history()
     try:
         with st.status("Thinking…", expanded=False) as status:
-            status.write("Searching corpus and drafting answer…")
+            if history:
+                status.write(
+                    f"Using {len(history)} prior turn(s), searching corpus, drafting answer…"
+                )
+            else:
+                status.write("Searching corpus and drafting answer…")
             answer_text, rag_sources = rag_ask(question, history=history)
             answer_text, mapped = _postprocess_answer(question, answer_text, rag_sources)
             status.update(label="Answer ready", state="complete")
@@ -415,10 +432,14 @@ def _render_transcript() -> None:
         with st.chat_message(msg["role"]):
             if msg.get("role") == "assistant":
                 content = str(msg.get("content") or "")
+                # Typing effect for the newest turn only; post-process already applied
+                # in _run_ask. After stream, rerun once so cite chips + References
+                # + side-panel View appear on the polished bubble (no double render).
                 if msg.get("stream_once") and idx == len(st.session_state.ask_messages) - 1:
                     st.write_stream(_chunk_stream(content))
                     msg["stream_once"] = False
                     _save_chat()
+                    st.rerun()
                 st.markdown(
                     f'<div class="v2g-answer">{_answer_markdown(content)}</div>',
                     unsafe_allow_html=True,

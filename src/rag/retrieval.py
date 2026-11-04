@@ -32,7 +32,16 @@ YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
 CITATION_PATTERN = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 ANSWER_MODEL = "gpt-4o-mini"
 ANSWER_TEMPERATURE = 0.2
-HISTORY_MAX_MESSAGES = 8  # prior user/assistant turns passed into the answer prompt
+# Soft cap matching a template-style messages[] list (user+assistant pairs).
+HISTORY_MAX_MESSAGES = 20
+FOLLOWUP_RE = re.compile(
+    r"^\s*(what|when|where|who|which|how|is|are|can|does|do|will|why|"
+    r"tell me|and|also|about)\b|"
+    r"\b(it|that|those|this|these|them|the program|the incentive|the grant|"
+    r"due date|deadline|eligib|blocker|condition)\b|"
+    r"\?$",
+    re.I,
+)
 ANSWER_INSTRUCTIONS = (
     "Answer the question using only the numbered sources provided. "
     "Cite sources inline with their numbers, like [1] or [2]. "
@@ -45,9 +54,10 @@ ANSWER_INSTRUCTIONS = (
     "format the answer as a Markdown bullet or numbered list with one item per program: "
     "**Name** — short description — [link](url) when a URL appears in the source header. "
     "Do not stuff multiple programs into one paragraph for those list-shaped questions. "
-    "When prior conversation turns are provided, use them to resolve pronouns "
-    "(it, that program, those incentives) and to answer follow-ups about due dates, "
-    "eligibility, company-condition eligibility, and special policy blockers."
+    "When prior conversation turns are provided, treat them as the ongoing chat: "
+    "resolve pronouns (it, that program, those incentives) against the last listed "
+    "programs or cited documents, and answer follow-ups about due dates, eligibility, "
+    "company-condition eligibility, and special policy blockers."
 )
 
 SEARCH = f"""
@@ -192,7 +202,11 @@ def _renumber_by_appearance(text, sources):
 
 
 def _history_messages(history):
-    """Prior chat turns as OpenAI messages (user/assistant only), capped."""
+    """Prior chat turns as OpenAI messages (user/assistant only), like a template messages[].
+
+    Caps at HISTORY_MAX_MESSAGES but trims to a user-start boundary so we do not
+    drop a lone assistant reply without its question.
+    """
     if not history:
         return []
     cleaned = []
@@ -201,10 +215,39 @@ def _history_messages(history):
         content = (turn.get("content") or "").strip()
         if role not in {"user", "assistant"} or not content:
             continue
+        # Keep assistant turns shorter in the prompt to leave room for sources.
+        if role == "assistant" and len(content) > 1200:
+            content = content[:1197].rstrip() + "…"
         cleaned.append({"role": role, "content": content})
     if len(cleaned) > HISTORY_MAX_MESSAGES:
         cleaned = cleaned[-HISTORY_MAX_MESSAGES:]
+        while cleaned and cleaned[0]["role"] != "user":
+            cleaned.pop(0)
     return cleaned
+
+
+def _retrieval_query(question, history=None):
+    """Embed/search text: expand short follow-ups with recent chat context."""
+    q = (question or "").strip()
+    hist = _history_messages(history)
+    if not hist:
+        return q
+    looks_followup = len(q.split()) <= 18 or bool(FOLLOWUP_RE.search(q))
+    if not looks_followup:
+        return q
+    # Last user question + truncated last assistant answer give pronoun targets.
+    prior_bits = []
+    for turn in hist[-4:]:
+        label = "User" if turn["role"] == "user" else "Assistant"
+        snippet = turn["content"]
+        if turn["role"] == "assistant" and len(snippet) > 400:
+            snippet = snippet[:397].rstrip() + "…"
+        prior_bits.append(f"{label}: {snippet}")
+    return (
+        "Conversation so far:\n"
+        + "\n".join(prior_bits)
+        + f"\nFollow-up question: {q}"
+    )
 
 
 def answer(question, results, history=None):
@@ -234,12 +277,16 @@ def answer(question, results, history=None):
         sources.append(source)
         blocks.append(f"{header}\n{row['ChunkText']}")
 
+    prior = _history_messages(history)
     messages = [{"role": "system", "content": ANSWER_INSTRUCTIONS}]
-    messages.extend(_history_messages(history))
-    messages.append({
-        "role": "user",
-        "content": "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}",
-    })
+    messages.extend(prior)
+    user_body = "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
+    if prior:
+        user_body += (
+            "\n\n(Use the prior conversation turns above to resolve pronouns "
+            "and answer this as a follow-up when relevant.)"
+        )
+    messages.append({"role": "user", "content": user_body})
 
     response = openai_client().chat.completions.create(
         model=ANSWER_MODEL,
@@ -253,8 +300,11 @@ def answer(question, results, history=None):
 
 def ask(question, history=None):
     """Search, rerank and answer question. Returns (answer text, sources) as answer() does.
-    Pass prior chat turns as history=[{role, content}, ...] for multi-turn follow-ups."""
-    return answer(question, rerank(question, search(question)), history=history)
+    Pass prior chat turns as history=[{role, content}, ...] for multi-turn follow-ups.
+    Retrieval query is expanded for short follow-ups; the answer prompt receives the
+    full prior messages list (capped)."""
+    query = _retrieval_query(question, history)
+    return answer(question, rerank(query, search(query)), history=history)
 
 
 def main(argv=None):
