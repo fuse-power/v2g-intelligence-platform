@@ -37,9 +37,13 @@ python -m streamlit run src/ui/Dashboard.py
 
 On Windows with Azure SQL: `.\run-streamlit-azure.ps1` (loads `.env`).
 
-## Render deploy
+## Streamlit Community Cloud
 
-See [`docs/render.md`](docs/render.md). Blueprint `render.yaml` runs **Docker** (`Dockerfile` installs Microsoft ODBC Driver 18 + Python 3.12). Set `OPENAI_API_KEY` and `DATABASE_CONNECTION_STRING` in the Render dashboard — never commit secrets. Allow Render IPs on the Azure SQL firewall.
+See [`docs/streamlit-cloud.md`](docs/streamlit-cloud.md). Entrypoint: `src/ui/Dashboard.py`. Secrets: `OPENAI_API_KEY`, `DATABASE_CONNECTION_STRING` (example: `.streamlit/secrets.toml.example`). **Note:** Azure SQL via `pyodbc` often fails on Community Cloud without Microsoft ODBC Driver 18.
+
+## Render deploy (alternative)
+
+See [`docs/render.md`](docs/render.md). Docker Blueprint installs ODBC Driver 18. Set the same secrets in the Render dashboard — never commit them.
 
 ## Project team
 

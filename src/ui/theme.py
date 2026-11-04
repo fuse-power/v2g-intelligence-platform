@@ -1252,6 +1252,32 @@ def render_dashboard_hero(
     )
 
 
+def apply_cloud_secrets_to_environ() -> None:
+    """Copy Streamlit Cloud ``st.secrets`` flat keys into ``os.environ`` if unset.
+
+    Community Cloud injects secrets via ``st.secrets``, while Ask/RAG/db read
+    ``os.getenv``. Local ``.env`` / shell env still win when already set.
+    """
+    import os
+
+    try:
+        secrets = st.secrets
+    except Exception:  # noqa: BLE001 — no secrets.toml / not on Cloud
+        return
+    # Top-level string keys only (ignore nested [sections] for now).
+    try:
+        items = list(secrets.items())
+    except Exception:  # noqa: BLE001
+        return
+    for key, value in items:
+        if not isinstance(key, str) or not isinstance(value, str):
+            continue
+        if not value.strip():
+            continue
+        if not os.environ.get(key, "").strip():
+            os.environ[key] = value.strip()
+
+
 def bootstrap(
     page_title: str,
     *,
@@ -1263,6 +1289,7 @@ def bootstrap(
 ) -> None:
     """Page config + CSS + watermark + sidebar + DB gate. Call once per page."""
     apply_page_config(page_title)
+    apply_cloud_secrets_to_environ()
     inject_css()
     watermark(
         enabled=watermark_enabled,
