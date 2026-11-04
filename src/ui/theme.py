@@ -104,9 +104,11 @@ SIZE_TITLE_HERO = SIZE_HERO
 SIZE_TABLE = SIZE_DATAFRAME
 SIZE_CITE = SIZE_CHIP
 
+# Professional web fonts (Google Fonts CDN). Source Sans 3 pairs with Source Serif 4
+# for Fuse navy branding; IBM Plex Mono for cites/code. Avoid Inter/Roboto/Arial hero stacks.
 FONT_DISPLAY = '"Source Serif 4", "Iowan Old Style", Georgia, serif'
-FONT_BODY = '"Libre Franklin", "Segoe UI", system-ui, sans-serif'
-FONT_MONO = '"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace'
+FONT_BODY = '"Source Sans 3", "Segoe UI", sans-serif'
+FONT_MONO = '"IBM Plex Mono", "Cascadia Mono", Menlo, Consolas, monospace'
 
 _UI_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _UI_DIR / "assets"
@@ -374,8 +376,8 @@ def inject_css() -> None:
     st.markdown(
         f"""
         <style>
-          /* Backup webfonts if config URL faces fail to load */
-          @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Libre+Franklin:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap');
+          /* Webfonts from Google Fonts CDN (Ask chat + app chrome) */
+          @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap');
 
           /* Quiet page wash — watermark sits above this, under content */
           .stApp {{
@@ -449,7 +451,7 @@ def inject_css() -> None:
             font-size: var(--v2g-size-dataframe);
           }}
 
-          /* —— Sidebar chrome: Libre Franklin for nav/labels; serif brand only —— */
+          /* —— Sidebar chrome: Source Sans 3 for nav/labels; serif brand only —— */
           section[data-testid="stSidebar"] {{
             font-family: var(--v2g-font-body) !important;
           }}
@@ -881,12 +883,25 @@ def inject_css() -> None:
             max-width: 72ch;
             color: var(--v2g-text);
             font-size: var(--v2g-size-answer);
-            line-height: 1.6;
+            line-height: 1.65;
             margin: 0.35rem 0 0.85rem 0;
-            font-family: var(--v2g-font-body);
+            font-family: var(--v2g-font-body) !important;
+            font-weight: 400;
+            letter-spacing: 0.005em;
           }}
-          .v2g-answer p {{
+          .v2g-answer p,
+          .v2g-answer li,
+          .v2g-answer ul,
+          .v2g-answer ol {{
             margin: 0 0 0.65rem 0;
+            font-family: var(--v2g-font-body) !important;
+          }}
+          .v2g-answer strong {{
+            font-weight: 650;
+          }}
+          .v2g-answer code {{
+            font-family: var(--v2g-font-mono) !important;
+            font-size: 0.92em;
           }}
 
           .v2g-source-row {{
@@ -895,6 +910,11 @@ def inject_css() -> None:
             border-radius: 8px;
             padding: 0.7rem 0.85rem;
             margin: 0.45rem 0;
+            font-family: var(--v2g-font-body) !important;
+          }}
+          .v2g-source-row strong {{
+            font-family: var(--v2g-font-body) !important;
+            font-weight: 600;
           }}
           .v2g-source-row.v2g-expired {{
             opacity: var(--v2g-expired-opacity);
@@ -918,10 +938,12 @@ def inject_css() -> None:
             color: {DATE_CHIP};
             font-size: var(--v2g-size-source-meta);
             margin: 0.2rem 0;
+            font-family: var(--v2g-font-body) !important;
           }}
           .v2g-source-meta {{
             color: var(--v2g-text-muted);
             font-size: var(--v2g-size-source-meta);
+            font-family: var(--v2g-font-body) !important;
             margin: 0.2rem 0;
           }}
           .v2g-excerpt {{
@@ -1015,22 +1037,37 @@ def inject_css() -> None:
             margin: 0.5rem 0 1rem;
           }}
 
+          /* Ask chat bubbles — Source Sans 3 body, Plex Mono for code/cites */
           [data-testid="stChatMessage"] {{
             background: var(--v2g-surface) !important;
             border: 1px solid var(--v2g-border) !important;
             border-radius: 8px !important;
             padding: 0.85rem 1rem !important;
             margin: 0.55rem 0 !important;
+            font-family: var(--v2g-font-body) !important;
           }}
           [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
             background: var(--v2g-surface-subtle) !important;
             border-color: var(--v2g-border) !important;
           }}
-          [data-testid="stChatMessage"] p {{
+          [data-testid="stChatMessage"] p,
+          [data-testid="stChatMessage"] li,
+          [data-testid="stChatMessage"] span,
+          [data-testid="stChatMessage"] .stMarkdown {{
             font-size: {SIZE_BODY} !important;
-            line-height: 1.55 !important;
+            line-height: 1.6 !important;
             color: var(--v2g-text) !important;
-            font-family: var(--v2g-font-body);
+            font-family: var(--v2g-font-body) !important;
+          }}
+          [data-testid="stChatMessage"] code,
+          [data-testid="stChatMessage"] pre {{
+            font-family: var(--v2g-font-mono) !important;
+          }}
+          /* References expander under Ask answers */
+          [data-testid="stExpander"] summary,
+          [data-testid="stExpander"] p,
+          [data-testid="stExpander"] .stMarkdown {{
+            font-family: var(--v2g-font-body) !important;
           }}
           [data-testid="stChatInput"] {{
             border-top: 1px solid var(--v2g-border) !important;
@@ -1041,6 +1078,7 @@ def inject_css() -> None:
             border: 1px solid var(--v2g-border) !important;
             background: var(--v2g-surface) !important;
             font-family: var(--v2g-font-body) !important;
+            font-size: 1rem !important;
           }}
 
           @media (max-width: 768px) {{
