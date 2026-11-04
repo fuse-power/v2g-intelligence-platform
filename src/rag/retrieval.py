@@ -32,13 +32,23 @@ YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
 CITATION_PATTERN = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 ANSWER_MODEL = "gpt-4o-mini"
 ANSWER_TEMPERATURE = 0.2
+HISTORY_MAX_MESSAGES = 8  # prior user/assistant turns passed into the answer prompt
 ANSWER_INSTRUCTIONS = (
     "Answer the question using only the numbered sources provided. "
     "Cite sources inline with their numbers, like [1] or [2]. "
     "Every factual claim must carry a citation; leave out any claim the sources do not support. "
     "Do not use sources that are not relevant to the question. "
     "If the sources do not cover the question, or the region it asks about, say so instead of guessing. "
-    "Keep the answer concise.")
+    "Keep the answer concise. "
+    "Do not repeat the same sentence or claim. "
+    "When the user asks about funding, programs, incentives, tariffs, or pilots, "
+    "format the answer as a Markdown bullet or numbered list with one item per program: "
+    "**Name** — short description — [link](url) when a URL appears in the source header. "
+    "Do not stuff multiple programs into one paragraph for those list-shaped questions. "
+    "When prior conversation turns are provided, use them to resolve pronouns "
+    "(it, that program, those incentives) and to answer follow-ups about due dates, "
+    "eligibility, company-condition eligibility, and special policy blockers."
+)
 
 SEARCH = f"""
     SELECT TOP (?) c.ChunkId, c.DocumentId, d.Title, d.CanonicalUrl AS URL, v.PublishedAt, c.ChunkText,
@@ -124,38 +134,127 @@ def published_date(published_at):
     return published_at.date().isoformat() if isinstance(published_at, datetime) else published_at.isoformat()
 
 
-def answer(question, results):
+def _excerpt(chunk_text, max_chars=320):
+    """Short skimmable snippet from a chunk for the Ask source panel."""
+    flat = " ".join((chunk_text or "").split())
+    if len(flat) <= max_chars:
+        return flat
+    cut = flat[: max_chars - 1].rsplit(" ", 1)[0]
+    return cut.rstrip(".,;:") + "…"
+
+
+def _renumber_by_appearance(text, sources):
+    """Remap citation numbers to order of first appearance in the answer text."""
+    order = []
+    seen = set()
+    for group in CITATION_PATTERN.findall(text or ""):
+        for part in group.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                n = int(part)
+            except ValueError:
+                continue
+            if n not in seen:
+                seen.add(n)
+                order.append(n)
+    if not order:
+        return text, sources
+
+    old_to_new = {old: i for i, old in enumerate(order, start=1)}
+    by_old = {s["Number"]: s for s in sources}
+
+    def replace(match):
+        nums = []
+        for part in match.group(1).split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                n = int(part)
+            except ValueError:
+                nums.append(part)
+                continue
+            nums.append(str(old_to_new.get(n, n)))
+        return "[" + ", ".join(nums) + "]"
+
+    new_text = CITATION_PATTERN.sub(replace, text)
+    remapped = []
+    for old in order:
+        src = by_old.get(old)
+        if src is None:
+            continue
+        row = dict(src)
+        row["Number"] = old_to_new[old]
+        remapped.append(row)
+    return new_text, remapped
+
+
+def _history_messages(history):
+    """Prior chat turns as OpenAI messages (user/assistant only), capped."""
+    if not history:
+        return []
+    cleaned = []
+    for turn in history:
+        role = (turn.get("role") or "").strip()
+        content = (turn.get("content") or "").strip()
+        if role not in {"user", "assistant"} or not content:
+            continue
+        cleaned.append({"role": role, "content": content})
+    if len(cleaned) > HISTORY_MAX_MESSAGES:
+        cleaned = cleaned[-HISTORY_MAX_MESSAGES:]
+    return cleaned
+
+
+def answer(question, results, history=None):
     """Answer question from the reranked results with ANSWER_MODEL, citing sources by number.
     Returns (answer text, sources), where sources lists only the sources the answer cites, as dicts with
-    Number, Title, URL and PublishedDate; Number is the number used in the answer, and PublishedDate is
-    left out of a source whose PublishedAt is NULL."""
+    Number, Title, URL, Excerpt, DocumentId and PublishedDate; Number is renumbered by first
+    appearance in the answer, and PublishedDate is left out of a source whose PublishedAt is NULL.
+    Optional history is prior user/assistant turns for multi-turn follow-ups."""
     sources = []
     blocks = []
     for number, row in enumerate(results, start=1):
         date_text = published_date(row["PublishedAt"])
-        source = {"Number": number, "Title": row["Title"], "URL": row["URL"]}
+        url = row.get("URL") or ""
+        source = {
+            "Number": number,
+            "Title": row["Title"],
+            "URL": url,
+            "Excerpt": _excerpt(row.get("ChunkText")),
+            "DocumentId": row.get("DocumentId"),
+        }
         header = f"[{number}] Title: {row['Title']}"
+        if url:
+            header += f"\nURL: {url}"
         if date_text:
             source["PublishedDate"] = date_text
             header += f"\nPublished: {date_text}"
         sources.append(source)
         blocks.append(f"{header}\n{row['ChunkText']}")
 
+    messages = [{"role": "system", "content": ANSWER_INSTRUCTIONS}]
+    messages.extend(_history_messages(history))
+    messages.append({
+        "role": "user",
+        "content": "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}",
+    })
+
     response = openai_client().chat.completions.create(
         model=ANSWER_MODEL,
         temperature=ANSWER_TEMPERATURE,
-        messages=[
-            {"role": "system", "content": ANSWER_INSTRUCTIONS},
-            {"role": "user", "content": "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"},
-        ])
-    text = response.choices[0].message.content
+        messages=messages)
+    text = response.choices[0].message.content or ""
     cited = {int(n) for group in CITATION_PATTERN.findall(text) for n in group.split(",")}
-    return text, [source for source in sources if source["Number"] in cited]
+    cited_sources = [source for source in sources if source["Number"] in cited]
+    return _renumber_by_appearance(text, cited_sources)
 
 
-def ask(question):
-    """Search, rerank and answer question. Returns (answer text, sources) as answer() does."""
-    return answer(question, rerank(question, search(question)))
+def ask(question, history=None):
+    """Search, rerank and answer question. Returns (answer text, sources) as answer() does.
+    Pass prior chat turns as history=[{role, content}, ...] for multi-turn follow-ups."""
+    return answer(question, rerank(question, search(question)), history=history)
 
 
 def main(argv=None):

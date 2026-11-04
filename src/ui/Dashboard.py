@@ -409,7 +409,16 @@ with st.sidebar:
         juris_opts = [_ALL] + [
             f"{label_for(j.get('jurisdiction_id'), short=True)}" for j in _jurisdictions
         ]
-        juris_sel = st.selectbox("Jurisdiction", juris_opts, key="dash_filter_juris")
+        # Migrate stale "Canada" session value after BC vs Canada (excluding BC) split.
+        _prev_dash_juris = st.session_state.get("dash_filter_juris")
+        if _prev_dash_juris == "Canada" and "Canada (excluding BC)" in juris_opts:
+            st.session_state.dash_filter_juris = "Canada (excluding BC)"
+        juris_sel = st.selectbox(
+            "Jurisdiction",
+            juris_opts,
+            key="dash_filter_juris",
+            help="British Columbia and Canada (excluding BC) are separate so BC docs are not double-counted.",
+        )
 
         type_opts = [_ALL] + _type_labels
         type_sel = st.selectbox("Document type", type_opts, key="dash_filter_type")

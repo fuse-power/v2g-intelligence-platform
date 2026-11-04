@@ -13,17 +13,27 @@ import streamlit as st
 
 _ROOT = Path(__file__).resolve().parents[3]
 _SRC = _ROOT / "src"
-for _p in (str(_SRC), str(_ROOT)):
+_UI = _ROOT / "src" / "ui"
+for _p in (str(_UI), str(_SRC), str(_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from jurisdiction_labels import label_for
-from rag.retrieval import ask as rag_ask
-from theme import bootstrap, page_header, render_db_error
-from ui_cache import cached_list_jurisdictions
+from ask_format import (  # noqa: E402
+    dedupe_answer_text,
+    enrich_list_links,
+    looks_like_list_intent,
+    renumber_citations_by_appearance,
+    source_url,
+)
+from ask_logging import log_ask_interaction  # noqa: E402
+from jurisdiction_labels import label_for  # noqa: E402
+from rag.retrieval import ANSWER_MODEL, ask as rag_ask  # noqa: E402
+from theme import bootstrap, page_header, render_db_error  # noqa: E402
+from ui_cache import cached_list_jurisdictions  # noqa: E402
 
 CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
 CHAT_DIR.mkdir(parents=True, exist_ok=True)
+HISTORY_TURNS = 8  # prior messages passed into RAG (user + assistant)
 
 # Session keys before bootstrap so watermark can differ empty vs chatting.
 if "ask_messages" not in st.session_state:
@@ -87,6 +97,8 @@ def _load_chat(chat_id: str) -> None:
     st.session_state.chat_id = data.get("id") or chat_id
     st.session_state.ask_messages = data.get("messages") or []
     st.session_state.ask_pending_q = None
+    st.session_state.pop("ask_side_source", None)
+    st.session_state.pop("ask_side_msg_idx", None)
 
 
 def _delete_chat(chat_id: str) -> None:
@@ -106,6 +118,8 @@ def _new_chat() -> None:
     st.session_state.chat_id = str(uuid.uuid4())
     st.session_state.ask_messages = []
     st.session_state.ask_pending_q = None
+    st.session_state.pop("ask_side_source", None)
+    st.session_state.pop("ask_side_msg_idx", None)
 
 
 def _init_state() -> None:
@@ -135,7 +149,7 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
             {
                 "cite_n": src.get("Number"),
                 "title": src.get("Title") or "Untitled",
-                "canonical_url": src.get("URL") or "",
+                "canonical_url": src.get("URL") or src.get("source_url") or src.get("document_url") or "",
                 "published_at": src.get("PublishedDate"),
                 "publisher": "",
                 "jurisdiction_name": "",
@@ -152,16 +166,34 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return mapped
 
 
-def _answer_html(text: str) -> str:
-    """Wrap answer and turn [n] markers into .v2g-cite spans (final HTML)."""
-    safe = escape(text)
-    safe = re.sub(
-        r"\[(\d+)\]",
-        r'<span class="v2g-cite">[\1]</span>',
-        safe,
-    )
-    paras = "".join(f"<p>{p}</p>" for p in safe.split("\n") if p.strip())
-    return f'<div class="v2g-answer">{paras or f"<p>{safe}</p>"}</div>'
+def _prior_history() -> list[dict[str, str]]:
+    """Prior turns (excluding the just-appended user message) for multi-turn RAG."""
+    msgs = st.session_state.get("ask_messages") or []
+    # Last message is the current user question — exclude it from history.
+    prior = msgs[:-1] if msgs else []
+    out: list[dict[str, str]] = []
+    for m in prior:
+        role = m.get("role")
+        content = str(m.get("content") or "").strip()
+        if role in {"user", "assistant"} and content:
+            out.append({"role": role, "content": content})
+    if len(out) > HISTORY_TURNS:
+        out = out[-HISTORY_TURNS:]
+    return out
+
+
+def _qa_turn_number() -> int:
+    """1-based count of user questions in the current chat (after append)."""
+    return sum(1 for m in (st.session_state.get("ask_messages") or []) if m.get("role") == "user")
+
+
+def _answer_markdown(text: str) -> str:
+    """Render answer as Markdown with styled [n] citation chips."""
+    # Protect citation markers, then reinject as HTML spans Streamlit will keep.
+    def _cite(m: re.Match[str]) -> str:
+        return f'<span class="v2g-cite">[{m.group(1)}]</span>'
+
+    return re.sub(r"\[(\d+)\]", _cite, text or "")
 
 
 def _chunk_stream(text: str, size: int = 24) -> Generator[str, None, None]:
@@ -176,74 +208,119 @@ def _chunk_stream(text: str, size: int = 24) -> Generator[str, None, None]:
         yield " ".join(buf)
 
 
-@st.dialog("Citation")
-def _cite_dialog(src: dict[str, Any]) -> None:
+def _open_side_panel(src: dict[str, Any], *, msg_idx: int) -> None:
+    st.session_state["ask_side_source"] = src
+    st.session_state["ask_side_msg_idx"] = msg_idx
+
+
+def _close_side_panel() -> None:
+    st.session_state.pop("ask_side_source", None)
+    st.session_state.pop("ask_side_msg_idx", None)
+
+
+def _render_side_panel(src: dict[str, Any]) -> None:
     n = src.get("cite_n") or "?"
-    st.markdown(f"**[{n}] {src.get('title') or 'Untitled'}**")
+    st.markdown(f"##### Source [{escape(str(n))}]")
+    st.markdown(f"**{escape(str(src.get('title') or 'Untitled'))}**")
     st.caption(f"Published {_fmt_date(src.get('published_at'))}")
     if src.get("valid_to"):
-        st.caption(
-            f"Valid to {_fmt_date(src.get('valid_to'))}",
-            help="TimelyRAG valid_to — end of the document’s validity window (empty means still current).",
-        )
+        st.caption(f"Valid to {_fmt_date(src.get('valid_to'))}")
     excerpt = str(src.get("excerpt") or "").strip()
     if excerpt:
-        st.markdown(f'<p class="v2g-excerpt">{escape(excerpt)}</p>', unsafe_allow_html=True)
+        st.markdown(
+            f'<p class="v2g-excerpt">{escape(excerpt)}</p>',
+            unsafe_allow_html=True,
+        )
     else:
         st.caption("No excerpt available for this citation.")
-    url = src.get("canonical_url") or ""
+    url = source_url(src)
     if url:
-        st.link_button("Open source URL", url, use_container_width=True)
+        st.markdown(
+            f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">'
+            "Open original</a>",
+            unsafe_allow_html=True,
+        )
+        st.link_button("Open in new tab", url, use_container_width=True)
     doc_id = src.get("document_id")
     if doc_id is not None:
-        if st.button("Open in Documents", type="primary", use_container_width=True):
+        st.caption("Full document view stays optional — chat remains open here.")
+        if st.button("Open in Documents", key="ask_side_open_doc", use_container_width=True):
             st.session_state["selected_doc_id"] = int(doc_id)
             st.switch_page("pages/3_Document_detail.py")
+    if st.button("Close panel", key="ask_side_close", use_container_width=True):
+        _close_side_panel()
+        st.rerun()
 
 
 def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
     n = len(sources)
-    with st.expander(f"Sources ({n})", expanded=bool(n)):
+    with st.expander(f"References ({n})", expanded=bool(n)):
         if not sources:
             st.caption("No cited sources for this reply.")
             return
         for src in sources:
             cn = src.get("cite_n") or "?"
+            title = str(src.get("title") or "Untitled")
+            url = source_url(src)
             cols = st.columns([4, 1])
             with cols[0]:
+                if url:
+                    link = (
+                        f'<a href="{escape(url, quote=True)}" target="_blank" '
+                        f'rel="noopener noreferrer">{escape(title)}</a>'
+                    )
+                else:
+                    link = escape(title)
                 st.markdown(
                     f'<div class="v2g-source-row">'
-                    f'<span class="v2g-cite">[{escape(str(cn))}]</span>'
-                    f'<strong>{escape(str(src.get("title") or "Untitled"))}</strong>'
+                    f'<span class="v2g-cite">[{escape(str(cn))}]</span> '
+                    f"<strong>{link}</strong>"
                     f'<div class="v2g-date">Published {_fmt_date(src.get("published_at"))}</div>'
                     f"</div>",
                     unsafe_allow_html=True,
                 )
             with cols[1]:
                 if st.button("View", key=f"cite_btn_{msg_idx}_{cn}", use_container_width=True):
-                    _cite_dialog(src)
+                    _open_side_panel(src, msg_idx=msg_idx)
+                    st.rerun()
+
+
+def _postprocess_answer(
+    question: str,
+    answer_text: str,
+    rag_sources: list[dict[str, Any]],
+) -> tuple[str, list[dict[str, Any]]]:
+    text = dedupe_answer_text(answer_text or "")
+    text, remapped = renumber_citations_by_appearance(text, rag_sources, number_key="Number")
+    mapped = _map_rag_sources(remapped)
+    if looks_like_list_intent(question):
+        text = enrich_list_links(text, mapped)
+    return text, mapped
 
 
 def _run_ask(question: str) -> None:
     st.session_state.ask_messages.append({"role": "user", "content": question})
+    history = _prior_history()
     try:
         with st.status("Thinking…", expanded=False) as status:
             status.write("Searching corpus and drafting answer…")
-            answer_text, rag_sources = rag_ask(question)
-            mapped = _map_rag_sources(rag_sources)
+            answer_text, rag_sources = rag_ask(question, history=history)
+            answer_text, mapped = _postprocess_answer(question, answer_text, rag_sources)
             status.update(label="Answer ready", state="complete")
     except Exception as exc:  # noqa: BLE001
         render_db_error(exc)
         st.session_state.ask_messages.pop()
         return
 
+    created_at = datetime.now(timezone.utc).isoformat(timespec="seconds") + "Z"
     st.session_state.ask_messages.append(
         {
             "role": "assistant",
             "content": answer_text,
             "sources": mapped,
             "mode": "rag",
-            "at": datetime.now(timezone.utc).isoformat(timespec="seconds") + "Z",
+            "model": ANSWER_MODEL,
+            "at": created_at,
             "stream_once": True,
         }
     )
@@ -251,6 +328,91 @@ def _run_ask(question: str) -> None:
     if as_of:
         st.session_state["_ask_toast_as_of"] = True
     _save_chat()
+    log_ask_interaction(
+        session_id=str(st.session_state.get("chat_id") or ""),
+        turn=_qa_turn_number(),
+        question=question,
+        answer=answer_text,
+        citations=mapped,
+        model=ANSWER_MODEL,
+        created_at=created_at,
+    )
+
+
+def _render_transcript() -> None:
+    if not st.session_state.ask_messages:
+        st.markdown(
+            '<div class="v2g-ask-examples">'
+            '<div class="v2g-ask-examples-label">Start a conversation — try an example or type below.</div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        if hasattr(st, "pills"):
+            pick = st.pills(
+                "Examples",
+                options=EXAMPLE_Qs,
+                selection_mode="single",
+                key="ask_example_pills",
+                label_visibility="collapsed",
+            )
+            if pick and st.session_state.get("_ask_pill_fired") != pick:
+                st.session_state._ask_pill_fired = pick
+                st.session_state.ask_pending_q = pick
+                st.rerun()
+        else:
+            for i, q in enumerate(EXAMPLE_Qs):
+                if st.button(q, key=f"ask_ex_{i}", use_container_width=True):
+                    st.session_state.ask_pending_q = q
+                    st.rerun()
+        return
+
+    for idx, msg in enumerate(st.session_state.ask_messages):
+        with st.chat_message(msg["role"]):
+            if msg.get("role") == "assistant":
+                content = str(msg.get("content") or "")
+                if msg.get("stream_once") and idx == len(st.session_state.ask_messages) - 1:
+                    st.write_stream(_chunk_stream(content))
+                    msg["stream_once"] = False
+                    _save_chat()
+                st.markdown(
+                    f'<div class="v2g-answer">{_answer_markdown(content)}</div>',
+                    unsafe_allow_html=True,
+                )
+                sources = msg.get("sources") or []
+                by_n = {str(s.get("cite_n")): s for s in sources if s.get("cite_n") is not None}
+                cite_nums = sorted(
+                    {m.group(1) for m in re.finditer(r"\[(\d+)\]", content)},
+                    key=lambda x: int(x),
+                )
+                if cite_nums:
+                    bcols = st.columns(min(len(cite_nums), 8))
+                    for i, num in enumerate(cite_nums):
+                        with bcols[i % len(bcols)]:
+                            if st.button(f"[{num}]", key=f"inline_cite_{idx}_{num}"):
+                                src = by_n.get(num) or {
+                                    "cite_n": num,
+                                    "title": f"Citation [{num}]",
+                                    "excerpt": "",
+                                }
+                                _open_side_panel(src, msg_idx=idx)
+                                st.rerun()
+                a1, a2, a3 = st.columns([1, 1, 2])
+                with a1:
+                    st.feedback("thumbs", key=f"ask_fb_{idx}")
+                with a2:
+                    st.download_button(
+                        "Copy answer",
+                        data=content,
+                        file_name=f"v2g-answer-{idx + 1}.txt",
+                        mime="text/plain",
+                        key=f"ask_copy_{idx}",
+                        use_container_width=True,
+                    )
+                with a3:
+                    st.caption("Download the answer text, then paste where you need it.")
+                _render_sources(sources, msg_idx=idx)
+            else:
+                st.markdown(msg["content"])
 
 
 _init_state()
@@ -281,7 +443,6 @@ if saved:
         cid = str(chat["id"])
         active = cid == st.session_state.chat_id
         prefix = "● " if active else ""
-        # One horizontal block per chat: CSS shows ✕ only on row hover/focus.
         confirming = pending_del == cid
         c_open, c_del = st.sidebar.columns([5, 1], gap="small")
         with c_open:
@@ -301,7 +462,6 @@ if saved:
                 if confirming
                 else "Remove this question"
             )
-            # ask_del_confirm_* stays visible; ask_del_* is hover-only (theme CSS).
             del_key = f"ask_del_confirm_{cid}" if confirming else f"ask_del_{cid}"
             if st.button(
                 del_label,
@@ -332,13 +492,16 @@ for j in jurisdictions:
     if lab and lab not in _juris_seen and lab != "Unknown":
         _juris_seen.add(lab)
         juris_options.append(lab)
-# Migrate stale session values that were raw ids ("1"…"4")
+# Migrate stale session values that were raw ids ("1"…"4") or old "Canada" label
 _prev_juris = st.session_state.get("ask_juris")
 if _prev_juris and _prev_juris not in juris_options:
-    _mapped = label_for(_prev_juris, short=True)
-    st.session_state.ask_juris = (
-        _mapped if _mapped in juris_options else "All"
-    )
+    if _prev_juris == "Canada" and "Canada (excluding BC)" in juris_options:
+        st.session_state.ask_juris = "Canada (excluding BC)"
+    else:
+        _mapped = label_for(_prev_juris, short=True)
+        st.session_state.ask_juris = (
+            _mapped if _mapped in juris_options else "All"
+        )
 with st.sidebar.expander("Ask scope", expanded=False):
     st.selectbox(
         "Jurisdiction",
@@ -349,7 +512,7 @@ with st.sidebar.expander("Ask scope", expanded=False):
     st.checkbox(
         "Limit by as-of date",
         key="ask_use_as_of",
-        help="TimelyRAG as-of — evaluate the corpus as it stood on a chosen date.",
+        help="Evaluate the corpus as it stood on a chosen date.",
     )
     if st.session_state.ask_use_as_of:
         st.date_input(
@@ -399,77 +562,17 @@ with chip_cols[1]:
             st.session_state.ask_use_as_of = False
             st.rerun()
 
-# Chat transcript
-if not st.session_state.ask_messages:
-    st.markdown(
-        '<div class="v2g-ask-examples">'
-        '<div class="v2g-ask-examples-label">Start a conversation — try an example or type below.</div>'
-        "</div>",
-        unsafe_allow_html=True,
-    )
-    if hasattr(st, "pills"):
-        pick = st.pills(
-            "Examples",
-            options=EXAMPLE_Qs,
-            selection_mode="single",
-            key="ask_example_pills",
-            label_visibility="collapsed",
-        )
-        if pick and st.session_state.get("_ask_pill_fired") != pick:
-            st.session_state._ask_pill_fired = pick
-            st.session_state.ask_pending_q = pick
-            st.rerun()
-    else:
-        for i, q in enumerate(EXAMPLE_Qs):
-            if st.button(q, key=f"ask_ex_{i}", use_container_width=True):
-                st.session_state.ask_pending_q = q
-                st.rerun()
+# Chat + optional source side panel (split view keeps chat visible)
+_side = st.session_state.get("ask_side_source")
+if _side:
+    _chat_col, _src_col = st.columns([3, 2], gap="large")
+    with _chat_col:
+        _render_transcript()
+    with _src_col:
+        with st.container(border=True):
+            _render_side_panel(_side)
 else:
-    for idx, msg in enumerate(st.session_state.ask_messages):
-        with st.chat_message(msg["role"]):
-            if msg.get("role") == "assistant":
-                content = str(msg.get("content") or "")
-                # Stream once for the newest assistant turn
-                if msg.get("stream_once") and idx == len(st.session_state.ask_messages) - 1:
-                    st.write_stream(_chunk_stream(content))
-                    msg["stream_once"] = False
-                    _save_chat()
-                st.markdown(_answer_html(content), unsafe_allow_html=True)
-                # Clickable [n] shortcuts
-                sources = msg.get("sources") or []
-                by_n = {str(s.get("cite_n")): s for s in sources if s.get("cite_n") is not None}
-                cite_nums = sorted(
-                    {m.group(1) for m in re.finditer(r"\[(\d+)\]", content)},
-                    key=lambda x: int(x),
-                )
-                if cite_nums:
-                    bcols = st.columns(min(len(cite_nums), 8))
-                    for i, num in enumerate(cite_nums):
-                        with bcols[i % len(bcols)]:
-                            if st.button(f"[{num}]", key=f"inline_cite_{idx}_{num}"):
-                                src = by_n.get(num) or {
-                                    "cite_n": num,
-                                    "title": f"Citation [{num}]",
-                                    "excerpt": "",
-                                }
-                                _cite_dialog(src)
-                a1, a2, a3 = st.columns([1, 1, 2])
-                with a1:
-                    st.feedback("thumbs", key=f"ask_fb_{idx}")
-                with a2:
-                    st.download_button(
-                        "Copy answer",
-                        data=content,
-                        file_name=f"v2g-answer-{idx + 1}.txt",
-                        mime="text/plain",
-                        key=f"ask_copy_{idx}",
-                        use_container_width=True,
-                    )
-                with a3:
-                    st.caption("Download the answer text, then paste where you need it.")
-                _render_sources(sources, msg_idx=idx)
-            else:
-                st.markdown(msg["content"])
+    _render_transcript()
 
 pending = st.session_state.ask_pending_q
 if pending:

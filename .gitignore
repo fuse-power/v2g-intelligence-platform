@@ -218,3 +218,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local Ask chat history + evaluation logs (session data)
+src/ui/data/chats/
+src/ui/data/ask_interactions.jsonl
+src/ui/data/ask_interactions.sqlite3
