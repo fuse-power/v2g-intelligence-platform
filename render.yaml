@@ -1,0 +1,28 @@
+# Render Blueprint for the Fuse V2G Streamlit UI.
+# Dashboard entry: src/ui/Dashboard.py
+# Set secrets in the Render dashboard (sync: false = do not store values in this file).
+#
+# ODBC note: Azure SQL via pyodbc needs Microsoft ODBC Driver 18 on the host.
+# Render's native Python runtime may not ship that driver — if connect fails after
+# deploy, switch this service to a Dockerfile that installs msodbcsql18 (see docs/render.md).
+
+services:
+  - type: web
+    name: v2g-streamlit
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: >-
+      streamlit run src/ui/Dashboard.py
+      --server.port $PORT
+      --server.address 0.0.0.0
+      --server.headless true
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: DATABASE_CONNECTION_STRING
+        sync: false
+      - key: V2G_DB_BACKEND
+        value: azure
+      - key: PYTHON_VERSION
+        value: "3.11.9"
