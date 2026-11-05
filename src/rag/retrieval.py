@@ -4,10 +4,9 @@
 - Distance is VECTOR_DISTANCE('cosine', ...) against dbo.Embeddings.Embedding; smaller is closer.
 - Each chunk is joined to its Documents row and to the DocumentVersions row it was cut from.
 
-    python src/rag/retrieval.py "your question"
+    python src/rag/retrieval.py     (interactive chat; type exit to quit)
 """
 
-import argparse
 import json
 import math
 import os
@@ -24,6 +23,7 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 TOP_K = 50
 KEEP = 5
+HISTORY_TURNS = 5
 DATE_WEIGHT = 0.2
 DATE_WEIGHT_WITH_YEAR = 0.5
 RECENCY_DECAY_DAYS = 365
@@ -37,8 +37,22 @@ ANSWER_INSTRUCTIONS = (
     "Cite sources inline with their numbers, like [1] or [2]. "
     "Every factual claim must carry a citation; leave out any claim the sources do not support. "
     "Do not use sources that are not relevant to the question. "
+    "If the question names a region, such as California, include only programs or facts that belong to that "
+    "region, and leave out items from other regions, even if they appear in the sources. "
     "If the sources do not cover the question, or the region it asks about, say so instead of guessing. "
-    "Keep the answer concise.")
+    "Be short and to the point: answer in about 4 to 6 sentences, or as a short list when there are several "
+    "items, such as funding programs, with each item giving a name, one sentence and a citation. "
+    "Do not repeat information, do not add background unless the question asks for it, "
+    "and do not write long paragraphs.")
+REWRITE_INSTRUCTIONS = (
+    "Rewrite the new question as one standalone question that makes sense without the conversation history, "
+    "changing it as little as possible. "
+    "Keep the user's own words, wording and abbreviations exactly as written, such as V2G; "
+    "do not expand, rephrase, reorder or correct them. "
+    "Only add the missing context from the history, such as the topic or region, and only where the question "
+    "depends on it, for example by replacing a pronoun or adding a missing subject. "
+    "If the question already makes sense on its own, return it exactly unchanged. "
+    "Do not answer the question. Return only the question.")
 
 SEARCH = f"""
     SELECT TOP (?) c.ChunkId, c.DocumentId, d.Title, d.CanonicalUrl AS URL, v.PublishedAt, c.ChunkText,
@@ -149,26 +163,86 @@ def answer(question, results):
             {"role": "user", "content": "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"},
         ])
     text = response.choices[0].message.content
-    cited = {int(n) for group in CITATION_PATTERN.findall(text) for n in group.split(",")}
-    return text, [source for source in sources if source["Number"] in cited]
+    return renumber_citations(text, sources)
 
 
-def ask(question):
-    """Search, rerank and answer question. Returns (answer text, sources) as answer() does."""
-    return answer(question, rerank(question, search(question)))
+def renumber_citations(text, sources):
+    """Renumber the cited sources 1, 2, 3 in order of first appearance in text and rewrite the inline
+    citations to match. Returns (new text, cited sources with their new Number). Citations that do not
+    match any source are removed."""
+    by_number = {source["Number"]: source for source in sources}
+    new_numbers = {}
+    for group in CITATION_PATTERN.findall(text):
+        for n in (int(part) for part in group.split(",")):
+            if n in by_number and n not in new_numbers:
+                new_numbers[n] = len(new_numbers) + 1
+
+    def replace(match):
+        mapped = []
+        for part in match.group(1).split(","):
+            n = new_numbers.get(int(part))
+            if n is not None and n not in mapped:
+                mapped.append(n)
+        if not mapped:
+            return ""
+        return "[" + ", ".join(str(n) for n in sorted(mapped)) + "]"
+
+    new_text = CITATION_PATTERN.sub(replace, text)
+    new_sources = [{**by_number[old], "Number": new} for old, new in new_numbers.items()]
+    return new_text, new_sources
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("question", help="the question to answer")
-    args = parser.parse_args(argv)
+def rewrite_question(history, question):
+    """question as one standalone question. Returns question unchanged when history is empty; otherwise
+    asks ANSWER_MODEL to rewrite it using the last HISTORY_TURNS turns of history, a list of dicts with
+    question and answer."""
+    if not history:
+        return question
+    turns = "\n\n".join(
+        f"User: {turn['question']}\nAssistant: {turn['answer']}" for turn in history[-HISTORY_TURNS:])
+    response = openai_client().chat.completions.create(
+        model=ANSWER_MODEL,
+        temperature=0,
+        messages=[
+            {"role": "system", "content": REWRITE_INSTRUCTIONS},
+            {"role": "user", "content": f"History:\n\n{turns}\n\nNew question: {question}"},
+        ])
+    return (response.choices[0].message.content or "").strip() or question
 
-    text, sources = ask(args.question)
-    print(text)
-    print("\nSources:")
-    for source in sources:
-        date_text = f" ({source['PublishedDate']})" if "PublishedDate" in source else ""
-        print(f"[{source['Number']}] {source['Title']}{date_text}\n    {source['URL']}")
+
+def ask(question, history=None):
+    """Rewrite question using history (a list of dicts with question and answer), then search, rerank and
+    answer the rewritten question. Returns (answer text, sources, rewritten question)."""
+    rewritten = rewrite_question(history or [], question)
+    text, sources = answer(rewritten, rerank(rewritten, search(rewritten)))
+    return text, sources, rewritten
+
+
+def main():
+    history = []
+    print("Ask a question about V2G. Type 'exit' to quit.")
+    while True:
+        try:
+            question = input("\nQuestion: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if question.lower() == "exit":
+            break
+        if not question:
+            continue
+
+        text, sources, rewritten = ask(question, history)
+        print(f"\nRewritten question: {rewritten}")
+        print(f"\n{text}")
+        if sources:
+            print("\nSources:")
+            for source in sources:
+                date_text = f" ({source['PublishedDate']})" if "PublishedDate" in source else ""
+                print(f"[{source['Number']}] {source['Title']}{date_text}\n    {source['URL']}")
+
+        history.append({"question": question, "answer": text})
+        history = history[-HISTORY_TURNS:]
     return 0
 
 

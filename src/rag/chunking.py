@@ -4,7 +4,8 @@
 - ChunkIndex starts at 0 for each document version; empty chunks are skipped and not numbered.
 - TokenEstimate is the chunk's token count from the tokenizer the splitter uses.
 - ContentHash is the SHA-256 hex digest of ChunkText encoded as UTF-8.
-- Documents that already have rows in dbo.Chunks are skipped.
+- Document versions that already have rows in dbo.Chunks (same DocumentId and DocVersion) are skipped;
+  new versions of already-chunked documents are chunked.
 
 All chunks are inserted in one batch and one transaction; any error rolls back with nothing written.
 
@@ -25,13 +26,14 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 100
 
-# RawText is only read for documents without chunks.
+# RawText is only read for document versions without chunks.
 SELECT_VERSIONS = """
     SELECT v.DocumentId, v.Version,
            CASE WHEN c.DocumentId IS NULL THEN v.RawText END AS RawText,
            CASE WHEN c.DocumentId IS NULL THEN 0 ELSE 1 END AS HasChunks
     FROM dbo.DocumentVersions v
-    LEFT JOIN (SELECT DISTINCT DocumentId FROM dbo.Chunks) c ON c.DocumentId = v.DocumentId"""
+    LEFT JOIN (SELECT DISTINCT DocumentId, DocVersion FROM dbo.Chunks) c
+           ON c.DocumentId = v.DocumentId AND c.DocVersion = v.Version"""
 INSERT_CHUNK = """
     INSERT INTO dbo.Chunks (DocumentId, DocVersion, ChunkIndex, ChunkText, TokenEstimate, ContentHash)
     VALUES (?, ?, ?, ?, ?, ?)"""
