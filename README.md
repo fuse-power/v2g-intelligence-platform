@@ -130,11 +130,13 @@ new_versions = crawl_pdf_endpoints(get_database_connection)
 
 ## PDF text ingestion
 
-`extract_pdf` reads selectable text from a PDF, uses the first page for its
-title and publication/effective dates, and stores the full extracted text as
-version `raw_text`. Scanned PDFs without selectable text require OCR and are
-reported instead of being stored with empty content. Source attribution comes
-from the selected PDF endpoint and its associated source.
+`extract_pdf` reads selectable text from a PDF, uses PyMuPDF and Tesseract OCR
+for scanned pages and embedded images, and stores the combined text as version
+`raw_text`. OCR runs in memory and does not save or ingest image files. This
+recovers text from scanned pages, charts, and tables represented as images.
+Install the `PyMuPDF`, `pytesseract`, and `Pillow` Python packages, plus the
+Tesseract executable, on the machine running ingestion. Source attribution
+comes from the selected PDF endpoint and its associated source.
 
 `ingest_pdf_file` stores one PDF's extracted content using an active PDF
 `SourceEndpoint`. It records

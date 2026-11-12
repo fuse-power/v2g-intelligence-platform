@@ -145,6 +145,21 @@ class PdfReaderTests(unittest.TestCase):
         self.assertEqual(extracted.title, "Webpage report title")
         self.assertEqual(extracted.published_date, "2026-08-12")
 
+    @patch("src.ingestion.pdf_reader.extract_pdf_ocr_text")
+    @patch("src.ingestion.pdf_reader.PdfReader")
+    def test_appends_ocr_text_without_saving_images(
+        self, pdf_reader: Mock, extract_ocr_text: Mock
+    ) -> None:
+        pdf_reader.return_value = self.reader
+        extract_ocr_text.return_value = [
+            "[OCR text from PDF page 1]\nCapacity | Year\n50 MW | 2025"
+        ]
+
+        extracted = extract_pdf(self.pdf_path)
+
+        self.assertIn("Capacity | Year\n50 MW | 2025", extracted.content)
+        self.assertIn(FIRST_PAGE.strip(), extracted.content)
+
     @patch("src.ingestion.pdf_reader.PdfReader")
     def test_ingests_pdf_with_selected_endpoint(
         self, pdf_reader: Mock

@@ -14,6 +14,7 @@ from ..database.connection import DatabaseConnection
 from ..database.document_repository import plan_document_version, store_document_version
 from .document import Document
 from .pdf_blob_uploader import upload_pdf_blobs
+from .pdf_ocr import extract_pdf_ocr_text
 
 
 _DATE_PATTERNS = (
@@ -107,9 +108,23 @@ def extract_pdf(
 
     reader = PdfReader(path)
     page_text = [(page.extract_text() or "") for page in reader.pages]
+    try:
+        ocr_page_text = extract_pdf_ocr_text(path)
+    except RuntimeError as error:
+        ocr_page_text = []
+        if not any(text.strip() for text in page_text):
+            raise ValueError(f"No selectable text found in {path.name}; OCR unavailable: {error}") from error
+    page_text = [
+        "\n\n".join(part for part in (text.strip(), ocr_text.strip()) if part)
+        for text, ocr_text in zip(
+            page_text,
+            ocr_page_text if len(ocr_page_text) == len(page_text) else [""] * len(page_text),
+            strict=True,
+        )
+    ]
     content = "\n\n".join(text.strip() for text in page_text if text.strip()).strip()
     if not content:
-        raise ValueError(f"No selectable text found in {path.name}; OCR is required.")
+        raise ValueError(f"No selectable text or OCR text found in {path.name}.")
 
     first_page = page_text[0] if page_text else ""
     title = _first_page_title(

@@ -6,3 +6,6 @@ pyodbc
 azure-storage-blob
 pypdf
 fonttools
+PyMuPDF
+pytesseract
+Pillow
