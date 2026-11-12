@@ -29,10 +29,13 @@ class DatabaseConnection(Protocol):
     def close(self) -> None: ...
 
 
-def get_database_connection() -> DatabaseConnection:
-    """Open the configured Azure SQL Database connection."""
+def get_database_connection(local: bool = False) -> DatabaseConnection:
+    """Open the configured Azure SQL connection, or local SQL Server when local=True."""
     env_file = Path(__file__).resolve().parents[2] / ".env"
     load_dotenv(env_file)
+    if local:
+        return get_local_database_connection()
+
     connection_string = os.getenv("DATABASE_CONNECTION_STRING")
     if not connection_string:
         raise RuntimeError(
@@ -43,6 +46,15 @@ def get_database_connection() -> DatabaseConnection:
     import pyodbc
 
     return pyodbc.connect(connection_string)
+
+
+def add_local_db_argument(parser) -> None:
+    """Add the standard database-selection option to a command-line parser."""
+    parser.add_argument(
+        "--local-db",
+        action="store_true",
+        help="use LOCAL_SQL_SERVER and LOCAL_SQL_DATABASE from .env with Windows authentication",
+    )
 
 
 def get_local_database_connection(

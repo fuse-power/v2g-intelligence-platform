@@ -1,0 +1,699 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-12T03:49:08.550975+00:00",
+  "generation_model": "gpt-5.2",
+  "review_status": "pending_review",
+  "verified": false,
+  "review_notice": "LLM-generated draft only. Team review is required before use as ground truth.",
+  "source_documents": [
+    {
+      "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+      "version_id": 1,
+      "version": 1,
+      "filename": "EMC-Policy-Tracker-Q2-FINAL.pdf",
+      "page_count": 4,
+      "title": "EMC-Policy-Tracker-Q2-FINAL",
+      "pdf_metadata": {
+        "title": null,
+        "author": null,
+        "subject": null,
+        "creator": "Adobe InDesign 21.4 (Macintosh)",
+        "producer": "Adobe PDF Library 18.0",
+        "creation_date": "2026-08-13 10:08:43-04:00",
+        "modification_date": "2026-08-13 10:08:45-04:00"
+      },
+      "published_at": null,
+      "effective_from": null,
+      "effective_to": null,
+      "ingested_at": null
+    },
+    {
+      "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+      "version_id": 1,
+      "version": 1,
+      "filename": "Policy-Tracker-ENGLISH-FINAL.pdf",
+      "page_count": 3,
+      "title": "Policy-Tracker-ENGLISH-FINAL",
+      "pdf_metadata": {
+        "title": null,
+        "author": null,
+        "subject": null,
+        "creator": "Adobe InDesign 21.3 (Macintosh)",
+        "producer": "Adobe PDF Library 18.0",
+        "creation_date": "2026-05-26 11:54:30-04:00",
+        "modification_date": "2026-05-26 14:16:42-04:00"
+      },
+      "published_at": null,
+      "effective_from": null,
+      "effective_to": null,
+      "ingested_at": null
+    },
+    {
+      "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+      "version_id": 1,
+      "version": 1,
+      "filename": "VGIC+Reply+Comments+on+IOU+Rule+21+Application+Cost+Data.pdf",
+      "page_count": 16,
+      "title": "Microsoft Word - 2026-08-28 VGIC Reply Comments on IOU Rule 21 Application Cost Data.docx",
+      "pdf_metadata": {
+        "title": "Microsoft Word - 2026-08-28 VGIC Reply Comments on IOU Rule 21 Application Cost Data.docx",
+        "author": null,
+        "subject": null,
+        "creator": "Word",
+        "producer": "macOS Version 26.6.2 (Build 25G83) Quartz PDFContext",
+        "creation_date": "2026-08-28 21:44:39+00:00",
+        "modification_date": "2026-08-28 21:44:39+00:00"
+      },
+      "published_at": null,
+      "effective_from": null,
+      "effective_to": null,
+      "ingested_at": null
+    }
+  ],
+  "questions": [
+    {
+      "question_id": "generated-001",
+      "category": "factual",
+      "question": "According to the Q2 2026 EMC Policy Tracker, what did the federal government invest in EV charging infrastructure projects announced on April 8, 2026 (amount, number of projects, and total chargers)?",
+      "reference_answer": "On April 8, 2026, the Government of Canada invested $10.6 million for 14 EV charging infrastructure projects across Canada, totaling more than 1,600 chargers. [1]",
+      "short_reasoning": "The Q2 tracker’s April 8 entry explicitly lists the funding amount, project count, and charger total.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": "2026-04-08",
+      "supporting_document_ids": [
+        "eval-emc-policy-tracker-q2-final-0623e16a34"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "• $10.6 million for 14 EV charging infrastructure projects across Canada, totaling more than 1,600 chargers.",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-002",
+      "category": "factual",
+      "question": "What were the key changes described in the British Columbia ZEV Act update dated 2026-04-01 in the Q2 policy tracker?",
+      "reference_answer": "BC’s 2026-04-01 ZEV Act update described: reducing the 2035 ZEV sales target from 100% to 75%; removing the prohibition on the sale of new internal-combustion-engine vehicles from Jan. 1, 2035; and shifting the 2026 and 2030 ZEV sales targets to only the ZEV regulation. [1]",
+      "short_reasoning": "The Q2 tracker lists the specific amendments in bullet form.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": "2026-04-01",
+      "supporting_document_ids": [
+        "eval-emc-policy-tracker-q2-final-0623e16a34"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "The specific amendments that are being made to the act are:",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "• reducing the 2035 ZEV sales target from 100% to 75%",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "• removing the prohibition on the sale of new internal-combustion-engine vehicles from Jan. 1, 2035",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "• shifting the 2026 and 2030 ZEV sales targets to only the ZEV regulation to allow greater flexibility to adapt to changing market conditions",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-003",
+      "category": "technical",
+      "question": "In the VGIC reply comments, what two facts do the IOUs’ responses to the ALJ ruling 'clearly establish' about small non-NEM projects?",
+      "reference_answer": "VGIC states the IOUs’ responses clearly establish that (1) small non-NEM projects require almost no technical review, and (2) the reported costs are driven by administrative practices that differ substantially among the IOUs. [1]",
+      "short_reasoning": "The VGIC document explicitly enumerates the two facts in Section I.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": null,
+      "supporting_document_ids": [
+        "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "version_id": "1",
+          "page_number": 3,
+          "quote": "What the responses do clearly establish are two facts: (1) these small non-NEM projects require almost no technical review; (2) the costs the IOUs report are driven by administrative practices that differ substantially among them.",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-004",
+      "category": "technical",
+      "question": "What interim direction does VGIC recommend the California Commission provide for interconnection application fees for non-NEM/NBT projects of 30 kW or less?",
+      "reference_answer": "VGIC recommends interim direction to apply the NEM/NBT interconnection application fee (as it exists today or scaled for inflation since its last update) to non-NEM projects of 30 kW or less. [1]",
+      "short_reasoning": "The recommendation is stated in the bullet list of recommended Commission actions and reiterated in Section IV.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": null,
+      "supporting_document_ids": [
+        "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "version_id": "1",
+          "page_number": 3,
+          "quote": "Provide interim direction to apply the NEM/NBT interconnection application fee (as it exists today or scaled for inflation since its last update) to non-NEM projects of 30 kW or less",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "version_id": "1",
+          "page_number": 10,
+          "quote": "VGIC recommends that the Commission issue interim direction to the utilities providing that... the interconnection application fee applicable to a non -NEM/NBT project <30 kW be the fee applicable to a NEM/NBT project of the same size.",
+          "citation_valid": false,
+          "quote_found": false
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-005",
+      "category": "factual",
+      "question": "In Q1 2026, what did the federal government announce regarding the EV Import Agreement with China, including the intended quota and the MFN tariff rate?",
+      "reference_answer": "Canada intended to provide an initial country-specific quota of 49,000 EVs per year at a most-favoured-nation tariff rate of 6.1%. [1]",
+      "short_reasoning": "The Q1 policy tracker entry for 2026-01-16 lists both the quota and tariff rate.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": "2026-01-16",
+      "supporting_document_ids": [
+        "eval-policy-tracker-english-final-61743f9ddc"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "Canada intends to provide an initial country-specific quota of 49,000 electric vehicles (EVs) per year at a most-favoured-nation tariff rate of 6.1%.",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-006",
+      "category": "eligibility",
+      "question": "Under the federal EV Affordability Program (EVAP) described in the Q1 report, would a $49,000 EV built in a country with which Canada has a free trade agreement be eligible for rebates? Explain using the stated conditions.",
+      "reference_answer": "Yes—based on the stated conditions, eligibility is linked to vehicles made in a country with a free trade agreement and a final transaction value capped at $50k (except for EVs made in Canada). A $49,000 FTA-built EV meets both conditions. [1]",
+      "short_reasoning": "The question checks whether the scenario satisfies the two explicit EVAP constraints (FTA-built and under the $50k cap).",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": "2026-02-05",
+      "supporting_document_ids": [
+        "eval-policy-tracker-english-final-61743f9ddc"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "eligibility linked to véhicules made in a country with whom Canada has a free trade agreement andt a «final transaction value» capped at $50k except for EVs made in Canada.",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-007",
+      "category": "eligibility",
+      "question": "According to the Manitoba 2026 Budget EV rebate conditions in the Q1 tracker, is a Tesla manufactured in China and purchased after March 19, 2025 eligible for the rebate? Briefly explain which condition is not met.",
+      "reference_answer": "No. The Manitoba program conditions state that Tesla and EVs manufactured in China purchased after March 19, 2025 are not eligible, so this vehicle would not meet eligibility. [1]",
+      "short_reasoning": "The Q1 tracker explicitly lists an exclusion for Tesla and China-manufactured EVs purchased after a specific date.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": "2026-03-24",
+      "supporting_document_ids": [
+        "eval-policy-tracker-english-final-61743f9ddc"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "version_id": "1",
+          "page_number": 3,
+          "quote": "Tesla and EVs manufactured in China purchased after March 19, 2025 are not eligible for the rebate.",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-008",
+      "category": "comparative",
+      "question": "Compare the number of government meetings EMC held in Q1 2026 versus Q2 2026 as stated in the two EMC policy tracker reports. Which quarter had more meetings, and by how many?",
+      "reference_answer": "Q1 reports 33 government meetings, while Q2 reports 28 meetings; Q1 had 5 more meetings than Q2. [1][2]",
+      "short_reasoning": "Each report states a total meeting count; subtracting yields the difference.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": null,
+      "supporting_document_ids": [
+        "eval-emc-policy-tracker-q2-final-0623e16a34",
+        "eval-policy-tracker-english-final-61743f9ddc"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        },
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "version_id": "1",
+          "page_number": 1,
+          "quote": "Held 33 federal and provincial government meetings during the quarter",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 1,
+          "quote": "Held 28 meetings with federal and provincial officials",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-009",
+      "category": "comparative",
+      "question": "How do the Q1 and Q2 trackers characterize Transport Canada’s work on charging compatibility for imported EVs, and in which quarter is the discussion paper explicitly dated?",
+      "reference_answer": "Q1 notes March engagement expanding to 'charging standards for imports' and lists meetings including 'EV Charging Standards for Chinese EV imports,' while Q2 explicitly lists a dated Transport Canada 'Charging Compatibility For Imported EVs (TC – Discussion paper)' on 2026-05-06. The discussion paper is explicitly dated in Q2. [1][2]",
+      "short_reasoning": "Q1 references the topic in engagement summaries and meeting topics; Q2 includes a specific announcement entry with a date and description of the discussion paper.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": "2026-05-06",
+      "supporting_document_ids": [
+        "eval-emc-policy-tracker-q2-final-0623e16a34",
+        "eval-policy-tracker-english-final-61743f9ddc"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        },
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "version_id": "1",
+          "page_number": 1,
+          "quote": "March engagement expanded to technical implementation, charging standards for imports",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-policy-tracker-english-final-61743f9ddc",
+          "version_id": "1",
+          "page_number": 3,
+          "quote": "kWh billing, EV Charging Standards for Chinese EV imports",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 3,
+          "quote": "2026-05-06 FED Charging Compatibility For Imported EVs (TC – Discussion paper)",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-010",
+      "category": "factual",
+      "question": "What did Quebec’s March 2026 construction code update introduce for residential buildings with five or more units regarding EV charging infrastructure?",
+      "reference_answer": "It introduced requirements for installing basic infrastructure to support Level 2 EV charging at all parking spaces in residential buildings with five or more units. [1]",
+      "short_reasoning": "The Q2 tracker’s March 2026 Quebec entry lists the new requirement for 5+ unit buildings.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": "2026-03-01",
+      "supporting_document_ids": [
+        "eval-emc-policy-tracker-q2-final-0623e16a34"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-emc-policy-tracker-q2-final-0623e16a34",
+          "version_id": "1",
+          "page_number": 2,
+          "quote": "Introduction of requirements for installing basic infrastructure to support Level 2 EV charging at all parking spaces in residential buildings with five or more units.",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-011",
+      "category": "technical",
+      "question": "What did VGIC report about the share of non-NEM/NBT projects passing Initial Review for SCE and PG&E?",
+      "reference_answer": "VGIC reports SCE stated 98.4% of non-NEM/NBT projects passed Initial Review without requiring Supplemental Review or Detailed Study, and PG&E reported approximately 98%. [1]",
+      "short_reasoning": "These percentages are stated in Section III.A of the VGIC reply comments.",
+      "expected_response_type": "answer",
+      "insufficient_information_expected": false,
+      "requested_date": null,
+      "supporting_document_ids": [
+        "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452"
+      ],
+      "relevant_documents": [
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "expected_version_ids": [
+            1
+          ],
+          "versions": [
+            {
+              "version_id": 1,
+              "version": 1,
+              "published_at": null,
+              "effective_from": null,
+              "effective_to": null,
+              "ingested_at": null
+            }
+          ],
+          "expected_version_id": 1,
+          "version": 1
+        }
+      ],
+      "source_citations": [
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "version_id": "1",
+          "page_number": 8,
+          "quote": "SCE reports that 98.4% of non-NEM/NBT projects during the 2024–2025 period passed Initial Review",
+          "citation_valid": true,
+          "quote_found": true
+        },
+        {
+          "document_id": "eval-vgic-reply-comments-on-iou-rule-21-application-cost-data-2ae183b452",
+          "version_id": "1",
+          "page_number": 8,
+          "quote": "PG&E reports approximately 98%.",
+          "citation_valid": true,
+          "quote_found": true
+        }
+      ],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    },
+    {
+      "question_id": "generated-012",
+      "category": "unanswerable",
+      "question": "What is the exact timeline (specific month and year) for when SCE will complete developing similar automated functionality for a subset of non-NEM/NBT standard projects?",
+      "reference_answer": "The supplied sources do not contain enough information to give a specific completion timeline for SCE’s development of similar automation functionality for non-NEM/NBT projects.",
+      "short_reasoning": "The VGIC document states SCE expects to develop similar functionality but explicitly notes no timeline is provided.",
+      "expected_response_type": "insufficient_information",
+      "insufficient_information_expected": true,
+      "requested_date": null,
+      "supporting_document_ids": [],
+      "relevant_documents": [],
+      "source_citations": [],
+      "review_status": "pending_review",
+      "reviewed": false,
+      "verified": false
+    }
+  ]
+}

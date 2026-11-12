@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "verified": true,
+  "review_status": "reviewed_synthetic_fixture",
+  "source_documents": [
+    {
+      "document_id": "SYN-V2G-001",
+      "version_id": 1,
+      "version": 1,
+      "published_at": "2024-01-15",
+      "effective_from": "2024-02-01",
+      "effective_to": "2025-04-01"
+    },
+    {
+      "document_id": "SYN-V2G-001",
+      "version_id": 2,
+      "version": 2,
+      "published_at": "2025-03-01",
+      "effective_from": "2025-04-01",
+      "effective_to": "2026-04-01"
+    },
+    {
+      "document_id": "SYN-V2G-001",
+      "version_id": 3,
+      "version": 3,
+      "published_at": "2026-03-15",
+      "effective_from": "2026-04-01",
+      "effective_to": null
+    }
+  ],
+  "questions": [
+    {
+      "question_id": "synthetic-current",
+      "category": "factual",
+      "question": "As of 2026-06-01, what is the maximum project award under the V2G Pilot Funding Program?",
+      "reference_answer": "The maximum project award is $1.8 million [1].",
+      "expected_response_type": "answer",
+      "requested_date": "2026-06-01",
+      "supporting_document_ids": ["SYN-V2G-001"],
+      "relevant_documents": [
+        {
+          "document_id": "SYN-V2G-001",
+          "expected_version_id": 3,
+          "version": 3
+        }
+      ],
+      "review_status": "reviewed_synthetic_fixture",
+      "verified": true
+    },
+    {
+      "question_id": "synthetic-historical",
+      "category": "factual",
+      "question": "On 2025-06-01, what was the minimum number of bidirectional vehicles required?",
+      "reference_answer": "The project required at least 40 bidirectional electric vehicles [1].",
+      "expected_response_type": "answer",
+      "requested_date": "2025-06-01",
+      "supporting_document_ids": ["SYN-V2G-001"],
+      "relevant_documents": [
+        {
+          "document_id": "SYN-V2G-001",
+          "expected_version_id": 2,
+          "version": 2
+        }
+      ],
+      "review_status": "reviewed_synthetic_fixture",
+      "verified": true
+    },
+    {
+      "question_id": "synthetic-comparison",
+      "category": "comparative",
+      "question": "Compare the maximum award in versions 1, 2, and 3 of the synthetic V2G policy.",
+      "reference_answer": "The maximum awards were $1.2 million in version 1, $1.5 million in version 2, and $1.8 million in version 3 [1].",
+      "expected_response_type": "answer",
+      "requested_date": null,
+      "supporting_document_ids": ["SYN-V2G-001"],
+      "relevant_documents": [
+        {
+          "document_id": "SYN-V2G-001",
+          "expected_version_ids": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "review_status": "reviewed_synthetic_fixture",
+      "verified": true
+    }
+  ]
+}

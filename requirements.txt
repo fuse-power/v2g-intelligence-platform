@@ -9,3 +9,5 @@ fonttools
 PyMuPDF
 pytesseract
 Pillow
+openai
+llama-index-core
