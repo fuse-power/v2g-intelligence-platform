@@ -12,6 +12,7 @@ All rows are inserted in one transaction; any error rolls back with nothing writ
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -24,13 +25,18 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 BATCH_SIZE = 100
 
-SELECT_PENDING = """
+load_dotenv(os.path.join(ROOT, ".env"))
+DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
+if not re.fullmatch(r"[A-Za-z_]+", DB_SCHEMA):
+    sys.exit("DB_SCHEMA in .env may only contain letters and underscores")
+
+SELECT_PENDING = f"""
     SELECT c.ChunkId, c.ChunkText
-    FROM dbo.Chunks c
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.Embeddings e WHERE e.ChunkId = c.ChunkId)
+    FROM {DB_SCHEMA}.Chunks c
+    WHERE NOT EXISTS (SELECT 1 FROM {DB_SCHEMA}.Embeddings e WHERE e.ChunkId = c.ChunkId)
     ORDER BY c.ChunkId"""
 INSERT_EMBEDDING = f"""
-    INSERT INTO dbo.Embeddings (EmbeddingId, ChunkId, Model, Dimensions, CreatedAt, Embedding)
+    INSERT INTO {DB_SCHEMA}.Embeddings (EmbeddingId, ChunkId, Model, Dimensions, CreatedAt, Embedding)
     VALUES (?, ?, ?, ?, ?, CAST(? AS VECTOR({EMBEDDING_DIMENSIONS})))"""
 
 

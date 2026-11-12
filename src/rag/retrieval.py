@@ -23,6 +23,12 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 TOP_K = 50
 KEEP = 5
+
+load_dotenv(os.path.join(ROOT, ".env"))
+DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
+if not re.fullmatch(r"[A-Za-z_]+", DB_SCHEMA):
+    sys.exit("DB_SCHEMA in .env may only contain letters and underscores")
+
 HISTORY_TURNS = 5
 DATE_WEIGHT = 0.2
 DATE_WEIGHT_WITH_YEAR = 0.5
@@ -37,6 +43,8 @@ ANSWER_INSTRUCTIONS = (
     "Cite sources inline with their numbers, like [1] or [2]. "
     "Every factual claim must carry a citation; leave out any claim the sources do not support. "
     "Do not use sources that are not relevant to the question. "
+    "Only include an item if it matches the kind of thing the question asks for and the group it names; "
+    "leave out items that only loosely relate. "
     "If the question names a region, such as California, include only programs or facts that belong to that "
     "region, and leave out items from other regions, even if they appear in the sources. "
     "If the sources do not cover the question, or the region it asks about, say so instead of guessing. "
@@ -51,19 +59,19 @@ REWRITE_INSTRUCTIONS = (
     "do not expand, rephrase, reorder or correct them. "
     "Only add the missing context from the history, such as the topic or region, and only where the question "
     "depends on it, for example by replacing a pronoun or adding a missing subject. "
+    "If the question is a follow-up that names a new item but no topic, add the topic from the previous question. "
+    "If it brings its own topic or is unrelated, return it unchanged. "
     "If the question already makes sense on its own, return it exactly unchanged. "
     "Do not answer the question. Return only the question.")
 
 SEARCH = f"""
-    SELECT TOP (?) c.ChunkId, c.DocumentId, d.Title, d.CanonicalUrl AS URL, v.PublishedAt, c.ChunkText,
+    SELECT TOP (?) c.ChunkId, c.DocumentId, d.Title, d.CanonicalUrl AS URL, v.PublishedAt, v.ValidFrom, v.ValidTo, c.ChunkText,
            VECTOR_DISTANCE('cosine', e.Embedding, CAST(CAST(? AS NVARCHAR(MAX)) AS VECTOR({EMBEDDING_DIMENSIONS}))) AS Distance
-    FROM dbo.Embeddings e
-    JOIN dbo.Chunks c ON c.ChunkId = e.ChunkId
-    JOIN dbo.Documents d ON d.DocumentId = c.DocumentId
-    JOIN dbo.DocumentVersions v ON v.DocumentId = c.DocumentId AND v.Version = c.DocVersion
+    FROM {DB_SCHEMA}.Embeddings e
+    JOIN {DB_SCHEMA}.Chunks c ON c.ChunkId = e.ChunkId
+    JOIN {DB_SCHEMA}.Documents d ON d.DocumentId = c.DocumentId
+    JOIN {DB_SCHEMA}.DocumentVersions v ON v.DocumentId = c.DocumentId AND v.Version = c.DocVersion
     ORDER BY Distance"""
-
-load_dotenv(os.path.join(ROOT, ".env"))
 
 
 def openai_client():
@@ -114,12 +122,27 @@ def rerank(question, results, keep=KEEP):
     """The top keep results by score, best first, each a copy of its dict with Score added.
     Score = (1 - date_weight) * similarity + date_weight * recency, where similarity is 1 - Distance and
     date_weight is DATE_WEIGHT_WITH_YEAR if question contains a four-digit year, else DATE_WEIGHT."""
-    date_weight = DATE_WEIGHT_WITH_YEAR if YEAR_PATTERN.search(question) else DATE_WEIGHT
+    year_match = YEAR_PATTERN.search(question)
+    question_year = int(year_match.group(0)) if year_match else None
+    date_weight = DATE_WEIGHT_WITH_YEAR if year_match else DATE_WEIGHT
     today = date.today()
     scored = []
     for row in results:
         similarity = 1 - row["Distance"]
-        score = (1 - date_weight) * similarity + date_weight * recency(row["PublishedAt"], today)
+        if question_year is None:
+            date_score = recency(row["PublishedAt"], today)
+        else:
+            valid_from, valid_to = row.get("ValidFrom"), row.get("ValidTo")
+            if valid_from is not None and valid_to is not None:
+                low, high = sorted((valid_from.year, valid_to.year))
+                distance = 0 if low <= question_year <= high else min(abs(question_year - low),
+                                                                       abs(question_year - high))
+                date_score = math.exp(-distance)
+            elif row["PublishedAt"] is not None:
+                date_score = math.exp(-abs(row["PublishedAt"].year - question_year))
+            else:
+                date_score = MISSING_RECENCY
+        score = (1 - date_weight) * similarity + date_weight * date_score
         scored.append({**row, "Score": score})
     scored.sort(key=lambda row: row["Score"], reverse=True)
     seen = set()

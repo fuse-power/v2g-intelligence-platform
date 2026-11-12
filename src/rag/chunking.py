@@ -15,6 +15,7 @@ All chunks are inserted in one batch and one transaction; any error rolls back w
 import argparse
 import hashlib
 import os
+import re
 import sys
 
 import pyodbc
@@ -26,16 +27,21 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 100
 
+load_dotenv(os.path.join(ROOT, ".env"))
+DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
+if not re.fullmatch(r"[A-Za-z_]+", DB_SCHEMA):
+    sys.exit("DB_SCHEMA in .env may only contain letters and underscores")
+
 # RawText is only read for document versions without chunks.
-SELECT_VERSIONS = """
+SELECT_VERSIONS = f"""
     SELECT v.DocumentId, v.Version,
            CASE WHEN c.DocumentId IS NULL THEN v.RawText END AS RawText,
            CASE WHEN c.DocumentId IS NULL THEN 0 ELSE 1 END AS HasChunks
-    FROM dbo.DocumentVersions v
-    LEFT JOIN (SELECT DISTINCT DocumentId, DocVersion FROM dbo.Chunks) c
+    FROM {DB_SCHEMA}.DocumentVersions v
+    LEFT JOIN (SELECT DISTINCT DocumentId, DocVersion FROM {DB_SCHEMA}.Chunks) c
            ON c.DocumentId = v.DocumentId AND c.DocVersion = v.Version"""
-INSERT_CHUNK = """
-    INSERT INTO dbo.Chunks (DocumentId, DocVersion, ChunkIndex, ChunkText, TokenEstimate, ContentHash)
+INSERT_CHUNK = f"""
+    INSERT INTO {DB_SCHEMA}.Chunks (DocumentId, DocVersion, ChunkIndex, ChunkText, TokenEstimate, ContentHash)
     VALUES (?, ?, ?, ?, ?, ?)"""
 
 
