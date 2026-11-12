@@ -17,9 +17,9 @@ SSMS and VS Code are different clients. Closing SSMS does not stop the Python cl
 ## Verified status on November 4, 2026
 
 - Azure SQL snapshot: 414 documents, 1,014 chunks, 1,014 embeddings and 13 user tables.
-- Six document versions have saved predictions: 19, 20, 21, 28, 52 and 309, each version 1. There are eight document-label links. An empty label array still has saved classification provenance.
+- All 414 current documents have saved classifications verified against SQL provenance and expected label links. 408 were newly classified and six earlier results retained. Zero missing or stale classifications. 117 empty category/tag results are completed predictions for review. Input: title plus first 800 words. 82 documents exceed 800 words; 135 have fewer than 50 words. Coverage is complete for the audited snapshot, but accuracy and endpoint defaults await team review. An empty label array still has saved classification provenance.
 - Query and document inference, SQL writeback and classification-aware vector retrieval have run live. Two retrieval examples returned five chunks each, one with label filters and one with broader fallback.
-- The targeted suite has 21 automated tests. Mocked API tests check integration behavior; they do not measure model accuracy.
+- The targeted suite has 26 automated tests. Mocked API tests check integration behavior; they do not measure model accuracy.
 - One assisted human-reviewed development document improved from 0/1 to 1/1 category exact match after prompt revision. This is not an unseen accuracy estimate. Larger reviewed evaluation remains necessary.
 - Endpoint defaults are unconfirmed. Predictions are not all reviewed: document 28's POLICY_LEGISLATION assignment should be checked against the short text, and document 20's empty categories against the funding definition.
 - No hosted UI, automatic ingestion scheduling, or RAG answer generation is included. The HTML report is a static snapshot.
@@ -66,6 +66,22 @@ Get-Content data/classification_v1/my_batch_results.json
 
 Replace the IDs with the documents you intend to classify. Each document triggers a paid API call and an individual SQL transaction. `Committed d20v1` means document ID 20, version 1 was saved. It does not mean 20 documents. Earlier successful documents remain committed if a later item fails. Reruns can change predictions and replace classifier-owned links, so coordinate shared batches with the team.
 
+## Classify or resume the entire current corpus
+
+```powershell
+.\.venv\Scripts\python.exe -m src.classification.bulk --batch-size 50 --workers 4 --output data/classification_v1/full_corpus_run.json
+```
+
+This makes paid API calls and commits results to shared SQL. It checks all current documents and skips saved results only when their identity, input hash, prompt hash/version, model and valid output match. Each worker has its own SQL connection. The run records progress after every document and continues past individual failures. Rerun to resume incomplete work. Empty text is reported instead of being sent to the LLM. Unconfirmed endpoint defaults stay unset.
+
+Read-only completion audit:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.classification.audit --output data/classification_v1/full_corpus_audit.json
+```
+
+The audit checks current coverage, input/prompt provenance and the presence of predicted SQL label links. It measures execution and persistence completeness, not classification accuracy. The HTML evidence page includes searchable results and the supplied excerpt for team review.
+
 ## Retrieve evidence
 
 ```powershell
@@ -104,7 +120,7 @@ No new tables were created. Three columns were added:
 Offline software checks:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest tests.classification.test_specification tests.classification.test_llm_integration tests.classification.test_single_review tests.classification.test_sql_pipeline -v
+.\.venv\Scripts\python.exe -m unittest tests.classification.test_specification tests.classification.test_llm_integration tests.classification.test_single_review tests.classification.test_sql_pipeline tests.classification.test_bulk -v
 ```
 
 Live inference can vary, including at temperature zero. Schema validity proves the format, not semantic correctness. The classifier reads the title and at most the first 800 whitespace-delimited words, so later evidence can be missed. Allowed labels can be multiple or empty. Review category/tag relevance, jurisdiction and time intent against the actual supplied excerpt.
@@ -121,6 +137,7 @@ Live inference can vary, including at temperature zero. Schema validity proves t
 | `sql_pipeline.py` | Migration, SQL classification and vector retrieval commands |
 | `retrieval.py` | Classification-to-filter planning |
 | `evaluate.py` / `baseline.py` | Reviewed metrics and comparison baseline |
+| `bulk.py` / `audit.py` | Resumable corpus processing and read-only completion checks |
 | `showcase.py` | Read-only HTML evidence export |
 
 All Python files above are in `src/classification`. The runnable classifier is the submitted work. The slide deck explains it, the HTML shows saved evidence, and the tests check implementation behavior.
