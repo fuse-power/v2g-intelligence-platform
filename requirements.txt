@@ -1,12 +1,9 @@
 feedparser
 requests
 python-dotenv
-pyodbc
 pyyaml
+pyodbc
+azure-storage-blob
+pypdf
 llama-index-core
 openai
-
-What V2G funding or incentive programs exist in California for bidirectional charging?”
-Which of these is offered by a utility?
-
-How much incentive is available for bidirectional equipment?
