@@ -1,330 +1,420 @@
-"""Generate a draft ground-truth question set from PDFs in data/eval-pdf.
+"""Generate five draft evaluation questions from Azure RawText per ingestion type.
 
-    python -m src.evaluation.generate_dataset --output src/evaluation/datasets/generated_questions.json
+    python -m src.evaluation.generate_dataset
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from pypdf import PdfReader
+
+from ..database.connection import get_database_connection
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_PDF_DIR = ROOT / "data" / "eval-pdf"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent / "datasets" / "generated_questions.json"
 DEFAULT_MODEL = "gpt-5.2"
+QUESTIONS_PER_TYPE = 5
+MAX_RAWTEXT_CHARS = 16000
+TOPIC_TERMS = (
+    "vehicle",
+    "charging",
+    "v2g",
+    "electric",
+    "grid",
+    "battery",
+    "utility",
+    "energy",
+    "ev",
+    "transport",
+)
+
+SOURCE_QUERY = """
+    SELECT e.IngestionMethod, e.ContentType, d.DocumentId, d.Title, d.CanonicalUrl,
+           v.Version, v.Status, v.PublishedAt, v.ValidFrom, v.ValidTo, v.Notes,
+           LEFT(v.RawText, ?) AS RawText, LEN(v.RawText) AS RawTextLength
+    FROM dbo.SourceEndpoints AS e
+    JOIN dbo.Documents AS d ON d.EndpointId = e.EndpointId
+    JOIN dbo.DocumentVersions AS v ON v.DocumentId = d.DocumentId
+    WHERE e.IsActive = 1
+      AND v.Status IN ('active', 'superseded')
+      AND NULLIF(LTRIM(RTRIM(v.RawText)), '') IS NOT NULL
+    ORDER BY d.DocumentId, v.Version DESC
+"""
+
+SOURCE_TYPE_ORDER = ("rss", "manual_pdf", "crawl_html", "crawl_pdf")
+SOURCE_TYPE_LABELS = {
+    "rss": "RSS feed",
+    "manual_pdf": "manually ingested PDF",
+    "crawl_html": "crawled HTML page",
+    "crawl_pdf": "crawled PDF",
+}
+SOURCE_TYPES_SQL = {
+    "rss": ("feed", {"xml", "json"}),
+    "manual_pdf": ("manual-pdf", {"pdf"}),
+    "crawl_html": ("crawl", {"html"}),
+    "crawl_pdf": ("crawl", {"pdf"}),
+}
 
 
-def _stable_document_id(path: Path) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9]+", "-", path.stem).strip("-").lower()
-    fingerprint = hashlib.sha256(path.name.encode("utf-8")).hexdigest()[:10]
-    return f"eval-{slug}-{fingerprint}"
+def _source_type(row: dict[str, Any]) -> str | None:
+    method = str(row.get("IngestionMethod") or "").strip().casefold()
+    content_type = str(row.get("ContentType") or "").strip().casefold()
+    for source_type, (expected_method, content_types) in SOURCE_TYPES_SQL.items():
+        if method == expected_method and content_type in content_types:
+            return source_type
+    return None
 
 
-def _metadata_value(value: Any) -> str | None:
-    return str(value) if value is not None else None
+def _as_date(value: Any) -> date | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value)[:10])
 
 
-def extract_pdf_document(path: Path, document_map: dict[str, Any]) -> dict[str, Any]:
-    reader = PdfReader(path)
-    pages = [
-        {"page_number": page_number, "text": page.extract_text() or ""}
-        for page_number, page in enumerate(reader.pages, start=1)
+def _requested_date(row: dict[str, Any]) -> str | None:
+    notes = str(row.get("Notes") or "").casefold()
+    if "manual pdf metadata workbook" in notes:
+        return None
+    start = _as_date(row.get("ValidFrom"))
+    end = _as_date(row.get("ValidTo"))
+    if start is None or (end is not None and start >= end):
+        return None
+    return start.isoformat()
+
+
+def _valid_on(row: dict[str, Any], requested_date: date) -> bool:
+    start = _as_date(row.get("ValidFrom"))
+    end = _as_date(row.get("ValidTo"))
+    return (start is None or start <= requested_date) and (end is None or requested_date < end)
+
+
+def _question_date(
+    source_type: str,
+    row: dict[str, Any],
+    versions: list[dict[str, Any]],
+) -> tuple[str | None, bool]:
+    if source_type != "crawl_pdf":
+        return _requested_date(row), False
+
+    historical = [
+        version for version in versions
+        if str(version.get("Status", "")).casefold() == "superseded"
     ]
-    if not any(page["text"].strip() for page in pages):
-        raise ValueError(f"No selectable text found in {path.name}; OCR is required for this PDF.")
+    if not historical:
+        return _requested_date(row), False
+    valid_to_dates = [_as_date(version.get("ValidTo")) for version in historical]
+    if any(value is None for value in valid_to_dates):
+        return None, True
+    candidate = max(valid_to_dates) + timedelta(days=1)
+    if not _valid_on(row, candidate) or any(
+        _valid_on(version, candidate) for version in historical
+    ):
+        return None, True
+    return candidate.isoformat(), True
 
-    override = document_map.get(path.name, {})
-    metadata = reader.metadata
-    document_id = str(override.get("document_id") or _stable_document_id(path))
-    version_id = override.get("version_id")
-    if version_id is None:
-        version_id = override.get("version", 1)
-    return {
-        "document_id": document_id,
-        "version_id": version_id,
-        "version": override.get("version", 1),
-        "filename": path.name,
-        "page_count": len(pages),
-        "title": override.get("title") or (_metadata_value(metadata.title) if metadata else None) or path.stem,
-        "pdf_metadata": {
-            "title": _metadata_value(metadata.title) if metadata else None,
-            "author": _metadata_value(metadata.author) if metadata else None,
-            "subject": _metadata_value(metadata.subject) if metadata else None,
-            "creator": _metadata_value(metadata.creator) if metadata else None,
-            "producer": _metadata_value(metadata.producer) if metadata else None,
-            "creation_date": _metadata_value(metadata.creation_date) if metadata else None,
-            "modification_date": _metadata_value(metadata.modification_date) if metadata else None,
-        },
-        "published_at": override.get("published_at"),
-        "effective_from": override.get("effective_from"),
-        "effective_to": override.get("effective_to"),
-        "ingested_at": override.get("ingested_at"),
-        "pages": pages,
+
+def _date_source(
+    sources: list[dict[str, Any]],
+    source_type: str,
+) -> dict[str, Any] | None:
+    candidates = [source for source in sources if source.get("_QuestionDate")]
+    if source_type == "crawl_pdf":
+        historical = [
+            source for source in candidates
+            if source.get("_HasPriorVersion")
+        ]
+        if historical:
+            return historical[0]
+    return candidates[0] if candidates else None
+
+
+def _is_topic_relevant(row: dict[str, Any]) -> bool:
+    title = str(row.get("Title") or "").casefold()
+    if "privacy" in title or "cookie" in title:
+        return False
+    text = str(row.get("RawText") or "").casefold()
+    return any(term in title or term in text for term in TOPIC_TERMS)
+
+
+def select_question_sources(
+    rows: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    grouped: dict[str, dict[str, list[dict[str, Any]]]] = {
+        source_type: {} for source_type in SOURCE_TYPE_ORDER
     }
+    for row in rows:
+        source_type = _source_type(row)
+        if source_type is None or len(str(row.get("RawText") or "").strip()) < 100:
+            continue
+        document_id = str(row.get("DocumentId"))
+        grouped[source_type].setdefault(document_id, []).append(row)
 
+    selected_by_type: dict[str, list[dict[str, Any]]] = {}
+    for source_type in SOURCE_TYPE_ORDER:
+        candidates = []
+        for versions in grouped[source_type].values():
+            active = [row for row in versions if str(row.get("Status", "")).casefold() == "active"]
+            historical = [
+                row for row in versions
+                if str(row.get("Status", "")).casefold() == "superseded"
+                and _requested_date(row) is not None
+            ]
+            if active:
+                chosen = max(active, key=lambda row: int(row.get("RawTextLength") or 0))
+            else:
+                continue
+            if _is_topic_relevant(chosen):
+                question_date, has_prior_version = _question_date(source_type, chosen, versions)
+                candidates.append({
+                    **chosen,
+                    "_QuestionDate": question_date,
+                    "_HasPriorVersion": has_prior_version,
+                })
 
-def _normalized(text: str) -> str:
-    return " ".join(text.casefold().split())
-
-
-def _validate_citation(
-    citation: dict[str, Any],
-    documents: dict[tuple[str, str], dict[str, Any]],
-) -> dict[str, Any]:
-    citation = dict(citation)
-    document_id = str(citation.get("document_id", ""))
-    version_id = str(citation.get("version_id", ""))
-    document = documents.get((document_id, version_id))
-    page_number = citation.get("page_number")
-    page = None
-    if document is not None and isinstance(page_number, int):
-        page = next((item for item in document["pages"] if item["page_number"] == page_number), None)
-    quote = citation.get("quote")
-    quote_found = bool(
-        page and isinstance(quote, str) and quote.strip()
-        and _normalized(quote) in _normalized(page["text"])
-    )
-    citation["citation_valid"] = bool(
-        document
-        and page is not None
-        and quote_found
-    )
-    citation["quote_found"] = quote_found
-    return citation
-
-
-def _generation_prompt(documents: list[dict[str, Any]]) -> str:
-    source_blocks = []
-    for document in documents:
-        page_text = "\n\n".join(
-            f"[PAGE {page['page_number']}]\n{page['text']}" for page in document["pages"]
+        candidates.sort(
+            key=lambda row: (
+                bool(
+                    source_type == "crawl_pdf"
+                    and row.get("_HasPriorVersion")
+                    and row.get("_QuestionDate")
+                ),
+                int(row.get("RawTextLength") or 0),
+            ),
+            reverse=True,
         )
+        if len(candidates) < QUESTIONS_PER_TYPE:
+            raise ValueError(
+                f"Azure SQL has only {len(candidates)} usable {SOURCE_TYPE_LABELS[source_type]} "
+                f"documents; {QUESTIONS_PER_TYPE} are required."
+            )
+        selected = candidates[:QUESTIONS_PER_TYPE]
+
+        date_candidates = [
+            row for row in candidates
+            if row.get("_QuestionDate")
+        ]
+        if date_candidates and not any(row.get("_QuestionDate") for row in selected):
+            preferred_date = _date_source(date_candidates, source_type)
+            if preferred_date is not None:
+                selected[-1] = preferred_date
+        selected_by_type[source_type] = selected
+    return selected_by_type
+
+
+def load_azure_sources() -> dict[str, list[dict[str, Any]]]:
+    with closing(get_database_connection()) as connection:
+        cursor = connection.cursor()
+        cursor.execute(SOURCE_QUERY, MAX_RAWTEXT_CHARS)
+        columns = [column[0] for column in cursor.description]
+        rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+    return select_question_sources(rows)
+
+
+def _generation_prompt(source_type: str, sources: list[dict[str, Any]]) -> str:
+    source_blocks = []
+    date_source = _date_source(sources, source_type)
+    date_source_key = (
+        (str(date_source["DocumentId"]), str(date_source["Version"]))
+        if date_source is not None
+        else None
+    )
+    for source in sources:
+        key = (str(source["DocumentId"]), str(source["Version"]))
+        requested_date = source.get("_QuestionDate") if key == date_source_key else None
         source_blocks.append(
-            f"DOCUMENT ID: {document['document_id']}\n"
-            f"VERSION ID: {document['version_id']}\n"
-            f"TITLE: {document['title']}\n"
-            f"CONTENT (page labels are authoritative):\n{page_text}"
+            f"DOCUMENT ID: {source['DocumentId']}\n"
+            f"VERSION: {source['Version']}\n"
+            f"TITLE: {source['Title']}\n"
+            f"CANONICAL URL: {source['CanonicalUrl']}\n"
+            f"DATE SCOPE: {requested_date or 'No requested date; do not ask an as-of question.'}\n"
+            f"RAWTEXT:\n{source['RawText']}"
         )
     return (
-        "Create a draft evaluation question set using only the supplied document contents. "
-        "Return a JSON object with a 'questions' array. Include a variety of factual, eligibility, "
-        "technical, comparative, and unanswerable questions. Include at least one of each category "
-        "when the source contents make it possible. Comparative questions should compare supported facts "
-        "across supplied documents or versions. At least one unanswerable question must request information "
-        "that the supplied contents do not establish. Do not answer an unanswerable question by guessing.\n\n"
-        "Each question object must contain: category, question, reference_answer, short_reasoning, "
-        "expected_response_type ('answer' or 'insufficient_information'), requested_date (ISO date or null), "
-        "and citations (array of objects with document_id, version_id, page_number, and a short exact quote). "
-        "Use inline citation markers such as [1] in the reference_answer and keep it concise, in the RAG "
-        "assistant's short factual-answer style. For eligibility questions include a brief explanation of "
-        "which stated conditions are or are not met. For insufficient-information cases, the reference answer "
-        "must explicitly say the supplied sources do not contain enough information. Never invent a date, "
-        "amount, eligibility rule, document ID, version ID, page, or quote. Cite every factual answer claim. "
-        "For unanswerable questions citations should be empty. Use only these categories: factual, eligibility, "
-        "technical, comparative, unanswerable.\n\n"
+        f"Create exactly {QUESTIONS_PER_TYPE} answerable evaluation questions for the "
+        f"{SOURCE_TYPE_LABELS[source_type]} sources below, exactly one question per source. "
+        "Use only that source's RawText for its answer; do not combine documents or use outside knowledge. "
+        "Questions and answers must test concrete facts stated in RawText. Keep answers concise. "
+        "Avoid personal information such as individual contact details, postal/business addresses, or signatures. "
+        "For the one source with a non-null date scope, ask explicitly 'As of YYYY-MM-DD' using that exact date. "
+        "Do not add an as-of date to the other questions. "
+        "Never invent facts, dates, document IDs, versions, or quotes. "
+        "Return a JSON object with a 'questions' array. Each item must have question, reference_answer, "
+        "document_id, and version_id.\n\n"
         + "\n\n".join(source_blocks)
     )
 
 
-def generate_questions(
-    documents: list[dict[str, Any]],
+def _generate_category(
+    source_type: str,
+    sources: list[dict[str, Any]],
     model: str,
-    api_key: str | None = None,
-) -> dict[str, Any]:
+    client: Any,
+) -> list[dict[str, Any]]:
+    messages = [
+        {
+            "role": "system",
+            "content": "Create evidence-grounded evaluation data. Do not use knowledge outside the supplied RawText.",
+        },
+        {"role": "user", "content": _generation_prompt(source_type, sources)},
+    ]
+    for attempt in range(2):
+        response = client.chat.completions.create(
+            model=model,
+            response_format={"type": "json_object"},
+            messages=messages,
+        )
+        content = response.choices[0].message.content
+        if not content:
+            raise RuntimeError(f"Question generation returned an empty response for {source_type}.")
+        try:
+            generated = json.loads(content)
+        except json.JSONDecodeError as error:
+            raise RuntimeError(f"Question generation returned invalid JSON for {source_type}.") from error
+        try:
+            return _validate_category_questions(source_type, sources, generated)
+        except ValueError as error:
+            if attempt == 1:
+                raise
+            messages.extend([
+                {"role": "assistant", "content": content},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Correct the JSON to address this validation error: {error}. "
+                        "Keep exactly one question per provided document/version. Return only the corrected JSON."
+                    ),
+                },
+            ])
+    raise RuntimeError(f"Question generation failed for {source_type}.")
+
+
+def _validate_category_questions(
+    source_type: str,
+    sources: list[dict[str, Any]],
+    generated: Any,
+) -> list[dict[str, Any]]:
+    if not isinstance(generated, dict):
+        raise ValueError(f"Question generation must return a JSON object for {source_type}.")
+    questions = generated.get("questions")
+    if not isinstance(questions, list) or len(questions) != QUESTIONS_PER_TYPE:
+        raise ValueError(
+            f"Question generation must return exactly {QUESTIONS_PER_TYPE} questions for {source_type}."
+        )
+
+    source_by_key = {
+        (str(source["DocumentId"]), str(source["Version"])): source
+        for source in sources
+    }
+    seen_sources = set()
+    validated = []
+    date_source = _date_source(sources, source_type)
+    for index, question in enumerate(questions, start=1):
+        if not isinstance(question, dict):
+            raise ValueError(f"{source_type} question {index} is not an object.")
+        key = (str(question.get("document_id")), str(question.get("version_id")))
+        source = source_by_key.get(key)
+        if source is None or key in seen_sources:
+            raise ValueError(f"{source_type} question {index} has an unknown or duplicate source version.")
+        seen_sources.add(key)
+        for field in ("question", "reference_answer"):
+            if not isinstance(question.get(field), str) or not question[field].strip():
+                raise ValueError(f"{source_type} question {index} has no {field}.")
+
+        expected_date = (
+            date_source.get("_QuestionDate")
+            if date_source and key == (str(date_source["DocumentId"]), str(date_source["Version"]))
+            else None
+        )
+        question_text = question["question"].strip()
+        if expected_date and not re.search(
+            rf"\bas of\s+{re.escape(expected_date)}\b",
+            question_text,
+            flags=re.IGNORECASE,
+        ):
+            question_text = f"As of {expected_date}, {question_text[0].lower() + question_text[1:]}"
+
+        validated.append({
+            "question": question_text,
+            "reference_answer": question["reference_answer"].strip(),
+            "requested_date": expected_date,
+            "document_id": source["DocumentId"],
+            "version_id": source["Version"],
+        })
+    if seen_sources != set(source_by_key):
+        raise ValueError(f"Question generation did not use every selected {source_type} source.")
+    return validated
+
+
+def generate_dataset(model: str) -> dict[str, Any]:
     try:
         from openai import OpenAI
     except ImportError as error:
-        raise RuntimeError(
-            "The PDF question generator needs the existing OpenAI client; install the openai package "
-            "in the project environment."
-        ) from error
+        raise RuntimeError("Question generation requires the project's existing OpenAI client.") from error
 
-    api_key = api_key or os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         raise RuntimeError("OPENAI_API_KEY is not set.")
     client = OpenAI(api_key=api_key)
-    response = client.chat.completions.create(
-        model=model,
-        response_format={"type": "json_object"},
-        messages=[
-            {
-                "role": "system",
-                "content": "You create evidence-grounded evaluation data. Do not use knowledge outside the supplied documents.",
-            },
-            {"role": "user", "content": _generation_prompt(documents)},
-        ],
-    )
-    content = response.choices[0].message.content
-    if not content:
-        raise RuntimeError("The question-generation model returned an empty response.")
-    try:
-        generated = json.loads(content)
-    except json.JSONDecodeError as error:
-        raise RuntimeError("The question-generation model did not return valid JSON.") from error
-    questions = generated.get("questions")
-    if not isinstance(questions, list):
-        raise ValueError("The generated JSON must contain a questions array.")
-
-    documents_by_version = {
-        (document["document_id"], str(document["version_id"])): document
-        for document in documents
-    }
-    output_questions = []
-    for index, generated_question in enumerate(questions, start=1):
-        if not isinstance(generated_question, dict):
-            raise ValueError(f"Generated question {index} is not a JSON object.")
-        required_fields = {
-            "category",
-            "question",
-            "reference_answer",
-            "short_reasoning",
-            "expected_response_type",
-            "requested_date",
-            "citations",
-        }
-        missing_fields = required_fields - generated_question.keys()
-        if missing_fields:
-            raise ValueError(f"Generated question {index} is missing fields: {sorted(missing_fields)}.")
-        category = generated_question.get("category")
-        if category not in {"factual", "eligibility", "technical", "comparative", "unanswerable"}:
-            raise ValueError(f"Generated question {index} has an unsupported category: {category!r}.")
-        question_text = generated_question.get("question")
-        reference_answer = generated_question.get("reference_answer")
-        if not isinstance(question_text, str) or not question_text.strip():
-            raise ValueError(f"Generated question {index} has no question text.")
-        if not isinstance(reference_answer, str) or not reference_answer.strip():
-            raise ValueError(f"Generated question {index} has no reference answer.")
-        reasoning = generated_question["short_reasoning"]
-        if not isinstance(reasoning, str):
-            raise ValueError(f"Generated question {index} short_reasoning must be a string.")
-        expected_response_type = generated_question["expected_response_type"]
-        if expected_response_type not in {"answer", "insufficient_information"}:
-            raise ValueError(f"Generated question {index} has an unsupported expected response type.")
-        if (category == "unanswerable") != (expected_response_type == "insufficient_information"):
-            raise ValueError(f"Generated question {index} category and expected response type disagree.")
-        requested_date = generated_question.get("requested_date")
-        if requested_date is not None:
-            try:
-                datetime.fromisoformat(requested_date)
-            except (TypeError, ValueError) as error:
-                raise ValueError(f"Generated question {index} has an invalid requested_date.") from error
-        raw_citations = generated_question["citations"]
-        if not isinstance(raw_citations, list):
-            raise ValueError(f"Generated question {index} citations must be an array.")
-        if not all(isinstance(citation, dict) for citation in raw_citations):
-            raise ValueError(f"Generated question {index} contains a citation that is not an object.")
-        if expected_response_type == "answer" and not raw_citations:
-            raise ValueError(f"Answerable question {index} must include source citations.")
-        if expected_response_type == "insufficient_information" and raw_citations:
-            raise ValueError(f"Unanswerable question {index} must not include source citations.")
-        citations = [
-            _validate_citation(citation, documents_by_version)
-            for citation in raw_citations
-        ]
-        cited_versions: dict[str, dict[str, dict[str, Any]]] = {}
-        for citation in citations:
-            document_id = str(citation.get("document_id"))
-            version_id = str(citation.get("version_id"))
-            document = documents_by_version.get((document_id, version_id))
-            if document is not None:
-                cited_versions.setdefault(document_id, {})[version_id] = document
-        supporting_document_ids = sorted(cited_versions)
-        relevant_documents = []
-        for document_id, versions in sorted(cited_versions.items()):
-            ordered_versions = sorted(versions.values(), key=lambda item: str(item["version_id"]))
-            version_ids = [item["version_id"] for item in ordered_versions]
-            relevant = {
-                "document_id": document_id,
-                "expected_version_ids": version_ids,
-                "versions": [
-                    {
-                        "version_id": item["version_id"],
-                        "version": item["version"],
-                        "published_at": item["published_at"],
-                        "effective_from": item["effective_from"],
-                        "effective_to": item["effective_to"],
-                        "ingested_at": item["ingested_at"],
-                    }
-                    for item in ordered_versions
-                ],
-            }
-            if len(version_ids) == 1:
-                relevant["expected_version_id"] = version_ids[0]
-                relevant["version"] = ordered_versions[0]["version"]
-            relevant_documents.append(relevant)
-        output_questions.append({
-            "question_id": f"generated-{index:03d}",
-            "category": category,
-            "question": question_text,
-            "reference_answer": reference_answer,
-            "short_reasoning": reasoning,
-            "expected_response_type": expected_response_type,
-            "insufficient_information_expected": expected_response_type == "insufficient_information",
-            "requested_date": generated_question.get("requested_date"),
-            "supporting_document_ids": supporting_document_ids,
-            "relevant_documents": relevant_documents,
-            "source_citations": citations,
-            "review_status": "pending_review",
-            "reviewed": False,
-            "verified": False,
-        })
-
-    categories = {question["category"] for question in output_questions}
-    required_categories = {"factual", "eligibility", "technical", "comparative", "unanswerable"}
-    missing_categories = required_categories - categories
-    if missing_categories:
-        raise ValueError(f"Generated dataset is missing question categories: {sorted(missing_categories)}.")
-
+    sources_by_type = load_azure_sources()
+    questions = []
+    for source_type in SOURCE_TYPE_ORDER:
+        generated = _generate_category(
+            source_type,
+            sources_by_type[source_type],
+            model,
+            client,
+        )
+        for question in generated:
+            question_id = f"Q{len(questions) + 1:03d}"
+            questions.append({
+                "question_id": question_id,
+                "category": source_type,
+                "question": question["question"],
+                "reference_answer": question["reference_answer"],
+                "requested_date": question["requested_date"],
+                "relevant_documents": [{
+                    "document_id": question["document_id"],
+                    "expected_version_id": question["version_id"],
+                }],
+                "verified": False,
+            })
+    if len(questions) != QUESTIONS_PER_TYPE * len(SOURCE_TYPE_ORDER):
+        raise RuntimeError("Generated dataset does not contain exactly 20 questions.")
     return {
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "generation_model": model,
         "review_status": "pending_review",
         "verified": False,
-        "review_notice": "LLM-generated draft only. Team review is required before use as ground truth.",
-        "source_documents": [
-            {key: value for key, value in document.items() if key != "pages"}
-            for document in documents
-        ],
-        "questions": output_questions,
+        "review_notice": "LLM-generated draft only. Review and verify every question before evaluation.",
+        "questions": questions,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     load_dotenv(ROOT / ".env")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--pdf-dir", type=Path, default=DEFAULT_PDF_DIR)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--document-map", type=Path, help="Optional JSON mapping PDF filenames to production IDs and dates.")
     parser.add_argument("--model", default=os.getenv("EVAL_LLM_MODEL", DEFAULT_MODEL))
     args = parser.parse_args(argv)
 
-    mapping = {}
-    if args.document_map:
-        mapping = json.loads(args.document_map.read_text(encoding="utf-8"))
-        if not isinstance(mapping, dict):
-            parser.error("--document-map must contain a JSON object keyed by PDF filename.")
-    pdf_paths = sorted(args.pdf_dir.glob("*.pdf"))
-    if not pdf_paths:
-        parser.error(f"No PDF files found in {args.pdf_dir}")
-    if len(pdf_paths) != 3:
-        parser.error(f"Expected the three representative evaluation PDFs; found {len(pdf_paths)} in {args.pdf_dir}")
-
-    documents = [extract_pdf_document(path, mapping) for path in pdf_paths]
-    dataset = generate_questions(documents, args.model)
+    dataset = generate_dataset(args.model)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(dataset, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Wrote {len(dataset['questions'])} draft questions to {args.output}")
+    print(f"Wrote {len(dataset['questions'])} draft Azure RawText questions to {args.output}")
     print("All generated questions remain pending review and unverified.")
     return 0
 

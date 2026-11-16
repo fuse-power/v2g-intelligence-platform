@@ -23,15 +23,13 @@ existing `answer` function and its retrieved chunk context.
   answer model, requires inline citations, and returns the answer with only
   the sources it cited.
 
-1. `generate_dataset.py` extracts page text and PDF metadata from the three
-   files in `data/eval-pdf`, then asks the configured OpenAI model for concise
-   question/reference-answer pairs. Page numbers and short source quotes are
-   checked against the extracted pages.
-2. The generated JSON records document/version IDs, publication/effective/
-   ingestion dates where known, page citations, reasoning, and whether an
-   insufficient-information answer is expected. Every generated dataset and
-   question starts as `pending_review`, with `verified: false`. Generation
-   never approves data; team review is required before evaluation as truth.
+1. `generate_dataset.py` reads `RawText` and document/version metadata directly
+   from Azure SQL. It creates five questions per ingestion type: RSS, manual
+   PDF, crawled HTML, and crawled PDF.
+2. The generated JSON stays compact: question, reference answer, requested
+   date when applicable, expected document/version, and verification state.
+   The dataset and every question start unverified. Generation never approves
+   data; team review is required before evaluation as truth.
 3. `run.py` retrieves and reranks the existing chunks, optionally obtains the
    assistant answer, and computes retrieval, temporal, and citation results.
    The evaluator uses version-preserving reranking and effective-date filtering
@@ -47,9 +45,13 @@ existing `answer` function and its retrieved chunk context.
 - **Precision@5**: relevant document IDs among the first five unique
   document-level results divided by five. A short or empty list is not padded
   with hits.
-- **nDCG@5**: binary relevance discounted by rank and normalized by the ideal
-  ranking. Multiple relevant documents are supported; repeated versions of a
-  single document do not count as additional retrieval hits.
+- **Precision@1**: whether the first unique retrieved document is relevant,
+  averaged across questions. With one expected document per question, it shows
+  how often that source is ranked first; Precision@5 remains unchanged.
+- **nDCG@5**: relevance discounted by rank and normalized by the ideal ranking.
+  When expected versions are present, only the matching document/version pair
+  is relevant; this makes nDCG sensitive to date-scoped version selection.
+  Recall@5 and Precision@5 remain document-level metrics.
 - **Correct-Version Accuracy**: fraction of expected document-version pairs
   retrieved correctly. For comparison questions, every expected version must
   be retrieved; partial version coverage contributes a partial score.
@@ -73,44 +75,29 @@ in the dataset to measure whether the assistant abstains instead of guessing.
 
 ## Generate a draft dataset
 
-Install the project's dependencies, configure `OPENAI_API_KEY` in `.env`, then
-run from the repository root in PowerShell:
+Configure Azure `DATABASE_CONNECTION_STRING` and `OPENAI_API_KEY` in `.env`,
+then run from the repository root in PowerShell:
 
 ```powershell
 python -m src.evaluation.generate_dataset `
-  --output src/evaluation/datasets/generated_questions.json `
-  --model gpt-5.2
+  --output src/evaluation/datasets/generated_questions.json
 ```
 
-The model is configurable with `--model` or `EVAL_LLM_MODEL`. The default is
-`gpt-5.2`; the existing `OPENAI_API_KEY` is used. PDF text is extracted with
-`pypdf`, including per-page text and available PDF metadata. Scanned-only PDFs
-without selectable text fail explicitly rather than silently losing page
-citations.
+The generator connects to Azure SQL (it has no local database option), reads
+the four source groups by `IngestionMethod` and `ContentType`, and writes
+exactly 20 draft questions. It uses each question's Azure `DocumentId` and
+version as its expected source. It creates date-scoped questions only when the
+date provenance is usable: RSS publication dates and crawled-PDF version
+validity can be tested, but manual-PDF dates imported from a metadata workbook
+are excluded as placeholders. Crawled HTML currently has no validity dates in
+the database, so those questions cannot be evaluated for effective-date
+filtering.
 
-Generated document IDs default to stable local IDs derived from the PDF
-filenames. To compare with documents already in the RAG database, create a JSON
-mapping keyed by exact PDF filename and pass `--document-map`. Example:
-
-```json
-{
-  "policy.pdf": {
-    "document_id": 123,
-    "version_id": 2,
-    "version": 2,
-    "published_at": "2025-03-01",
-    "effective_from": "2025-04-01",
-    "effective_to": null,
-    "ingested_at": "2025-03-05"
-  }
-}
-```
-
-PDF metadata creation/modification timestamps are stored as metadata and are
-not mislabeled as publication dates. The mapping is the place to supply
-production IDs and dates when known. Review the generated questions, quotes,
-answers, and IDs with the team; only after review should the dataset and each
-approved question be marked `verified: true` and used as a reviewed dataset.
+The model is configurable with `--model` or `EVAL_LLM_MODEL`; the default is
+`gpt-5.2`. Generated data is always pending review and unverified. Review the
+questions and answers against Azure `RawText`, then mark the dataset and every
+question `verified: true` before reporting evaluation scores. The previous
+local-PDF generator remains available as `generate_pdf_dataset.py`.
 
 ## Run the experiment
 
@@ -123,13 +110,11 @@ environment (`DATABASE_CONNECTION_STRING` and `OPENAI_API_KEY`) and run:
 ```powershell
 python -m src.evaluation.run `
   --dataset src/evaluation/datasets/approved.json `
-  --local-db `
   --output-dir data/evaluation-results
 ```
 
-Use `--local-db` when your local SQL Server contains the same `Chunks` and
-`Embeddings` used by the experiment. Without it, the runner connects to the
-remote `DATABASE_CONNECTION_STRING`.
+The runner connects to Azure SQL by default. `--local-db` is only for an
+explicit local run with matching `Chunks` and `Embeddings`.
 
 The runner refuses datasets unless the dataset and each question have
 `verified: true`. `--allow-unreviewed` is available only for explicit smoke
@@ -145,24 +130,35 @@ To additionally score answer quality, install a compatible RAGAS 0.2.x
 environment and configure the RAGAS judge model, then run:
 
 ```powershell
-python -m pip install "ragas>=0.2,<0.3"
+python -m pip install "ragas>=0.2,<0.3" "langchain-community>=0.3.27,<0.4"
 python -m src.evaluation.run `
   --dataset src/evaluation/datasets/approved.json `
   --answer-evaluator ragas
 ```
 
+The LangChain community upper bound keeps RAGAS 0.2.x's legacy Vertex AI import
+available; newer 0.4.x releases remove that import path.
+
 The optional adapter computes Faithfulness, Answer Relevancy, and Answer
 Correctness from existing answers, retrieved contexts, and reviewed reference
 answers. RAGAS is intentionally not a required project dependency.
 
-Output files:
+Output files use a UTC timestamp so each run is preserved:
 
-- `evaluation_results.json`: overall metrics, category aggregates, and full
-  per-question details, including the question, reference answer and expected
-  source citations, actual answer and cited sources, retrieved context,
-  retrieval/version/citation metrics, and optional RAGAS answer scores.
-- `evaluation_results.csv`: one row per question, with nested details encoded
+- `evaluation_results_YYYYMMDDTHHMMSSffffffZ.json`: overall metrics, category aggregates, and full
+  per-question details. Overall and category aggregates appear before the
+  question records. Each record places `expected_answer` beside
+  `actual_answer`, lists actual citations and expected sources, and shows
+  ranked retrieved chunks with similarity and rerank scores. Per-question
+  scores are grouped under `metrics`.
+- `evaluation_results_YYYYMMDDTHHMMSSffffffZ.csv`: one row per question, with nested details encoded
   as JSON cells.
+
+`expected_response_type` is `answer` when the question should be answerable from
+the corpus, or `insufficient_information` when the assistant should abstain.
+Retrieved `rank` is the final reranked position; `similarity_score` is
+`1 - cosine distance`, and `rerank_score` includes the configured recency
+weight.
 
 The default run computes retrieval, temporal/version, and citation metrics.
 Faithfulness, Answer Relevancy, and Answer Correctness are only populated when

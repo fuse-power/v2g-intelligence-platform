@@ -31,8 +31,9 @@ def retrieval_metrics(
     retrieved_documents: list[dict[str, Any]],
     relevant_document_ids: list[str | int],
     k: int = 5,
+    relevant_documents: list[dict[str, Any]] | None = None,
 ) -> dict[str, float]:
-    """Calculate document-level Recall@k, Precision@k, and binary nDCG@k."""
+    """Calculate document-level Recall@k and Precision@k plus document/version nDCG@k."""
     if k <= 0:
         raise ValueError("k must be greater than zero.")
     relevant = {str(document_id) for document_id in relevant_document_ids}
@@ -47,16 +48,46 @@ def retrieval_metrics(
     hits = sum(document_id in relevant for document_id in top_ids)
     recall = hits / len(relevant) if relevant else 0.0
     precision = hits / k
+    precision_at_1 = float(bool(ranked_ids) and ranked_ids[0] in relevant)
+
+    relevant_versions: set[tuple[str, str]] = set()
+    for document in relevant_documents or []:
+        document_id = _document_id(document)
+        versions = document.get("expected_version_ids")
+        if versions is None:
+            version = document.get("expected_version_id", document.get("version_id"))
+            versions = [] if version is None else [version]
+        relevant_versions.update((document_id, str(version)) for version in versions)
+
+    if relevant_versions:
+        ranked_versions = []
+        seen_versions = set()
+        for document in retrieved_documents:
+            document_id = _document_id(document)
+            version_id = _version_id(document)
+            document_version = (document_id, version_id)
+            if document_version not in seen_versions:
+                ranked_versions.append(document_version)
+                seen_versions.add(document_version)
+        top_relevance = [
+            document_version in relevant_versions
+            for document_version in ranked_versions[:k]
+        ]
+        ideal_hits = min(len(relevant_versions), k)
+    else:
+        top_relevance = [document_id in relevant for document_id in top_ids]
+        ideal_hits = min(len(relevant), k)
+
     dcg = sum(
         1 / math.log2(rank + 1)
-        for rank, document_id in enumerate(top_ids, start=1)
-        if document_id in relevant
+        for rank, is_relevant in enumerate(top_relevance, start=1)
+        if is_relevant
     )
-    ideal_hits = min(len(relevant), k)
     ideal_dcg = sum(1 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
     return {
         f"recall_at_{k}": recall,
         f"precision_at_{k}": precision,
+        "precision_at_1": precision_at_1,
         f"ndcg_at_{k}": dcg / ideal_dcg if ideal_dcg else 0.0,
     }
 

@@ -1,4 +1,5 @@
 import json
+import math
 import unittest
 from datetime import date, datetime
 from pathlib import Path
@@ -21,6 +22,7 @@ class RetrievalMetricTests(unittest.TestCase):
 
         self.assertEqual(metrics["recall_at_5"], 1.0)
         self.assertEqual(metrics["precision_at_5"], 0.4)
+        self.assertEqual(metrics["precision_at_1"], 1.0)
         self.assertEqual(metrics["ndcg_at_5"], 1.0)
 
     def test_empty_retrieval_returns_zero_metrics(self):
@@ -29,6 +31,7 @@ class RetrievalMetricTests(unittest.TestCase):
         self.assertEqual(metrics, {
             "recall_at_5": 0.0,
             "precision_at_5": 0.0,
+            "precision_at_1": 0.0,
             "ndcg_at_5": 0.0,
         })
 
@@ -38,6 +41,24 @@ class RetrievalMetricTests(unittest.TestCase):
         self.assertEqual(metrics["recall_at_5"], 0.0)
         self.assertEqual(metrics["precision_at_5"], 0.0)
         self.assertEqual(metrics["ndcg_at_5"], 0.0)
+
+    def test_ndcg_rewards_the_expected_version_for_date_scoped_questions(self):
+        retrieved = [
+            {"DocumentId": 7, "DocVersion": 3},
+            {"DocumentId": 7, "DocVersion": 2},
+        ]
+
+        metrics = retrieval_metrics(
+            retrieved,
+            [7],
+            k=5,
+            relevant_documents=[{"document_id": 7, "expected_version_id": 2}],
+        )
+
+        self.assertEqual(metrics["recall_at_5"], 1.0)
+        self.assertEqual(metrics["precision_at_5"], 0.2)
+        self.assertEqual(metrics["precision_at_1"], 1.0)
+        self.assertAlmostEqual(metrics["ndcg_at_5"], 1 / math.log2(3))
 
     def test_query_vector_is_split_into_bounded_varchar_parameters(self):
         vector = [0.1] * 1536
