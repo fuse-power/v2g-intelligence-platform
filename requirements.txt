@@ -5,5 +5,9 @@ pyyaml
 pyodbc
 azure-storage-blob
 pypdf
-llama-index-core
+fonttools
+PyMuPDF
+pytesseract
+Pillow
 openai
+llama-index-core

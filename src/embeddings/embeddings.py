@@ -6,7 +6,7 @@
 
 All rows are inserted in one transaction; any error rolls back with nothing written.
 
-    python src/rag/embeddings.py [--dry-run]
+    python -m src.embeddings.embeddings [--local-db] [--dry-run]
 """
 
 import argparse
@@ -20,10 +20,13 @@ import pyodbc
 from dotenv import load_dotenv
 from openai import OpenAI
 
+from ..database.connection import add_local_db_argument, get_database_connection
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 BATCH_SIZE = 100
+VECTOR_PARAMETER_CHUNK_SIZE = 3000
 
 load_dotenv(os.path.join(ROOT, ".env"))
 DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
@@ -40,6 +43,11 @@ INSERT_EMBEDDING = f"""
     VALUES (?, ?, ?, ?, ?, CAST(? AS VECTOR({EMBEDDING_DIMENSIONS})))"""
 
 
+INSERT_EMBEDDING = f"""
+    INSERT INTO {DB_SCHEMA}.Embeddings (EmbeddingId, ChunkId, Model, Dimensions, CreatedAt, Embedding)
+    VALUES (?, ?, ?, ?, ?, CAST(? AS VECTOR({EMBEDDING_DIMENSIONS})))"""
+
+
 def embed(client, texts):
     """Embedding vectors for texts, in the same order."""
     vectors = []
@@ -51,23 +59,69 @@ def embed(client, texts):
     return vectors
 
 
+def insert_embeddings(cursor, rows):
+    """Insert ASCII vector JSON in bounded VARCHAR parameters to avoid legacy ODBC LOB bindings."""
+    if not rows:
+        return
+
+    max_vector_length = max(len(row[-1]) for row in rows)
+    vector_parameter_count = max(
+        1,
+        (max_vector_length + VECTOR_PARAMETER_CHUNK_SIZE - 1) // VECTOR_PARAMETER_CHUNK_SIZE,
+    )
+    vector_expression = "CAST(? AS VARCHAR(MAX))"
+    if vector_parameter_count > 1:
+        vector_expression += "".join(
+            f" + CAST(? AS VARCHAR({VECTOR_PARAMETER_CHUNK_SIZE}))"
+            for _ in range(vector_parameter_count - 1)
+        )
+    insert_sql = f"""
+        INSERT INTO dbo.Embeddings (EmbeddingId, ChunkId, Model, Dimensions, CreatedAt, Embedding)
+        VALUES (?, ?, ?, ?, ?, CAST({vector_expression} AS VECTOR({EMBEDDING_DIMENSIONS})))"""
+    insert_rows = []
+    for row in rows:
+        vector_json = row[-1]
+        vector_parts = [
+            vector_json[index:index + VECTOR_PARAMETER_CHUNK_SIZE]
+            for index in range(0, len(vector_json), VECTOR_PARAMETER_CHUNK_SIZE)
+        ]
+        vector_parts.extend([""] * (vector_parameter_count - len(vector_parts)))
+        insert_rows.append((*row[:-1], *vector_parts))
+
+    set_input_sizes = getattr(cursor, "setinputsizes", None)
+    if set_input_sizes is None:
+        raise TypeError("The database cursor does not support input-size binding.")
+    set_input_sizes(
+        [
+            (pyodbc.SQL_VARCHAR, 256, 0),
+            None,
+            (pyodbc.SQL_VARCHAR, 256, 0),
+            None,
+            None,
+            *[(pyodbc.SQL_VARCHAR, VECTOR_PARAMETER_CHUNK_SIZE, 0)] * vector_parameter_count,
+        ]
+    )
+    cursor.fast_executemany = False
+    cursor.executemany(insert_sql, insert_rows)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true",
                         help="print how many chunks would be embedded; call no API and write nothing")
+    add_local_db_argument(parser)
     args = parser.parse_args(argv)
 
     load_dotenv(os.path.join(ROOT, ".env"))
-    conn_str = os.getenv("DATABASE_CONNECTION_STRING")
-    if not conn_str:
-        sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
+    if not args.local_db and not os.getenv("DATABASE_CONNECTION_STRING"):
+        sys.exit("DATABASE_CONNECTION_STRING is not set in .env; use --local-db for the local SQL Server.")
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key and not args.dry_run:
         sys.exit("OPENAI_API_KEY is not set in .env")
 
     conn = None
     try:
-        conn = pyodbc.connect(conn_str, autocommit=False)
+        conn = get_database_connection(local=args.local_db)
         cur = conn.cursor()
         cur.execute(SELECT_PENDING)
         chunks = cur.fetchall()
@@ -80,20 +134,21 @@ def main(argv=None):
             return 0
 
         vectors = embed(OpenAI(api_key=api_key), [text for _, text in chunks])
+        if len(vectors) != len(chunks):
+            raise RuntimeError(f"Received {len(vectors)} embeddings for {len(chunks)} chunks.")
         created_at = datetime.now(timezone.utc).replace(tzinfo=None)
         rows = [(str(chunk_id), chunk_id, EMBEDDING_MODEL, EMBEDDING_DIMENSIONS, created_at, json.dumps(vector))
                 for (chunk_id, _), vector in zip(chunks, vectors)]
 
-        cur.fast_executemany = True
-        cur.executemany(INSERT_EMBEDDING, rows)
+        insert_embeddings(cur, rows)
         conn.commit()
         print(f"Inserted {len(rows)} Embeddings.")
         return 0
-    except Exception:
+    except pyodbc.Error:
         if conn is not None:
             try:
                 conn.rollback()
-            except pyodbc.Error:
+            except Exception:
                 pass  # closing the connection without a commit rolls back too
         print("Failed; nothing was written.", file=sys.stderr)
         raise
