@@ -233,11 +233,33 @@ def rewrite_question(history, question):
     return (response.choices[0].message.content or "").strip() or question
 
 
-def ask(question, history=None):
+def log_question(session_id, turn, question, rewritten, text, sources):
+    """Save one row to dbo.QuestionLog. Never breaks ask() if saving fails."""
+    conn = None
+    try:
+        conn = pyodbc.connect(os.getenv("DATABASE_CONNECTION_STRING"))
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO dbo.QuestionLog "
+            "(SessionId, Turn, Question, RewrittenQuestion, Answer, Citations, Model) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            session_id, turn, question, rewritten, text,
+            json.dumps(sources, default=str), ANSWER_MODEL)
+        conn.commit()
+    except Exception as e:
+        print(f"Could not log question: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def ask(question, history=None, session_id=None):
     """Rewrite question using history (a list of dicts with question and answer), then search, rerank and
-    answer the rewritten question. Returns (answer text, sources, rewritten question)."""
-    rewritten = rewrite_question(history or [], question)
+    answer the rewritten question. Logs the turn. Returns (answer text, sources, rewritten question)."""
+    history = history or []
+    rewritten = rewrite_question(history, question)
     text, sources = answer(rewritten, rerank(rewritten, search(rewritten)))
+    log_question(session_id, len(history) + 1, question, rewritten, text, sources)
     return text, sources, rewritten
 
 
