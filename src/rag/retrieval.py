@@ -308,11 +308,111 @@ def answer(
     return body, cited_sources, meta
 
 
-def ask(question, history=None, *, suggest_followups=True, history_max=None):
+_CREATE_QUESTION_LOG = """
+IF NOT EXISTS (
+    SELECT 1 FROM sys.tables t
+    JOIN sys.schemas s ON s.schema_id = t.schema_id
+    WHERE t.name = 'QuestionLog' AND s.name = 'dbo'
+)
+BEGIN
+    CREATE TABLE dbo.QuestionLog (
+        Id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        SessionId NVARCHAR(64) NULL,
+        Turn INT NOT NULL,
+        Question NVARCHAR(MAX) NOT NULL,
+        RewrittenQuestion NVARCHAR(MAX) NULL,
+        Answer NVARCHAR(MAX) NULL,
+        Citations NVARCHAR(MAX) NULL,
+        Model NVARCHAR(128) NULL,
+        CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_QuestionLog_CreatedAt
+            DEFAULT SYSUTCDATETIME()
+    );
+END
+"""
+
+
+def _history_turn_number(history):
+    """1-based turn index for QuestionLog (supports Sandeep Q/A or role/content history)."""
+    history = history or []
+    if not history:
+        return 1
+    first = history[0] if isinstance(history[0], dict) else {}
+    if "question" in first or "answer" in first:
+        return len(history) + 1
+    return sum(1 for turn in history if str(turn.get("role") or "") == "user") + 1
+
+
+def log_question(session_id, turn, question, rewritten, text, sources):
+    """Save one row to dbo.QuestionLog (Sandeep). Never breaks ask() if saving fails."""
+    if os.environ.get("V2G_ASK_LOG_QUESTIONLOG", "1").strip().lower() in {"0", "false", "no"}:
+        return
+
+    params = (
+        session_id,
+        int(turn),
+        question,
+        rewritten,
+        text,
+        json.dumps(sources, default=str),
+        ANSWER_MODEL,
+    )
+    insert_sql = (
+        "INSERT INTO dbo.QuestionLog "
+        "(SessionId, Turn, Question, RewrittenQuestion, Answer, Citations, Model) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)"
+    )
+
+    def _write(cur, conn):
+        try:
+            cur.execute(_CREATE_QUESTION_LOG)
+            conn.commit()
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        cur.execute(insert_sql, params)
+        conn.commit()
+
+    try:
+        # Prefer UI connection helper (secrets→env bridge on Streamlit/Render).
+        try:
+            from connection import use_azure, connect  # type: ignore
+        except ImportError:
+            try:
+                from ui.connection import use_azure, connect  # type: ignore
+            except ImportError:
+                use_azure = None
+                connect = None
+
+        if use_azure is not None and connect is not None and use_azure():
+            with connect() as azure_conn:
+                _write(azure_conn.cursor(), azure_conn)
+            return
+
+        conn_str = os.getenv("DATABASE_CONNECTION_STRING") or os.getenv(
+            "AZURE_SQL_CONNECTION_STRING"
+        )
+        if not conn_str:
+            return
+        raw_conn = pyodbc.connect(conn_str)
+        try:
+            _write(raw_conn.cursor(), raw_conn)
+        finally:
+            raw_conn.close()
+    except Exception as e:
+        print(f"Could not log question: {e}")
+
+
+def ask(question, history=None, session_id=None, *, suggest_followups=True, history_max=None):
     """Rewrite follow-up → search/rerank → answer with history.
+
+    history: prior turns as role/content messages (Streamlit) or {question, answer}
+    dicts (Sandeep CLI). When session_id is set, also writes dbo.QuestionLog.
 
     Returns (answer text, sources, meta). meta has rewritten, followups, summary_used.
     """
+    history = history or []
     client = None
     try:
         client = openai_client()
@@ -322,7 +422,7 @@ def ask(question, history=None, *, suggest_followups=True, history_max=None):
         question, history, client=client, model=ANSWER_MODEL
     )
     results = rerank(rewritten, search(rewritten))
-    return answer(
+    text, sources, meta = answer(
         question,
         results,
         history=history,
@@ -330,6 +430,16 @@ def ask(question, history=None, *, suggest_followups=True, history_max=None):
         suggest_followups=suggest_followups,
         history_max=history_max,
     )
+    if session_id is not None:
+        log_question(
+            session_id,
+            _history_turn_number(history),
+            question,
+            (meta or {}).get("rewritten") or rewritten or question,
+            text,
+            sources,
+        )
+    return text, sources, meta
 
 
 def main(argv=None):

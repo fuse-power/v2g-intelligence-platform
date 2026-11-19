@@ -366,6 +366,7 @@ def _run_ask(question: str) -> None:
             result = rag_ask(
                 question,
                 history=history,
+                session_id=str(st.session_state.get("chat_id") or "") or None,
                 suggest_followups=suggest,
                 history_max=HISTORY_TURNS,
             )
@@ -402,6 +403,8 @@ def _run_ask(question: str) -> None:
     if as_of:
         st.session_state["_ask_toast_as_of"] = True
     _save_chat()
+    # Dual-write: ask() already wrote dbo.QuestionLog (Sandeep, with RewrittenQuestion).
+    # AskInteraction keeps Frank's local SQLite/JSONL fallbacks for demos offline Azure.
     log_ask_interaction(
         session_id=str(st.session_state.get("chat_id") or ""),
         turn=_qa_turn_number(),
