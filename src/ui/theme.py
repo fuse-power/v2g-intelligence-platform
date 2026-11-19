@@ -25,16 +25,15 @@ except Exception:  # noqa: BLE001
 # ---------------------------------------------------------------------------
 # Colour tokens (Step 1)
 # ---------------------------------------------------------------------------
-# Frank Step 4 (b): FUSE blue for hero + primary button. Charts stay teal.
-# Contrast (WCAG): white↔#0000FF = 8.59:1 (AA/AAA text). #0000FF on sidebar
-# #0F172A = 2.08:1 (fails AA) — sidebar primary/link stay teal / soft teal.
-FUSE_BLUE = "#0000FF"
-PRIMARY = FUSE_BLUE  # Streamlit primary buttons; tiny accents only (not hero fill)
-PRIMARY_BRIGHT = "#3B82F6"  # lighter blue hover/decorative (not charts)
-PRIMARY_SOFT = "#99F6E4"  # logo/links on dark sidebar (14.16:1 on #0F172A)
-TEAL = "#0F766E"  # charts, cites, watermark, sidebar primary
+# Primary = teal (matches charts). Pure #0000FF made live buttons look unfinished.
+TEAL = "#0F766E"
 TEAL_BRIGHT = "#14B8A6"
-TEAL_SOFT = PRIMARY_SOFT
+TEAL_SOFT = "#99F6E4"  # logo/links on dark sidebar (14.16:1 on #0F172A)
+PRIMARY = TEAL
+PRIMARY_BRIGHT = "#0D9488"  # teal hover
+PRIMARY_SOFT = TEAL_SOFT
+# Kept for any legacy CSS references; do not use as UI primary.
+FUSE_BLUE = TEAL
 BG = "#F8FAFC"
 SURFACE = "#FFFFFF"
 SIDEBAR_BG = "#0F172A"
@@ -42,7 +41,7 @@ TEXT = "#0F172A"
 TEXT_MUTED = "#475569"
 TEXT_ON_DARK = "#CBD5E1"
 TEXT_ON_PRIMARY = "#FFFFFF"
-BORDER = "#CBD5E1"
+BORDER = "#E2E8F0"
 SUCCESS = "#047857"
 WARNING = "#B45309"
 ERROR = "#B91C1C"
@@ -52,8 +51,9 @@ TAG_BORDER = "rgba(15, 118, 110, 0.25)"
 DATE_CHIP = TEXT_MUTED
 EXPIRED_OPACITY = "0.72"
 SURFACE_SUBTLE = "#F1F5F9"
+WATERMARK_DEFAULT_OPACITY = 0.22
 
-# Dashboard hero — match sidebar navy (not flat FUSE blue fill)
+# Dashboard hero — match sidebar navy
 HERO_BG_START = SIDEBAR_BG  # #0F172A
 HERO_BG_END = "#1E293B"  # slate-800, same navy/slate family
 HERO_ACCENT = PRIMARY_SOFT  # soft teal corner glow
@@ -72,12 +72,12 @@ SLATE_100 = SURFACE_SUBTLE
 
 CHART_COLORS = [
     "#0F766E",
+    "#2DD4BF",
+    "#334155",
+    "#94A3B8",
+    "#F59E0B",
     "#0EA5A4",
     "#0369A1",
-    "#334155",
-    "#D97706",
-    "#78716C",
-    "#14B8A6",
     "#64748B",
 ]
 
@@ -104,11 +104,17 @@ SIZE_TITLE_HERO = SIZE_HERO
 SIZE_TABLE = SIZE_DATAFRAME
 SIZE_CITE = SIZE_CHIP
 
-# Professional web fonts (Google Fonts CDN). Source Sans 3 pairs with Source Serif 4
-# for Fuse navy branding; IBM Plex Mono for cites/code. Avoid Inter/Roboto/Arial hero stacks.
+# Inter = professional chatbot / UI body (must be loaded via config.toml + @import).
+# Source Serif 4 for headings; IBM Plex Mono for cites/code.
 FONT_DISPLAY = '"Source Serif 4", "Iowan Old Style", Georgia, serif'
-FONT_BODY = '"Source Sans 3", "Segoe UI", sans-serif'
+FONT_BODY = '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif'
+FONT_CHAT = FONT_BODY
 FONT_MONO = '"IBM Plex Mono", "Cascadia Mono", Menlo, Consolas, monospace'
+FONT_GOOGLE_IMPORT = (
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700"
+    "&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700"
+    "&family=IBM+Plex+Mono:wght@400;500;700&display=swap"
+)
 
 _UI_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _UI_DIR / "assets"
@@ -210,16 +216,20 @@ def _tinted_logo_png(color: str = PRIMARY_SOFT, size: Optional[int] = None) -> O
 def watermark(
     enabled: bool = True,
     color: str = TEAL,
-    opacity: float = 0.06,
+    opacity: float = WATERMARK_DEFAULT_OPACITY,
     size: str = "min(42vw, 520px)",
     position: str = "center",
     rotate: float = 0,
     tile: bool = False,
+    *,
+    show_badge: bool = True,
 ) -> None:
-    """Inject a masked Fuse watermark under main content (pointer-events: none).
+    """Inject a clearly visible Fuse watermark under main content (pointer-events: none).
 
-    Uses ``mask-image`` so the mark is tinted with ``color`` (default teal),
-    never the source #0000FF ink. Positions: center | bottom right | top right.
+    Uses ``mask-image`` so the mark is tinted with ``color`` (default teal).
+    Default opacity ~0.22 is intentionally readable. Optional corner badge stays
+    full-strength so the brand remains visible over dense charts/cards.
+    Positions: center | bottom right | top right.
     """
     if not enabled:
         # Clear any prior watermark rules from a previous page in the session.
@@ -230,6 +240,7 @@ def watermark(
                 content: none !important;
                 display: none !important;
               }
+              .v2g-brand-badge { display: none !important; }
             </style>
             """,
             unsafe_allow_html=True,
@@ -243,7 +254,7 @@ def watermark(
     pos_key = (position or "center").strip().lower()
     mask_pos = _WATERMARK_POSITIONS.get(pos_key, _WATERMARK_POSITIONS["center"])
     if tile:
-        opacity = 0.035
+        opacity = max(0.12, min(opacity, 0.18))
         size = "180px"
         rotate = -18.0 if rotate == 0 else rotate
         repeat = "repeat"
@@ -252,6 +263,14 @@ def watermark(
         repeat = "no-repeat"
 
     rotate_rule = f"transform: rotate({rotate}deg);" if rotate else ""
+    badge_html = ""
+    if show_badge:
+        badge_html = f"""
+        <div class="v2g-brand-badge" aria-hidden="true">
+          <img src="{uri}" alt="" />
+          <span>Powered by FUSE</span>
+        </div>
+        """
     # Large fixed layer; mask places the glyph. Under content, never intercepts clicks.
     st.markdown(
         f"""
@@ -275,18 +294,45 @@ def watermark(
             {rotate_rule}
           }}
           /* Keep page content above the watermark layer */
-          section.main, [data-testid="stSidebar"] {{
+          section.main,
+          [data-testid="stMain"],
+          [data-testid="stSidebar"],
+          header[data-testid="stHeader"] {{
             position: relative;
             z-index: 1;
+          }}
+          .v2g-brand-badge {{
+            position: fixed;
+            right: 20px;
+            bottom: 16px;
+            z-index: 999;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: {SIDEBAR_BG};
+            color: #fff;
+            padding: 6px 12px 6px 8px;
+            border-radius: 999px;
+            font: 600 12px {FONT_BODY};
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+            pointer-events: none;
+          }}
+          .v2g-brand-badge img {{
+            height: 22px;
+            width: auto;
+            display: block;
+            filter: brightness(0) invert(1);
           }}
           @media (max-width: 420px) {{
             div[data-testid="stAppViewContainer"]::before {{
               -webkit-mask-size: min(70vw, 280px);
               mask-size: min(70vw, 280px);
-              opacity: {max(0.04, opacity - 0.01)};
+              opacity: {max(0.16, opacity - 0.02)};
             }}
+            .v2g-brand-badge span {{ display: none; }}
           }}
         </style>
+        {badge_html}
         """,
         unsafe_allow_html=True,
     )
@@ -350,19 +396,58 @@ def apply_page_config(page_title: str = "V2G Intelligence") -> None:
     )
 
 
+def _ensure_plotly_template() -> None:
+    """Register shared Plotly template once so charts match Inter/teal chrome."""
+    try:
+        import plotly.graph_objects as go
+        import plotly.io as pio
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        if "v2g" in pio.templates:
+            pio.templates.default = "v2g"
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        pio.templates["v2g"] = go.layout.Template(
+            layout=dict(
+                font=dict(family="Inter, sans-serif", size=13, color=SLATE_700),
+                title=dict(
+                    font=dict(family="Source Serif 4, serif", size=16, color=TEXT)
+                ),
+                colorway=list(CHART_COLORS),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                xaxis=dict(gridcolor=BORDER, zeroline=False),
+                yaxis=dict(gridcolor=BORDER, zeroline=False),
+                margin=dict(l=10, r=10, t=40, b=10),
+                hoverlabel=dict(
+                    bgcolor=TEXT,
+                    font=dict(size=12, family="Inter, sans-serif", color=SURFACE),
+                ),
+            )
+        )
+        pio.templates.default = "v2g"
+    except Exception:  # noqa: BLE001
+        return
+
+
 def apply_plotly_theme(fig: Any, *, height: Optional[int] = None) -> Any:
     """Apply the shared Plotly layout from design tokens. Returns fig."""
+    _ensure_plotly_template()
     fig.update_layout(
+        template="v2g",
         showlegend=getattr(fig.layout, "showlegend", None),
         margin=dict(l=12, r=12, t=52, b=16),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=FONT_BODY, color=SLATE_700, size=12),
-        title_font=dict(family=FONT_DISPLAY, size=16, color=TEXT),
+        font=dict(family="Inter, sans-serif", color=SLATE_700, size=13),
+        title_font=dict(family="Source Serif 4, serif", size=16, color=TEXT),
         hoverlabel=dict(
             bgcolor=TEXT,
             font_size=12,
-            font_family=FONT_BODY,
+            font_family="Inter, sans-serif",
             font_color=SURFACE,
         ),
         height=height,
@@ -371,13 +456,38 @@ def apply_plotly_theme(fig: Any, *, height: Optional[int] = None) -> Any:
     return fig
 
 
+def plotly_chart(fig: Any, **kwargs: Any) -> Any:
+    """``st.plotly_chart`` with theme=None so Streamlit does not override v2g."""
+    kwargs.setdefault("theme", None)
+    kwargs.setdefault("use_container_width", True)
+    return st.plotly_chart(fig, **kwargs)
+
+
 def inject_css() -> None:
     """CSS beyond Streamlit 1.4x config: hero, cites/chips, chat, scoped ask examples."""
+    _ensure_plotly_template()
     st.markdown(
         f"""
         <style>
-          /* Webfonts from Google Fonts CDN (Ask chat + app chrome) */
-          @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap');
+          /* Webfonts from Google Fonts CDN (must load or UI falls back to Times) */
+          @import url('{FONT_GOOGLE_IMPORT}');
+
+          /* Force Inter everywhere so Streamlit chrome never falls back to Times/Arial */
+          html, body, .stApp, button, input, textarea, select,
+          [data-testid="stMarkdownContainer"],
+          [data-testid="stWidgetLabel"],
+          [role="tab"],
+          [data-baseweb="tab"],
+          .stCaption, .stText, label {{
+            font-family: {FONT_BODY} !important;
+          }}
+          h1, h2, h3, h4, .v2g-page-title, .v2g-hero-title {{
+            font-family: {FONT_DISPLAY} !important;
+            letter-spacing: -0.01em;
+          }}
+          code, pre, kbd, [data-testid="stMetricValue"] {{
+            font-family: {FONT_MONO} !important;
+          }}
 
           /* Quiet page wash — watermark sits above this, under content */
           .stApp {{
@@ -386,10 +496,11 @@ def inject_css() -> None:
 
           :root {{
             --v2g-primary: {PRIMARY};
-            --v2g-fuse-blue: {FUSE_BLUE};
+            --v2g-fuse-blue: {PRIMARY};
             --v2g-teal: {TEAL};
             --v2g-primary-bright: {PRIMARY_BRIGHT};
             --v2g-primary-soft: {PRIMARY_SOFT};
+            --v2g-font-chat: {FONT_CHAT};
             --v2g-bg: {BG};
             --v2g-surface: {SURFACE};
             --v2g-sidebar-bg: {SIDEBAR_BG};
@@ -451,7 +562,7 @@ def inject_css() -> None:
             font-size: var(--v2g-size-dataframe);
           }}
 
-          /* —— Sidebar chrome: Source Sans 3 for nav/labels; serif brand only —— */
+          /* —— Sidebar chrome: Inter for nav/labels; serif brand only —— */
           section[data-testid="stSidebar"] {{
             font-family: var(--v2g-font-body) !important;
           }}
@@ -744,7 +855,7 @@ def inject_css() -> None:
             height: 3px;
             margin-top: 0.85rem;
             border-radius: 2px;
-            background: {FUSE_BLUE};
+            background: {TEAL_BRIGHT};
           }}
           .v2g-hero-aside {{
             display: flex;
@@ -779,8 +890,8 @@ def inject_css() -> None:
             color: {HERO_TEXT} !important;
           }}
           .v2g-hero-cta-primary {{
-            background: {FUSE_BLUE};
-            border-color: {FUSE_BLUE};
+            background: {TEAL};
+            border-color: {TEAL};
             color: #FFFFFF !important;
           }}
           .v2g-hero-cta-primary:hover {{
@@ -819,12 +930,12 @@ def inject_css() -> None:
             line-height: 1.1;
           }}
 
-          /* Primary CTA — FUSE blue; white label (8.59:1) */
+          /* Primary CTA — teal; white label */
           div.stButton > button[kind="primary"],
           button[data-testid="baseButton-primary"],
           div.stButton > button[data-testid="baseButton-primary"] {{
-            background-color: var(--v2g-fuse-blue) !important;
-            border-color: var(--v2g-fuse-blue) !important;
+            background-color: var(--v2g-teal) !important;
+            border-color: var(--v2g-teal) !important;
             color: #FFFFFF !important;
           }}
           div.stButton > button[kind="primary"]:hover,
@@ -833,6 +944,17 @@ def inject_css() -> None:
             background-color: {PRIMARY_BRIGHT} !important;
             border-color: {PRIMARY_BRIGHT} !important;
             color: #FFFFFF !important;
+          }}
+          /* Tabs — teal selected, Inter weight */
+          button[role="tab"],
+          [data-baseweb="tab"] {{
+            font-family: {FONT_BODY} !important;
+            font-weight: 500 !important;
+            color: {TEXT_MUTED} !important;
+          }}
+          button[role="tab"][aria-selected="true"],
+          [data-baseweb="tab"][aria-selected="true"] {{
+            color: {TEAL} !important;
           }}
 
           .v2g-muted {{
@@ -1037,48 +1159,64 @@ def inject_css() -> None:
             margin: 0.5rem 0 1rem;
           }}
 
-          /* Ask chat bubbles — Source Sans 3 body, Plex Mono for code/cites */
+          /* Ask chat — Inter professional chatbot face; opaque bubbles over watermark */
+          [data-testid="stChatMessage"],
+          [data-testid="stChatMessage"] p,
+          [data-testid="stChatMessage"] li,
+          [data-testid="stChatMessage"] span,
+          [data-testid="stChatMessage"] .stMarkdown,
+          [data-testid="stChatInput"] textarea {{
+            font-family: var(--v2g-font-chat, {FONT_CHAT}) !important;
+            font-feature-settings: "cv11", "ss01";
+          }}
           [data-testid="stChatMessage"] {{
-            background: var(--v2g-surface) !important;
+            background: rgba(255, 255, 255, 0.94) !important;
             border: 1px solid var(--v2g-border) !important;
-            border-radius: 8px !important;
-            padding: 0.85rem 1rem !important;
+            border-radius: 14px !important;
+            padding: 14px 18px !important;
             margin: 0.55rem 0 !important;
-            font-family: var(--v2g-font-body) !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
           }}
           [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
-            background: var(--v2g-surface-subtle) !important;
+            background: rgba(241, 245, 249, 0.96) !important;
             border-color: var(--v2g-border) !important;
           }}
           [data-testid="stChatMessage"] p,
           [data-testid="stChatMessage"] li,
           [data-testid="stChatMessage"] span,
           [data-testid="stChatMessage"] .stMarkdown {{
-            font-size: {SIZE_BODY} !important;
-            line-height: 1.6 !important;
+            font-size: 15.5px !important;
+            line-height: 1.65 !important;
             color: var(--v2g-text) !important;
-            font-family: var(--v2g-font-body) !important;
           }}
           [data-testid="stChatMessage"] code,
           [data-testid="stChatMessage"] pre {{
             font-family: var(--v2g-font-mono) !important;
+            font-size: 13.5px !important;
           }}
           /* References expander under Ask answers */
           [data-testid="stExpander"] summary,
           [data-testid="stExpander"] p,
           [data-testid="stExpander"] .stMarkdown {{
-            font-family: var(--v2g-font-body) !important;
+            font-family: var(--v2g-font-chat, {FONT_CHAT}) !important;
           }}
           [data-testid="stChatInput"] {{
             border-top: 1px solid var(--v2g-border) !important;
             padding-top: 0.75rem !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
           }}
           [data-testid="stChatInput"] textarea {{
-            border-radius: 8px !important;
-            border: 1px solid var(--v2g-border) !important;
+            border-radius: 14px !important;
+            border: 1px solid #CBD5E1 !important;
             background: var(--v2g-surface) !important;
-            font-family: var(--v2g-font-body) !important;
-            font-size: 1rem !important;
+            font-size: 15.5px !important;
+            line-height: 1.5 !important;
+          }}
+          [data-testid="stChatInput"] textarea::placeholder {{
+            color: #94A3B8 !important;
           }}
 
           @media (max-width: 768px) {{
@@ -1284,8 +1422,9 @@ def bootstrap(
     watermark_enabled: bool = True,
     watermark_position: str = "center",
     watermark_tile: bool = False,
-    watermark_opacity: float = 0.06,
+    watermark_opacity: float = WATERMARK_DEFAULT_OPACITY,
     watermark_color: str = TEAL,
+    watermark_badge: bool = True,
 ) -> None:
     """Page config + CSS + watermark + sidebar + DB gate. Call once per page."""
     apply_page_config(page_title)
@@ -1297,6 +1436,7 @@ def bootstrap(
         opacity=watermark_opacity,
         position=watermark_position,
         tile=watermark_tile,
+        show_badge=watermark_badge,
     )
     sidebar_chrome()
     require_db()
