@@ -2,7 +2,7 @@ feedparser
 requests
 python-dotenv
 pyyaml
-streamlit>=1.44,<1.50
+streamlit>=1.46,<1.50
 pandas>=2.0,<3
 plotly>=5.18,<6
 openai>=1.40,<2

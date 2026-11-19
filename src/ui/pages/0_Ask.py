@@ -44,6 +44,8 @@ _ask_chatting = bool(st.session_state.ask_messages)
 bootstrap(
     "V2G Intelligence — Ask",
     watermark_position="bottom right" if _ask_chatting else "center",
+    watermark_opacity=0.22,
+    watermark_badge=True,
 )
 page_header(
     "Ask",

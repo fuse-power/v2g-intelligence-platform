@@ -33,6 +33,7 @@ from theme import (
     TEXT,
     apply_plotly_theme,
     bootstrap,
+    plotly_chart as v2g_plotly_chart,
     render_dashboard_hero,
     render_db_error,
 )
@@ -55,7 +56,7 @@ from ui_cache import (
     cached_sources_without_documents,
 )
 
-bootstrap("V2G Intelligence", watermark_position="center")
+bootstrap("V2G Intelligence", watermark_position="center", watermark_opacity=0.22)
 
 _ALL = "All"
 _ASK_EXAMPLES = [
@@ -646,7 +647,7 @@ def _overview_tab() -> None:
     with map_col:
         fig_map, intl_n = _jurisdiction_map(by_juris)
         if fig_map:
-            state_m = st.plotly_chart(
+            state_m = v2g_plotly_chart(
                 fig_map,
                 use_container_width=True,
                 key="dash_ov_map",
@@ -683,7 +684,7 @@ def _overview_tab() -> None:
                     "<b>%{y}</b><br>%{x} documents<br>Code %{customdata[1]}<extra></extra>"
                 )
             )
-            state_j = st.plotly_chart(
+            state_j = v2g_plotly_chart(
                 fig_j,
                 use_container_width=True,
                 key="dash_ov_juris",
@@ -708,7 +709,7 @@ def _overview_tab() -> None:
     with c2a:
         fig_t = _hbar(by_type, "Documents by type")
         if fig_t:
-            state_t = st.plotly_chart(
+            state_t = v2g_plotly_chart(
                 fig_t,
                 use_container_width=True,
                 key="dash_ov_type",
@@ -726,7 +727,7 @@ def _overview_tab() -> None:
     with c2b:
         fig_ts = _donut(by_ts, "Time-sensitive vs not")
         if fig_ts:
-            st.plotly_chart(fig_ts, use_container_width=True, key="dash_ov_ts")
+            v2g_plotly_chart(fig_ts, use_container_width=True, key="dash_ov_ts")
         else:
             _empty("No time-sensitivity split.")
 
@@ -746,7 +747,7 @@ def _freshness_tab() -> None:
     with f1:
         fig_b = _hbar(buckets, "Retrieval / publish age")
         if fig_b:
-            st.plotly_chart(fig_b, use_container_width=True, key="dash_fr_buckets")
+            v2g_plotly_chart(fig_b, use_container_width=True, key="dash_fr_buckets")
         else:
             _empty("No freshness bucket data.")
     with f2:
@@ -756,7 +757,7 @@ def _freshness_tab() -> None:
             custom_cols=["source_code"],
         )
         if fig_m:
-            state_m = st.plotly_chart(
+            state_m = v2g_plotly_chart(
                 fig_m,
                 use_container_width=True,
                 key="dash_fr_missing",
@@ -774,7 +775,7 @@ def _freshness_tab() -> None:
 
     fig_g = _validity_gantt(gantt_rows)
     if fig_g:
-        st.plotly_chart(fig_g, use_container_width=True, key="dash_fr_gantt")
+        v2g_plotly_chart(fig_g, use_container_width=True, key="dash_fr_gantt")
     else:
         _empty("No validity windows to chart.")
 
@@ -835,7 +836,7 @@ def _coverage_tab() -> None:
 
     fig_h = _heatmap(matrix)
     if fig_h:
-        st.plotly_chart(fig_h, use_container_width=True, key="dash_cov_heat")
+        v2g_plotly_chart(fig_h, use_container_width=True, key="dash_cov_heat")
     else:
         _empty("No coverage matrix to chart.")
 
@@ -915,7 +916,7 @@ def _activity_tab() -> None:
 
     fig_line = _activity_line(by_day)
     if fig_line:
-        st.plotly_chart(fig_line, use_container_width=True, key="dash_act_day")
+        v2g_plotly_chart(fig_line, use_container_width=True, key="dash_act_day")
     else:
         _empty("No daily activity in this window.")
 
@@ -933,7 +934,7 @@ def _activity_tab() -> None:
                 for r in activity
             ]
         )
-        state_a = st.plotly_chart(
+        state_a = v2g_plotly_chart(
             fig_act,
             use_container_width=True,
             key="dash_act_scatter",
@@ -1009,3 +1010,4 @@ st.caption(
     "Use **Sources** and **Documents** for evidence, then **Document detail** "
     "for TimelyRAG fields and full text."
 )
+
