@@ -641,8 +641,9 @@ def inject_css() -> None:
             font-weight: 600 !important;
             color: {BG} !important;
           }}
-          /* Material Symbols often fail → raw "keyboard_arrow_down". Hide + CSS chevron. */
-          section[data-testid="stSidebar"] [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {{
+          /* Material Symbols often fail → raw "keyboard_arrow_down" / "thumbs_up".
+             Hide glyph text app-wide; CSS chevron on expanders; feedback uses text buttons. */
+          [data-testid="stIconMaterial"] {{
             font-size: 0 !important;
             width: 1rem !important;
             min-width: 1rem !important;
@@ -653,21 +654,27 @@ def inject_css() -> None:
             position: relative !important;
             display: inline-block !important;
             vertical-align: middle !important;
+            speak: never;
+          }}
+          [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {{
             margin-right: 0.35rem !important;
           }}
-          section[data-testid="stSidebar"] [data-testid="stExpander"] summary [data-testid="stIconMaterial"]::before {{
+          [data-testid="stExpander"] summary [data-testid="stIconMaterial"]::before {{
             content: "▸";
             font-size: 0.85rem !important;
             font-family: var(--v2g-font-body) !important;
             font-weight: 700 !important;
-            color: {BG} !important;
+            color: var(--v2g-text-muted) !important;
             position: absolute;
             left: 0;
             top: 50%;
             transform: translateY(-50%);
             speak: never;
           }}
-          section[data-testid="stSidebar"] [data-testid="stExpander"] details[open] > summary [data-testid="stIconMaterial"]::before {{
+          section[data-testid="stSidebar"] [data-testid="stExpander"] summary [data-testid="stIconMaterial"]::before {{
+            color: {BG} !important;
+          }}
+          [data-testid="stExpander"] details[open] > summary [data-testid="stIconMaterial"]::before {{
             content: "▾";
           }}
           /* White select controls on dark sidebar — dark option text (WCAG) */
@@ -1001,13 +1008,16 @@ def inject_css() -> None:
             font-size: var(--v2g-size-chip);
             font-family: var(--v2g-font-mono);
           }}
+          .v2g-answer,
+          .v2g-answer * {{
+            font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+          }}
           .v2g-answer {{
             max-width: 72ch;
             color: var(--v2g-text);
             font-size: var(--v2g-size-answer);
             line-height: 1.65;
             margin: 0.35rem 0 0.85rem 0;
-            font-family: var(--v2g-font-body) !important;
             font-weight: 400;
             letter-spacing: 0.005em;
           }}
@@ -1016,12 +1026,23 @@ def inject_css() -> None:
           .v2g-answer ul,
           .v2g-answer ol {{
             margin: 0 0 0.65rem 0;
-            font-family: var(--v2g-font-body) !important;
+          }}
+          .v2g-answer h1,
+          .v2g-answer h2,
+          .v2g-answer h3,
+          .v2g-answer h4,
+          .v2g-answer h5,
+          .v2g-answer h6 {{
+            font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+            font-weight: 650;
+            letter-spacing: -0.01em;
           }}
           .v2g-answer strong {{
             font-weight: 650;
           }}
-          .v2g-answer code {{
+          .v2g-answer code,
+          .v2g-answer pre,
+          .v2g-answer kbd {{
             font-family: var(--v2g-font-mono) !important;
             font-size: 0.92em;
           }}
@@ -1159,18 +1180,28 @@ def inject_css() -> None:
             margin: 0.5rem 0 1rem;
           }}
 
-          /* Ask chat — Inter professional chatbot face; opaque bubbles over watermark */
+          /* Ask chat — Inter only (never Source Serif / Times). Semi-opaque bubbles over watermark. */
           [data-testid="stChatMessage"],
-          [data-testid="stChatMessage"] p,
-          [data-testid="stChatMessage"] li,
-          [data-testid="stChatMessage"] span,
+          [data-testid="stChatMessage"] *,
+          [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
+          [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] *,
           [data-testid="stChatMessage"] .stMarkdown,
+          [data-testid="stChatMessage"] .stMarkdown *,
+          [data-testid="stChatMessage"] .v2g-answer,
+          [data-testid="stChatMessage"] .v2g-answer *,
           [data-testid="stChatInput"] textarea {{
-            font-family: var(--v2g-font-chat, {FONT_CHAT}) !important;
+            font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
             font-feature-settings: "cv11", "ss01";
           }}
+          [data-testid="stChatMessage"] code,
+          [data-testid="stChatMessage"] pre,
+          [data-testid="stChatMessage"] kbd,
+          [data-testid="stChatMessage"] .v2g-answer code,
+          [data-testid="stChatMessage"] .v2g-cite {{
+            font-family: var(--v2g-font-mono) !important;
+          }}
           [data-testid="stChatMessage"] {{
-            background: rgba(255, 255, 255, 0.94) !important;
+            background: rgba(255, 255, 255, 0.96) !important;
             border: 1px solid var(--v2g-border) !important;
             border-radius: 14px !important;
             padding: 14px 18px !important;
@@ -1180,27 +1211,29 @@ def inject_css() -> None:
             -webkit-backdrop-filter: blur(2px);
           }}
           [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
-            background: rgba(241, 245, 249, 0.96) !important;
+            background: rgba(241, 245, 249, 0.97) !important;
             border-color: var(--v2g-border) !important;
           }}
           [data-testid="stChatMessage"] p,
           [data-testid="stChatMessage"] li,
           [data-testid="stChatMessage"] span,
-          [data-testid="stChatMessage"] .stMarkdown {{
+          [data-testid="stChatMessage"] .stMarkdown,
+          [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {{
             font-size: 15.5px !important;
             line-height: 1.65 !important;
             color: var(--v2g-text) !important;
           }}
           [data-testid="stChatMessage"] code,
           [data-testid="stChatMessage"] pre {{
-            font-family: var(--v2g-font-mono) !important;
             font-size: 13.5px !important;
           }}
-          /* References expander under Ask answers */
+          /* Sources expander under Ask answers — Inter, no Material name bleed */
           [data-testid="stExpander"] summary,
+          [data-testid="stExpander"] summary *,
           [data-testid="stExpander"] p,
-          [data-testid="stExpander"] .stMarkdown {{
-            font-family: var(--v2g-font-chat, {FONT_CHAT}) !important;
+          [data-testid="stExpander"] .stMarkdown,
+          [data-testid="stExpander"] .stMarkdown * {{
+            font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
           }}
           [data-testid="stChatInput"] {{
             border-top: 1px solid var(--v2g-border) !important;

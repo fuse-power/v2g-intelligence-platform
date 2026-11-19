@@ -278,20 +278,12 @@ def _render_side_panel(src: dict[str, Any]) -> None:
         )
 
     if url:
-        st.link_button("Open original", url, use_container_width=True, type="primary")
-        st.link_button("Open in new tab", url, use_container_width=True)
+        st.link_button("Open source", url, use_container_width=True, type="primary")
     else:
         st.caption("No source URL on this citation.")
 
-    st.markdown(
-        '<p class="v2g-ask-side-note">Chat stays open on this page — '
-        "you can keep asking follow-ups while inspecting the source.</p>",
-        unsafe_allow_html=True,
-    )
-
     doc_id = src.get("document_id")
     if doc_id is not None:
-        st.caption("Optional — leave Ask only if you need the full Documents page.")
         if st.button(
             "Open in Documents",
             key="ask_side_open_doc",
@@ -307,14 +299,13 @@ def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
     active = st.session_state.get("ask_side_source") or {}
     active_n = active.get("cite_n")
     active_msg = st.session_state.get("ask_side_msg_idx")
-    with st.expander(f"References ({n})", expanded=bool(n)):
+    with st.expander(f"Sources ({n})", expanded=bool(n)):
         if not sources:
             st.caption("No cited sources for this reply.")
             return
         for src in sources:
             cn = src.get("cite_n") or "?"
             title = str(src.get("title") or "Untitled")
-            url = source_url(src)
             is_active = (
                 active_msg == msg_idx
                 and active_n is not None
@@ -322,25 +313,18 @@ def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
             )
             cols = st.columns([4, 1])
             with cols[0]:
-                # Title is plain text — outbound URL only from the side panel
-                # (Open original / Open in new tab). View must never leave Ask.
+                # Title + date only — open the source from the side panel CTA.
                 row_cls = "v2g-source-row v2g-source-active" if is_active else "v2g-source-row"
-                meta = (
-                    f'<div class="v2g-source-meta">URL available — use View, then Open original</div>'
-                    if url
-                    else ""
-                )
                 st.markdown(
                     f'<div class="{row_cls}">'
                     f'<span class="v2g-cite">[{escape(str(cn))}]</span> '
                     f"<strong>{escape(title)}</strong>"
-                    f'<div class="v2g-date">Published {_fmt_date(src.get("published_at"))}</div>'
-                    f"{meta}"
+                    f'<div class="v2g-date">{escape(_fmt_date(src.get("published_at")))}</div>'
                     f"</div>",
                     unsafe_allow_html=True,
                 )
             with cols[1]:
-                # View: session-state side panel only — no switch_page, no new tab.
+                # View opens the in-page source drawer; outbound link is "Open source" there.
                 view_label = "Viewing" if is_active else "View"
                 if st.button(
                     view_label,
@@ -490,20 +474,37 @@ def _render_transcript() -> None:
                                 }
                                 _open_side_panel(src, msg_idx=idx)
                                 st.rerun()
-                a1, a2, a3 = st.columns([1, 1, 2])
+                # Text labels only — Material icon glyphs often render as raw names.
+                fb_key = f"ask_fb_{idx}"
+                fb_val = st.session_state.get(fb_key)
+                a1, a2, a3 = st.columns([1, 1, 1])
                 with a1:
-                    st.feedback("thumbs", key=f"ask_fb_{idx}")
+                    if st.button(
+                        "Helpful" if fb_val != "up" else "Helpful ✓",
+                        key=f"ask_fb_up_{idx}",
+                        use_container_width=True,
+                        type="primary" if fb_val == "up" else "secondary",
+                    ):
+                        st.session_state[fb_key] = "up"
+                        st.rerun()
                 with a2:
+                    if st.button(
+                        "Not helpful" if fb_val != "down" else "Not helpful ✓",
+                        key=f"ask_fb_down_{idx}",
+                        use_container_width=True,
+                        type="primary" if fb_val == "down" else "secondary",
+                    ):
+                        st.session_state[fb_key] = "down"
+                        st.rerun()
+                with a3:
                     st.download_button(
-                        "Copy answer",
+                        "Copy",
                         data=content,
                         file_name=f"v2g-answer-{idx + 1}.txt",
                         mime="text/plain",
                         key=f"ask_copy_{idx}",
                         use_container_width=True,
                     )
-                with a3:
-                    st.caption("Download the answer text, then paste where you need it.")
                 _render_sources(sources, msg_idx=idx)
                 # Suggested follow-ups → ask_pending_q (same path as example chips)
                 tips = [t for t in (msg.get("followups") or []) if str(t).strip()]

@@ -1,5 +1,6 @@
 # Fuse V2G Intelligence - Streamlit 1.4x theme (verified on 1.49.1)
-# Body/chat = Inter (Google Fonts); headings = Source Serif 4; code = IBM Plex Mono.
+# Body/chat = Inter (Google Fonts) — Ask messages must never fall back to Times.
+# Page headings = Source Serif 4; code = IBM Plex Mono. Chat CSS forces Inter with !important.
 # Primary teal matches dashboard charts (avoids browser pure-blue fallback).
 
 [theme]
