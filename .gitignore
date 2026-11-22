@@ -223,3 +223,6 @@ __marimo__/
 src/ui/data/chats/
 src/ui/data/ask_interactions.jsonl
 src/ui/data/ask_interactions.sqlite3
+
+# Local data workspace
+data/*

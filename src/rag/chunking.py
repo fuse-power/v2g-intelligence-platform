@@ -4,16 +4,18 @@
 - ChunkIndex starts at 0 for each document version; empty chunks are skipped and not numbered.
 - TokenEstimate is the chunk's token count from the tokenizer the splitter uses.
 - ContentHash is the SHA-256 hex digest of ChunkText encoded as UTF-8.
-- Documents that already have rows in dbo.Chunks are skipped.
+- Document versions that already have rows in dbo.Chunks (same DocumentId and DocVersion) are skipped;
+  new versions of already-chunked documents are chunked.
 
 All chunks are inserted in one batch and one transaction; any error rolls back with nothing written.
 
-    python src/rag/chunking.py [--dry-run]
+    python -m src.rag.chunking [--local-db] [--dry-run]
 """
 
 import argparse
 import hashlib
 import os
+import re
 import sys
 
 import pyodbc
@@ -21,19 +23,27 @@ from dotenv import load_dotenv
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.core.utils import get_tokenizer
 
+from ..database.connection import add_local_db_argument, get_database_connection
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 100
 
-# RawText is only read for documents without chunks.
-SELECT_VERSIONS = """
+load_dotenv(os.path.join(ROOT, ".env"))
+DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
+if not re.fullmatch(r"[A-Za-z_]+", DB_SCHEMA):
+    sys.exit("DB_SCHEMA in .env may only contain letters and underscores")
+
+# RawText is only read for document versions without chunks.
+SELECT_VERSIONS = f"""
     SELECT v.DocumentId, v.Version,
            CASE WHEN c.DocumentId IS NULL THEN v.RawText END AS RawText,
            CASE WHEN c.DocumentId IS NULL THEN 0 ELSE 1 END AS HasChunks
-    FROM dbo.DocumentVersions v
-    LEFT JOIN (SELECT DISTINCT DocumentId FROM dbo.Chunks) c ON c.DocumentId = v.DocumentId"""
-INSERT_CHUNK = """
-    INSERT INTO dbo.Chunks (DocumentId, DocVersion, ChunkIndex, ChunkText, TokenEstimate, ContentHash)
+    FROM {DB_SCHEMA}.DocumentVersions v
+    LEFT JOIN (SELECT DISTINCT DocumentId, DocVersion FROM {DB_SCHEMA}.Chunks) c
+           ON c.DocumentId = v.DocumentId AND c.DocVersion = v.Version"""
+INSERT_CHUNK = f"""
+    INSERT INTO {DB_SCHEMA}.Chunks (DocumentId, DocVersion, ChunkIndex, ChunkText, TokenEstimate, ContentHash)
     VALUES (?, ?, ?, ?, ?, ?)"""
 
 
@@ -51,19 +61,19 @@ def make_chunks(splitter, tokenizer, document_id, version, raw_text):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="chunk and print the counts; write nothing")
+    add_local_db_argument(parser)
     args = parser.parse_args(argv)
 
     load_dotenv(os.path.join(ROOT, ".env"))
-    conn_str = os.getenv("DATABASE_CONNECTION_STRING")
-    if not conn_str:
-        sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
+    if not args.local_db and not os.getenv("DATABASE_CONNECTION_STRING"):
+        sys.exit("DATABASE_CONNECTION_STRING is not set in .env; use --local-db for the local SQL Server.")
 
     tokenizer = get_tokenizer()
     splitter = SentenceSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP, tokenizer=tokenizer)
 
     conn = None
     try:
-        conn = pyodbc.connect(conn_str, autocommit=False)
+        conn = get_database_connection(local=args.local_db)
         cur = conn.cursor()
         cur.execute(SELECT_VERSIONS)
         versions = cur.fetchall()

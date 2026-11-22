@@ -24,6 +24,8 @@ from email.utils import parsedate_to_datetime
 import pyodbc
 from dotenv import load_dotenv
 
+from ..database.connection import add_local_db_argument, get_database_connection
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 INPUT_JSON = os.path.join(ROOT, "output", "endpoint_crawl.json")
 ENDPOINT_UPDATE_FIELDS = ["LastFetchedAt", "LastFetchIsSuccessful", "LastFetchError"]
@@ -372,18 +374,18 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="check and print the counts; write nothing")
     parser.add_argument("--json", default=INPUT_JSON, help="crawl output (default: output/endpoint_crawl.json)")
+    add_local_db_argument(parser)
     args = parser.parse_args(argv)
 
     with open(args.json, encoding="utf-8") as f:
         data = json.load(f)
     load_dotenv(os.path.join(ROOT, ".env"))
-    conn_str = os.getenv("DATABASE_CONNECTION_STRING")
-    if not conn_str:
-        sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
+    if not args.local_db and not os.getenv("DATABASE_CONNECTION_STRING"):
+        sys.exit("DATABASE_CONNECTION_STRING is not set in .env; use --local-db for the local SQL Server.")
 
     conn = None
     try:
-        conn = pyodbc.connect(conn_str, autocommit=False)
+        conn = get_database_connection(local=args.local_db)
         cur = conn.cursor()
         p, problems = plan(cur, data)
         if problems:

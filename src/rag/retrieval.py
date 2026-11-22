@@ -5,7 +5,7 @@
 - Each chunk is joined to its Documents row and to the DocumentVersions row it was cut from.
 - Multi-turn: rewrite follow-ups to standalone questions before retrieve; answer with history.
 
-    python src/rag/retrieval.py "your question"
+    python -m src.rag.retrieval [--local-db] (interactive chat; type exit to quit)
 """
 
 import argparse
@@ -18,7 +18,8 @@ from datetime import date, datetime
 
 import pyodbc
 from dotenv import load_dotenv
-from openai import OpenAI
+
+from ..database.connection import add_local_db_argument, get_database_connection
 
 try:
     from rag.conversation import (  # type: ignore
@@ -42,10 +43,18 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 TOP_K = 50
 KEEP = 5
+
+load_dotenv(os.path.join(ROOT, ".env"))
+DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
+if not re.fullmatch(r"[A-Za-z_]+", DB_SCHEMA):
+    sys.exit("DB_SCHEMA in .env may only contain letters and underscores")
+
+HISTORY_TURNS = 5
 DATE_WEIGHT = 0.2
 DATE_WEIGHT_WITH_YEAR = 0.5
 RECENCY_DECAY_DAYS = 365
 MISSING_RECENCY = 0.5
+VECTOR_PARAMETER_CHUNK_SIZE = 3000
 YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
 CITATION_PATTERN = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 ANSWER_MODEL = "gpt-4o-mini"
@@ -58,11 +67,15 @@ ANSWER_INSTRUCTIONS = (
     "Cite sources inline with their numbers, like [1] or [2]. "
     "Every factual claim must carry a citation; leave out any claim the sources do not support. "
     "Do not use sources that are not relevant to the question. "
+    "Only include an item if it matches the kind of thing the question asks for and the group it names; "
+    "leave out items that only loosely relate. "
+    "If the question names a region, such as California, include only programs or facts that belong to that "
+    "region, and leave out items from other regions, even if they appear in the sources. "
     "If the sources do not cover the question, or the region it asks about, say so instead of guessing. "
     "If the user's question is ambiguous even with prior turns, ask a short clarifying question "
     "instead of inventing details. "
-    "Keep the answer concise. "
-    "Do not repeat the same sentence or claim. "
+    "Be short and to the point: about 4 to 6 sentences, or a short list when there are several items. "
+    "Do not repeat the same sentence or claim, and do not add background unless asked. "
     "When the user asks about funding, programs, incentives, tariffs, or pilots, "
     "format the answer as a Markdown bullet or numbered list with one item per program: "
     "**Name** — short description — [link](url) when a URL appears in the source header. "
@@ -80,19 +93,20 @@ FOLLOWUP_INSTRUCTIONS = (
 )
 
 SEARCH = f"""
-    SELECT TOP (?) c.ChunkId, c.DocumentId, d.Title, d.CanonicalUrl AS URL, v.PublishedAt, c.ChunkText,
-           VECTOR_DISTANCE('cosine', e.Embedding, CAST(CAST(? AS NVARCHAR(MAX)) AS VECTOR({EMBEDDING_DIMENSIONS}))) AS Distance
-    FROM dbo.Embeddings e
-    JOIN dbo.Chunks c ON c.ChunkId = e.ChunkId
-    JOIN dbo.Documents d ON d.DocumentId = c.DocumentId
-    JOIN dbo.DocumentVersions v ON v.DocumentId = c.DocumentId AND v.Version = c.DocVersion
+    SELECT TOP (?) c.ChunkId, c.DocumentId, c.DocVersion, d.Title, d.CanonicalUrl AS URL,
+           v.PublishedAt, v.ValidFrom, v.ValidTo, v.RetrievedAt, v.Status, c.ChunkText,
+           VECTOR_DISTANCE('cosine', e.Embedding, {{vector_expression}}) AS Distance
+    FROM {DB_SCHEMA}.Embeddings e
+    JOIN {DB_SCHEMA}.Chunks c ON c.ChunkId = e.ChunkId
+    JOIN {DB_SCHEMA}.Documents d ON d.DocumentId = c.DocumentId
+    JOIN {DB_SCHEMA}.DocumentVersions v ON v.DocumentId = c.DocumentId AND v.Version = c.DocVersion
     ORDER BY Distance"""
-
-load_dotenv(os.path.join(ROOT, ".env"))
 
 
 def openai_client():
     """OpenAI client using OPENAI_API_KEY from .env."""
+    from openai import OpenAI
+
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         sys.exit("OPENAI_API_KEY is not set in .env")
@@ -106,19 +120,45 @@ def embed_question(question):
     return response.data[0].embedding
 
 
-def search(question, top_k=TOP_K):
+def vector_parameter(vector):
+    """Split an embedding JSON array into bounded ANSI parameters for SQL Server."""
+    vector_json = json.dumps(vector, separators=(",", ":"))
+    parts = [
+        vector_json[index:index + VECTOR_PARAMETER_CHUNK_SIZE]
+        for index in range(0, len(vector_json), VECTOR_PARAMETER_CHUNK_SIZE)
+    ]
+    if not parts:
+        raise ValueError("The question embedding cannot be empty.")
+
+    text_expression = "CAST(? AS VARCHAR(MAX))"
+    if len(parts) > 1:
+        text_expression += "".join(
+            f" + CAST(? AS VARCHAR({VECTOR_PARAMETER_CHUNK_SIZE}))"
+            for _ in range(len(parts) - 1)
+        )
+    expression = f"CAST(({text_expression}) AS VECTOR({EMBEDDING_DIMENSIONS}))"
+    parameter_sizes = [
+        (pyodbc.SQL_VARCHAR, VECTOR_PARAMETER_CHUNK_SIZE, 0)
+        for _ in parts
+    ]
+    return expression, parts, parameter_sizes
+
+
+def search(question, top_k=TOP_K, local_db=False):
     """The top_k chunks closest to question, closest first, as dicts with ChunkId, DocumentId, Title,
-    URL, PublishedAt, ChunkText and Distance."""
-    conn_str = os.getenv("DATABASE_CONNECTION_STRING")
-    if not conn_str:
-        sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
+    URL, version validity metadata, PublishedAt, ChunkText and Distance.
+
+    Set local_db=True to retrieve from the configured local SQL Server."""
     vector = embed_question(question)
+    vector_expression, vector_parts, parameter_sizes = vector_parameter(vector)
+    search_sql = SEARCH.format(vector_expression=vector_expression)
 
     conn = None
     try:
-        conn = pyodbc.connect(conn_str)
+        conn = get_database_connection(local=local_db)
         cur = conn.cursor()
-        cur.execute(SEARCH, top_k, json.dumps(vector))
+        cur.setinputsizes([None, *parameter_sizes])
+        cur.execute(search_sql, top_k, *vector_parts)
         columns = [col[0] for col in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
     finally:
@@ -135,25 +175,71 @@ def recency(published_at, today):
     return min(1.0, math.exp(-age_days / RECENCY_DECAY_DAYS))
 
 
-def rerank(question, results, keep=KEEP):
+def rerank(question, results, keep=KEEP, preserve_versions=False, requested_date=None):
     """The top keep results by score, best first, each a copy of its dict with Score added.
     Score = (1 - date_weight) * similarity + date_weight * recency, where similarity is 1 - Distance and
     date_weight is DATE_WEIGHT_WITH_YEAR if question contains a four-digit year, else DATE_WEIGHT."""
-    date_weight = DATE_WEIGHT_WITH_YEAR if YEAR_PATTERN.search(question) else DATE_WEIGHT
+    year_match = YEAR_PATTERN.search(question)
+    question_year = int(year_match.group(0)) if year_match else None
+    date_weight = DATE_WEIGHT_WITH_YEAR if year_match else DATE_WEIGHT
+    request_day = _date_value(requested_date) if requested_date is not None else None
     today = date.today()
     scored = []
     for row in results:
+        if (preserve_versions or request_day is not None) and row.get("Status") == "withdrawn":
+            continue
+        if request_day is not None:
+            valid_from = row.get("ValidFrom")
+            valid_to = row.get("ValidTo")
+            if valid_from is not None:
+                valid_from = _date_value(valid_from)
+                if valid_from > request_day:
+                    continue
+            if valid_to is not None:
+                valid_to = _date_value(valid_to)
+                if valid_to <= request_day:
+                    continue
         similarity = 1 - row["Distance"]
-        score = (1 - date_weight) * similarity + date_weight * recency(row["PublishedAt"], today)
+        if question_year is None:
+            date_score = recency(row["PublishedAt"], today)
+        else:
+            valid_from = _date_value(row["ValidFrom"]) if row.get("ValidFrom") is not None else None
+            valid_to = _date_value(row["ValidTo"]) if row.get("ValidTo") is not None else None
+            if valid_from is not None and valid_to is not None:
+                low, high = sorted((valid_from.year, valid_to.year))
+                distance = 0 if low <= question_year <= high else min(abs(question_year - low),
+                                                                       abs(question_year - high))
+                date_score = math.exp(-distance)
+            elif valid_from is not None:
+                distance = max(0, valid_from.year - question_year)
+                date_score = math.exp(-distance)
+            elif valid_to is not None:
+                distance = max(0, question_year - valid_to.year)
+                date_score = math.exp(-distance)
+            elif row["PublishedAt"] is not None:
+                published = _date_value(row["PublishedAt"])
+                date_score = math.exp(-abs(published.year - question_year))
+            else:
+                date_score = MISSING_RECENCY
+        score = (1 - date_weight) * similarity + date_weight * date_score
         scored.append({**row, "Score": score})
     scored.sort(key=lambda row: row["Score"], reverse=True)
     seen = set()
     best_per_document = []
     for row in scored:
-        if row["DocumentId"] not in seen:
-            seen.add(row["DocumentId"])
+        version_key = (row["DocumentId"], row.get("DocVersion")) if preserve_versions else row["DocumentId"]
+        if version_key not in seen:
+            seen.add(version_key)
             best_per_document.append(row)
     return best_per_document[:keep]
+
+
+def _date_value(value):
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value)[:10])
 
 
 def published_date(published_at):
@@ -244,8 +330,11 @@ def answer(
             "Title": row["Title"],
             "URL": url,
             "Excerpt": _excerpt(row.get("ChunkText")),
-            "DocumentId": row.get("DocumentId"),
         }
+        if "DocumentId" in row:
+            source["DocumentId"] = row["DocumentId"]
+        if "DocVersion" in row:
+            source["DocVersion"] = row["DocVersion"]
         header = f"[{number}] Title: {row['Title']}"
         if url:
             header += f"\nURL: {url}"
@@ -404,11 +493,20 @@ def log_question(session_id, turn, question, rewritten, text, sources):
         print(f"Could not log question: {e}")
 
 
-def ask(question, history=None, session_id=None, *, suggest_followups=True, history_max=None):
+def ask(
+    question,
+    history=None,
+    session_id=None,
+    *,
+    suggest_followups=True,
+    history_max=None,
+    local_db=False,
+):
     """Rewrite follow-up → search/rerank → answer with history.
 
     history: prior turns as role/content messages (Streamlit) or {question, answer}
     dicts (Sandeep CLI). When session_id is set, also writes dbo.QuestionLog.
+    Set local_db=True to retrieve from the configured local SQL Server.
 
     Returns (answer text, sources, meta). meta has rewritten, followups, summary_used.
     """
@@ -421,7 +519,7 @@ def ask(question, history=None, session_id=None, *, suggest_followups=True, hist
     rewritten = rewrite_standalone(
         question, history, client=client, model=ANSWER_MODEL
     )
-    results = rerank(rewritten, search(rewritten))
+    results = rerank(rewritten, search(rewritten, local_db=local_db))
     text, sources, meta = answer(
         question,
         results,
@@ -443,20 +541,39 @@ def ask(question, history=None, session_id=None, *, suggest_followups=True, hist
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("question", help="the question to answer")
+    parser = argparse.ArgumentParser(description="Chat with the V2G RAG assistant.")
+    add_local_db_argument(parser)
     args = parser.parse_args(argv)
+    history = []
+    print("Ask a question about V2G. Type 'exit' to quit.")
+    while True:
+        try:
+            question = input("\nQuestion: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if question.lower() == "exit":
+            break
+        if not question:
+            continue
 
-    text, sources, meta = ask(args.question)
-    print(text)
-    if meta.get("followups"):
-        print("\nSuggested follow-ups:")
-        for tip in meta["followups"]:
-            print(f"- {tip}")
-    print("\nSources:")
-    for source in sources:
-        date_text = f" ({source['PublishedDate']})" if "PublishedDate" in source else ""
-        print(f"[{source['Number']}] {source['Title']}{date_text}\n    {source['URL']}")
+        text, sources, meta = ask(question, history, local_db=args.local_db)
+        rewritten = (meta or {}).get("rewritten")
+        if rewritten and rewritten != question:
+            print(f"\nRewritten question: {rewritten}")
+        print(f"\n{text}")
+        if (meta or {}).get("followups"):
+            print("\nSuggested follow-ups:")
+            for tip in meta["followups"]:
+                print(f"- {tip}")
+        if sources:
+            print("\nSources:")
+            for source in sources:
+                date_text = f" ({source['PublishedDate']})" if "PublishedDate" in source else ""
+                print(f"[{source['Number']}] {source['Title']}{date_text}\n    {source['URL']}")
+
+        history.append({"question": question, "answer": text})
+        history = history[-HISTORY_TURNS:]
     return 0
 
 
