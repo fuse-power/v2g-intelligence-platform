@@ -184,8 +184,8 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _prior_history() -> list[dict[str, str]]:
     """Full prior chat as messages[] for rag.ask (excludes the just-appended user turn).
 
-    Mirrors a simple Streamlit+OpenAI chatbot's session_state.messages handoff:
-    every prior user/assistant content is passed so follow-ups resolve pronouns.
+    Passes prior user/assistant turns as messages[] so follow-ups can resolve
+    pronouns against earlier context.
     """
     msgs = st.session_state.get("ask_messages") or []
     # Last message is the current user question — exclude it from history.
@@ -683,7 +683,7 @@ with chip_cols[1]:
             st.session_state.ask_use_as_of = False
             st.rerun()
 
-# Chat + optional source side panel (ChatGPT-style split — chat stays visible)
+# Chat + optional source side panel (split layout — chat stays visible)
 _side = st.session_state.get("ask_side_source")
 if _side:
     _chat_col, _src_col = st.columns([5, 3], gap="medium")

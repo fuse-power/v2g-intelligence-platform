@@ -17,9 +17,9 @@ Live Azure SQL `v2g-knowledge` (`dbo`) as of the 2026-11-22 SSMS / `INFORMATION_
 4. Confirm the canvas shows 14 tables + `VDocumentCurrent` (view) and the Ask logging pair with no FK lines into docs.
 5. Export: **Actions → PNG** / **SVG** / **PDF**. Prefer SVG for slides; PNG for chat/docs; keep the PDF in this folder when re-exporting.
 
-## Mermaid Live rename notes (diagram ≠ SQL names)
+## Diagram vs SQL attribute names
 
-Mermaid Live rejects some attribute names/types that collide with its ER grammar. The `.mmd` uses display aliases; comments map them back to live Azure columns:
+Some Mermaid ER attribute names collide with the grammar, so the `.mmd` uses display aliases. Comments and the table below map them to live Azure columns:
 
 | Diagram attribute | Live `dbo` column / type |
 | --- | --- |
@@ -29,7 +29,7 @@ Mermaid Live rejects some attribute names/types that collide with its ER grammar
 | `EmbeddingVector` | `Embedding` (`vector`) |
 | `bool` | SQL `bit` |
 
-Composite keys use `PK,FK` (documented Mermaid form). Re-paste the full current `.mmd` after any edit — a partial paste of an old `Version PK` line will fail again.
+Composite keys use `PK,FK`. After editing, paste the full current `.mmd` into the editor — a partial paste of an old `Version PK` line will fail.
 
 ## What changed vs midterm
 

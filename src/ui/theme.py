@@ -1097,7 +1097,7 @@ def inject_css() -> None:
             max-width: 68ch;
             font-style: italic;
           }}
-          /* Ask ChatGPT-style split: chat left, source drawer right */
+          /* Ask split layout: chat left, source drawer right */
           .v2g-ask-side-panel {{
             position: sticky;
             top: 0.5rem;
