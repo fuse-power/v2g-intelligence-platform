@@ -15,10 +15,11 @@ pilots, tariffs, standards, and research.
 - `src/embeddings` - Embedding generation
 - `src/rag` - Retrieval-Augmented Generation
 - `src/database` - Database and storage operations
+- `src/ui` - Streamlit Dashboard and Ask UI
 - `tests` - Automated tests
 - `config` - Configuration files
 - `data` - Raw and processed data
-
+- `docs/schema` - Live TimelyRAG schema (Azure SQL ERD)
 
 ## Setup
 
@@ -32,6 +33,26 @@ pip install -r requirements.txt
 `fonttools` is included because some PDFs use embedded CFF fonts that pypdf
 cannot fully decode without it. If you have already created the environment,
 rerun `pip install -r requirements.txt` using that environment's Python.
+
+## TimelyRAG schema (live Azure)
+
+Canonical ERD and table overview for Azure SQL `v2g-knowledge`: [`docs/schema/`](docs/schema/) (Mermaid + PDF + SSMS audit). Midterm Schema v3 is archived under [`docs/schema/archive/`](docs/schema/archive/).
+
+## Streamlit UI (local)
+
+```bash
+python -m streamlit run src/ui/Dashboard.py
+```
+
+On Windows with Azure SQL: `.\run-streamlit-azure.ps1` (loads `.env`).
+
+## Streamlit Community Cloud
+
+See [`docs/streamlit-cloud.md`](docs/streamlit-cloud.md). Entrypoint: `src/ui/Dashboard.py`. Secrets: `OPENAI_API_KEY`, `DATABASE_CONNECTION_STRING` (example: `.streamlit/secrets.toml.example`). **Note:** Azure SQL via `pyodbc` often fails on Community Cloud without Microsoft ODBC Driver 18.
+
+## Render deploy (alternative)
+
+See [`docs/render.md`](docs/render.md). Docker Blueprint installs ODBC Driver 18. Set the same secrets in the Render dashboard — never commit them.
 
 ## RSS ingestion
 

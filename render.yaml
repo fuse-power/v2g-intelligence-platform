@@ -1,0 +1,17 @@
+# Render Blueprint — Docker Web Service with ODBC Driver 18 (Azure SQL).
+# Secrets stay in the dashboard (sync: false). See docs/render.md.
+
+services:
+  - type: web
+    name: v2g-streamlit
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: DATABASE_CONNECTION_STRING
+        sync: false
+      - key: V2G_DB_BACKEND
+        value: azure

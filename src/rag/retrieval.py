@@ -3,6 +3,7 @@
 - The question is embedded with EMBEDDING_MODEL at EMBEDDING_DIMENSIONS, the same as the stored chunks.
 - Distance is VECTOR_DISTANCE('cosine', ...) against dbo.Embeddings.Embedding; smaller is closer.
 - Each chunk is joined to its Documents row and to the DocumentVersions row it was cut from.
+- Multi-turn: rewrite follow-ups to standalone questions before retrieve; answer with history.
 
     python -m src.rag.retrieval [--local-db] (interactive chat; type exit to quit)
 """
@@ -19,6 +20,23 @@ import pyodbc
 from dotenv import load_dotenv
 
 from ..database.connection import add_local_db_argument, get_database_connection
+
+try:
+    from rag.conversation import (  # type: ignore
+        HISTORY_TURN_LIMIT,
+        llm_summarize,
+        prepare_prompt_history,
+        rewrite_standalone,
+        split_followups,
+    )
+except ImportError:  # running as a script from src/rag/
+    from conversation import (  # type: ignore
+        HISTORY_TURN_LIMIT,
+        llm_summarize,
+        prepare_prompt_history,
+        rewrite_standalone,
+        split_followups,
+    )
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 EMBEDDING_MODEL = "text-embedding-3-small"
@@ -41,6 +59,9 @@ YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
 CITATION_PATTERN = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 ANSWER_MODEL = "gpt-4o-mini"
 ANSWER_TEMPERATURE = 0.2
+# Back-compat alias — prompt window uses HISTORY_TURN_LIMIT (default 10).
+HISTORY_MAX_MESSAGES = HISTORY_TURN_LIMIT
+
 ANSWER_INSTRUCTIONS = (
     "Answer the question using only the numbered sources provided. "
     "Cite sources inline with their numbers, like [1] or [2]. "
@@ -51,21 +72,25 @@ ANSWER_INSTRUCTIONS = (
     "If the question names a region, such as California, include only programs or facts that belong to that "
     "region, and leave out items from other regions, even if they appear in the sources. "
     "If the sources do not cover the question, or the region it asks about, say so instead of guessing. "
-    "Be short and to the point: answer in about 4 to 6 sentences, or as a short list when there are several "
-    "items, such as funding programs, with each item giving a name, one sentence and a citation. "
-    "Do not repeat information, do not add background unless the question asks for it, "
-    "and do not write long paragraphs.")
-REWRITE_INSTRUCTIONS = (
-    "Rewrite the new question as one standalone question that makes sense without the conversation history, "
-    "changing it as little as possible. "
-    "Keep the user's own words, wording and abbreviations exactly as written, such as V2G; "
-    "do not expand, rephrase, reorder or correct them. "
-    "Only add the missing context from the history, such as the topic or region, and only where the question "
-    "depends on it, for example by replacing a pronoun or adding a missing subject. "
-    "If the question is a follow-up that names a new item but no topic, add the topic from the previous question. "
-    "If it brings its own topic or is unrelated, return it unchanged. "
-    "If the question already makes sense on its own, return it exactly unchanged. "
-    "Do not answer the question. Return only the question.")
+    "If the user's question is ambiguous even with prior turns, ask a short clarifying question "
+    "instead of inventing details. "
+    "Be short and to the point: about 4 to 6 sentences, or a short list when there are several items. "
+    "Do not repeat the same sentence or claim, and do not add background unless asked. "
+    "When the user asks about funding, programs, incentives, tariffs, or pilots, "
+    "format the answer as a Markdown bullet or numbered list with one item per program: "
+    "**Name** — short description — [link](url) when a URL appears in the source header. "
+    "Do not stuff multiple programs into one paragraph for those list-shaped questions. "
+    "When prior conversation turns are provided, treat them as the ongoing chat: "
+    "resolve pronouns (it, that program, those incentives) against the last listed "
+    "programs or cited documents, and answer follow-ups about due dates, eligibility, "
+    "company-condition eligibility, and special policy blockers."
+)
+
+FOLLOWUP_INSTRUCTIONS = (
+    " After the answer, optionally add a final section titled "
+    "'Suggested follow-ups:' with 1 to 3 short bullet questions the user could ask next "
+    "about due dates, eligibility, or policy blockers. Do not invent facts in those bullets."
+)
 
 SEARCH = f"""
     SELECT TOP (?) c.ChunkId, c.DocumentId, c.DocVersion, d.Title, d.CanonicalUrl AS URL,
@@ -158,7 +183,6 @@ def rerank(question, results, keep=KEEP, preserve_versions=False, requested_date
     question_year = int(year_match.group(0)) if year_match else None
     date_weight = DATE_WEIGHT_WITH_YEAR if year_match else DATE_WEIGHT
     request_day = _date_value(requested_date) if requested_date is not None else None
-    date_weight = DATE_WEIGHT_WITH_YEAR if YEAR_PATTERN.search(question) else DATE_WEIGHT
     today = date.today()
     scored = []
     for row in results:
@@ -225,88 +249,295 @@ def published_date(published_at):
     return published_at.date().isoformat() if isinstance(published_at, datetime) else published_at.isoformat()
 
 
-def answer(question, results):
+def _excerpt(chunk_text, max_chars=320):
+    """Short skimmable snippet from a chunk for the Ask source panel."""
+    flat = " ".join((chunk_text or "").split())
+    if len(flat) <= max_chars:
+        return flat
+    cut = flat[: max_chars - 1].rsplit(" ", 1)[0]
+    return cut.rstrip(".,;:") + "…"
+
+
+def _renumber_by_appearance(text, sources):
+    """Remap citation numbers to order of first appearance in the answer text."""
+    order = []
+    seen = set()
+    for group in CITATION_PATTERN.findall(text or ""):
+        for part in group.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                n = int(part)
+            except ValueError:
+                continue
+            if n not in seen:
+                seen.add(n)
+                order.append(n)
+    if not order:
+        return text, sources
+
+    old_to_new = {old: i for i, old in enumerate(order, start=1)}
+    by_old = {s["Number"]: s for s in sources}
+
+    def replace(match):
+        nums = []
+        for part in match.group(1).split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                n = int(part)
+            except ValueError:
+                nums.append(part)
+                continue
+            nums.append(str(old_to_new.get(n, n)))
+        return "[" + ", ".join(nums) + "]"
+
+    new_text = CITATION_PATTERN.sub(replace, text)
+    remapped = []
+    for old in order:
+        src = by_old.get(old)
+        if src is None:
+            continue
+        row = dict(src)
+        row["Number"] = old_to_new[old]
+        remapped.append(row)
+    return new_text, remapped
+
+
+def answer(
+    question,
+    results,
+    history=None,
+    *,
+    rewritten=None,
+    suggest_followups=True,
+    history_max=None,
+):
     """Answer question from the reranked results with ANSWER_MODEL, citing sources by number.
-    Returns (answer text, sources), where sources lists only the sources the answer cites, as dicts with
-    Number, Title, URL and PublishedDate; Number is the number used in the answer, and PublishedDate is
-    left out of a source whose PublishedAt is NULL."""
+
+    Returns (answer text, sources, meta) where meta includes rewritten query and
+    suggested follow-ups (also stripped from the returned answer body when present).
+    """
     sources = []
     blocks = []
     for number, row in enumerate(results, start=1):
         date_text = published_date(row["PublishedAt"])
-        source = {"Number": number, "Title": row["Title"], "URL": row["URL"]}
+        url = row.get("URL") or ""
+        source = {
+            "Number": number,
+            "Title": row["Title"],
+            "URL": url,
+            "Excerpt": _excerpt(row.get("ChunkText")),
+        }
         if "DocumentId" in row:
             source["DocumentId"] = row["DocumentId"]
         if "DocVersion" in row:
             source["DocVersion"] = row["DocVersion"]
         header = f"[{number}] Title: {row['Title']}"
+        if url:
+            header += f"\nURL: {url}"
         if date_text:
             source["PublishedDate"] = date_text
             header += f"\nPublished: {date_text}"
         sources.append(source)
         blocks.append(f"{header}\n{row['ChunkText']}")
 
+    max_turns = history_max if history_max is not None else HISTORY_TURN_LIMIT
+    client = None
+    try:
+        client = openai_client()
+    except SystemExit:
+        client = None
+
+    def _summ(older):
+        return llm_summarize(older, client=client, model=ANSWER_MODEL)
+
+    prior, summary = prepare_prompt_history(
+        history, max_turns=max_turns, summarize_fn=_summ if client else None
+    )
+
+    system = ANSWER_INSTRUCTIONS
+    if suggest_followups:
+        system = system + FOLLOWUP_INSTRUCTIONS
+
+    messages = [{"role": "system", "content": system}]
+    if summary:
+        messages.append({
+            "role": "system",
+            "content": f"Earlier conversation summary:\n{summary}",
+        })
+    messages.extend(prior)
+
+    user_body = "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
+    if rewritten and rewritten.strip() and rewritten.strip() != (question or "").strip():
+        user_body += f"\n\n(Retrieval used standalone form: {rewritten.strip()})"
+    if prior or summary:
+        user_body += (
+            "\n\n(Use the prior conversation turns / summary above to resolve pronouns "
+            "and answer this as a follow-up when relevant.)"
+        )
+    messages.append({"role": "user", "content": user_body})
+
     response = openai_client().chat.completions.create(
         model=ANSWER_MODEL,
         temperature=ANSWER_TEMPERATURE,
-        messages=[
-            {"role": "system", "content": ANSWER_INSTRUCTIONS},
-            {"role": "user", "content": "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"},
-        ])
-    text = response.choices[0].message.content
-    return renumber_citations(text, sources)
+        messages=messages)
+    text = response.choices[0].message.content or ""
+    body, followups = split_followups(text)
+    cited = {int(n) for group in CITATION_PATTERN.findall(body) for n in group.split(",")}
+    cited_sources = [source for source in sources if source["Number"] in cited]
+    body, cited_sources = _renumber_by_appearance(body, cited_sources)
+    meta = {
+        "rewritten": rewritten or question,
+        "followups": followups if suggest_followups else [],
+        "summary_used": bool(summary),
+    }
+    return body, cited_sources, meta
 
 
-def renumber_citations(text, sources):
-    """Renumber the cited sources 1, 2, 3 in order of first appearance in text and rewrite the inline
-    citations to match. Returns (new text, cited sources with their new Number). Citations that do not
-    match any source are removed."""
-    by_number = {source["Number"]: source for source in sources}
-    new_numbers = {}
-    for group in CITATION_PATTERN.findall(text):
-        for n in (int(part) for part in group.split(",")):
-            if n in by_number and n not in new_numbers:
-                new_numbers[n] = len(new_numbers) + 1
-
-    def replace(match):
-        mapped = []
-        for part in match.group(1).split(","):
-            n = new_numbers.get(int(part))
-            if n is not None and n not in mapped:
-                mapped.append(n)
-        if not mapped:
-            return ""
-        return "[" + ", ".join(str(n) for n in sorted(mapped)) + "]"
-
-    new_text = CITATION_PATTERN.sub(replace, text)
-    new_sources = [{**by_number[old], "Number": new} for old, new in new_numbers.items()]
-    return new_text, new_sources
+_CREATE_QUESTION_LOG = """
+IF NOT EXISTS (
+    SELECT 1 FROM sys.tables t
+    JOIN sys.schemas s ON s.schema_id = t.schema_id
+    WHERE t.name = 'QuestionLog' AND s.name = 'dbo'
+)
+BEGIN
+    CREATE TABLE dbo.QuestionLog (
+        Id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        SessionId NVARCHAR(64) NULL,
+        Turn INT NOT NULL,
+        Question NVARCHAR(MAX) NOT NULL,
+        RewrittenQuestion NVARCHAR(MAX) NULL,
+        Answer NVARCHAR(MAX) NULL,
+        Citations NVARCHAR(MAX) NULL,
+        Model NVARCHAR(128) NULL,
+        CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_QuestionLog_CreatedAt
+            DEFAULT SYSUTCDATETIME()
+    );
+END
+"""
 
 
-def rewrite_question(history, question):
-    """question as one standalone question. Returns question unchanged when history is empty; otherwise
-    asks ANSWER_MODEL to rewrite it using the last HISTORY_TURNS turns of history, a list of dicts with
-    question and answer."""
+def _history_turn_number(history):
+    """1-based turn index for QuestionLog (supports Sandeep Q/A or role/content history)."""
+    history = history or []
     if not history:
-        return question
-    turns = "\n\n".join(
-        f"User: {turn['question']}\nAssistant: {turn['answer']}" for turn in history[-HISTORY_TURNS:])
-    response = openai_client().chat.completions.create(
-        model=ANSWER_MODEL,
-        temperature=0,
-        messages=[
-            {"role": "system", "content": REWRITE_INSTRUCTIONS},
-            {"role": "user", "content": f"History:\n\n{turns}\n\nNew question: {question}"},
-        ])
-    return (response.choices[0].message.content or "").strip() or question
+        return 1
+    first = history[0] if isinstance(history[0], dict) else {}
+    if "question" in first or "answer" in first:
+        return len(history) + 1
+    return sum(1 for turn in history if str(turn.get("role") or "") == "user") + 1
 
 
-def ask(question, history=None, local_db=False):
-    """Rewrite question using history (a list of dicts with question and answer), then search, rerank and
-    answer the rewritten question. Returns (answer text, sources, rewritten question)."""
-    rewritten = rewrite_question(history or [], question)
-    text, sources = answer(rewritten, rerank(rewritten, search(rewritten, local_db=local_db)))
-    return text, sources, rewritten
+def log_question(session_id, turn, question, rewritten, text, sources):
+    """Save one row to dbo.QuestionLog (Sandeep). Never breaks ask() if saving fails."""
+    if os.environ.get("V2G_ASK_LOG_QUESTIONLOG", "1").strip().lower() in {"0", "false", "no"}:
+        return
+
+    params = (
+        session_id,
+        int(turn),
+        question,
+        rewritten,
+        text,
+        json.dumps(sources, default=str),
+        ANSWER_MODEL,
+    )
+    insert_sql = (
+        "INSERT INTO dbo.QuestionLog "
+        "(SessionId, Turn, Question, RewrittenQuestion, Answer, Citations, Model) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)"
+    )
+
+    def _write(cur, conn):
+        try:
+            cur.execute(_CREATE_QUESTION_LOG)
+            conn.commit()
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        cur.execute(insert_sql, params)
+        conn.commit()
+
+    try:
+        # Prefer UI connection helper (secrets→env bridge on Streamlit/Render).
+        try:
+            from connection import use_azure, connect  # type: ignore
+        except ImportError:
+            try:
+                from ui.connection import use_azure, connect  # type: ignore
+            except ImportError:
+                use_azure = None
+                connect = None
+
+        if use_azure is not None and connect is not None and use_azure():
+            with connect() as azure_conn:
+                _write(azure_conn.cursor(), azure_conn)
+            return
+
+        conn_str = os.getenv("DATABASE_CONNECTION_STRING") or os.getenv(
+            "AZURE_SQL_CONNECTION_STRING"
+        )
+        if not conn_str:
+            return
+        raw_conn = pyodbc.connect(conn_str)
+        try:
+            _write(raw_conn.cursor(), raw_conn)
+        finally:
+            raw_conn.close()
+    except Exception as e:
+        print(f"Could not log question: {e}")
+
+
+def ask(
+    question,
+    history=None,
+    session_id=None,
+    *,
+    suggest_followups=True,
+    history_max=None,
+    local_db=False,
+):
+    """Rewrite follow-up → search/rerank → answer with history.
+
+    history: prior turns as role/content messages (Streamlit) or {question, answer}
+    dicts (Sandeep CLI). When session_id is set, also writes dbo.QuestionLog.
+    Set local_db=True to retrieve from the configured local SQL Server.
+
+    Returns (answer text, sources, meta). meta has rewritten, followups, summary_used.
+    """
+    history = history or []
+    client = None
+    try:
+        client = openai_client()
+    except SystemExit:
+        client = None
+    rewritten = rewrite_standalone(
+        question, history, client=client, model=ANSWER_MODEL
+    )
+    results = rerank(rewritten, search(rewritten, local_db=local_db))
+    text, sources, meta = answer(
+        question,
+        results,
+        history=history,
+        rewritten=rewritten,
+        suggest_followups=suggest_followups,
+        history_max=history_max,
+    )
+    if session_id is not None:
+        log_question(
+            session_id,
+            _history_turn_number(history),
+            question,
+            (meta or {}).get("rewritten") or rewritten or question,
+            text,
+            sources,
+        )
+    return text, sources, meta
 
 
 def main(argv=None):
@@ -326,9 +557,15 @@ def main(argv=None):
         if not question:
             continue
 
-        text, sources, rewritten = ask(question, history, local_db=args.local_db)
-        print(f"\nRewritten question: {rewritten}")
+        text, sources, meta = ask(question, history, local_db=args.local_db)
+        rewritten = (meta or {}).get("rewritten")
+        if rewritten and rewritten != question:
+            print(f"\nRewritten question: {rewritten}")
         print(f"\n{text}")
+        if (meta or {}).get("followups"):
+            print("\nSuggested follow-ups:")
+            for tip in meta["followups"]:
+                print(f"- {tip}")
         if sources:
             print("\nSources:")
             for source in sources:
