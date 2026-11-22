@@ -1,0 +1,183 @@
+%% TimelyRAG live ERD — Azure SQL dbo on v2g-knowledge (audited 2026-11-22)
+%% Paste into https://mermaid.live  |  14 tables + VDocumentCurrent view
+%% Live FKs only (no Documents→Sources / Documents→Jurisdictions; no SupersedesVersion self-FK)
+%% Source / Jurisdiction reach Documents via SourceEndpoints → Sources (see VDocumentCurrent)
+%% Note: DocVersion attributes map to live column name Version (Version is reserved in Mermaid)
+
+erDiagram
+    %% --- Lookups / publishers ---
+    Jurisdictions ||--o{ Sources : "JurisdictionId"
+    SourceCategories ||--o{ Sources : "SourceCategoryId"
+    Sources ||--o{ SourceEndpoints : "SourceId"
+    Sources ||--o{ SourceSuggestedTags : "SourceId"
+    Tags ||--o{ SourceSuggestedTags : "TagId"
+
+    %% --- Core TimelyRAG spine (endpoint-centric Documents) ---
+    SourceEndpoints ||--o{ Documents : "EndpointId"
+    Documents ||--o{ DocumentVersions : "DocumentId"
+    Documents ||--o{ DocumentChangeEvents : "DocumentId"
+    DocumentVersions ||--o{ DocumentVersionTags : "DocumentId DocVersion"
+    Tags ||--o{ DocumentVersionTags : "TagId"
+    DocumentVersions ||--o{ Chunks : "DocumentId DocVersion"
+    Chunks ||--o{ Embeddings : "ChunkId"
+
+    %% --- VIEW (not a base table) ---
+    Documents ||--o| VDocumentCurrent : "view over"
+    DocumentVersions ||--o| VDocumentCurrent : "active version"
+    SourceEndpoints ||--o| VDocumentCurrent : "via EndpointId"
+    Sources ||--o| VDocumentCurrent : "source and jurisdiction"
+
+    %% AskInteraction + QuestionLog: logging lane — no FKs to docs/chunks
+
+    Jurisdictions {
+        int JurisdictionId PK
+        string JurisdictionCode UK
+        string Name UK
+        datetime CreatedAt
+    }
+
+    SourceCategories {
+        int SourceCategoryId PK
+        string SourceCategoryCode UK
+        string Name UK
+        string Description
+    }
+
+    Tags {
+        int TagId PK
+        string Tag UK
+        datetime CreatedAt
+        string LabelType "topic or category"
+    }
+
+    Sources {
+        int SourceId PK
+        string SourceCode UK
+        string Organization
+        string DiscoveryUrl
+        int JurisdictionId FK
+        int Rank
+        int SourceCategoryId FK
+        bool SelectedForMvp
+        datetime CreatedAt
+    }
+
+    SourceEndpoints {
+        int EndpointId PK
+        int SourceId FK
+        string EndpointName
+        string Url
+        string IngestionMethod
+        string ContentType
+        bool IsActive
+        datetime LastFetchedAt
+        bool LastFetchIsSuccessful
+        string LastFetchError
+        string DefaultCategoryCodes
+    }
+
+    SourceSuggestedTags {
+        int SourceId PK,FK
+        int TagId PK,FK
+    }
+
+    Documents {
+        int DocumentId PK
+        string DocCode UK
+        int EndpointId FK
+        string CanonicalUrl
+        string Title
+        string Publisher
+        string DocumentType
+        string BlobStoragePath
+        string Language
+        bool IsTimeSensitive
+        datetime CreatedAt
+        datetime UpdatedAt
+    }
+
+    DocumentVersions {
+        int DocumentId PK,FK
+        int DocVersion PK "live col Version"
+        int SupersedesVersion "column only no FK"
+        datetime PublishedAt "nullable"
+        datetime RetrievedAt
+        datetime ValidFrom
+        datetime ValidTo
+        string ContentHash
+        string RawText
+        string DocStatus "live col Status"
+        float ClassificationConfidence
+        string ClassificationJson
+        datetime CreatedAt
+    }
+
+    DocumentVersionTags {
+        int DocumentId PK,FK
+        int DocVersion PK,FK "live col Version"
+        int TagId PK,FK
+    }
+
+    DocumentChangeEvents {
+        int EventId PK
+        int DocumentId FK
+        int FromVersion
+        int ToVersion
+        datetime DetectedAt
+        string ChangeKind
+        string ContentHashAfter
+    }
+
+    Chunks {
+        int ChunkId PK
+        int DocumentId FK
+        int DocVersion FK
+        int ChunkIndex
+        string ChunkText
+        int TokenEstimate
+        string ContentHash
+    }
+
+    Embeddings {
+        int ChunkId PK,FK
+        string EmbeddingModel PK "live col Model"
+        string EmbeddingId
+        int Dimensions
+        datetime CreatedAt
+        string EmbeddingVector "live col Embedding vector"
+    }
+
+    VDocumentCurrent {
+        string Note "VIEW not table"
+        int DocumentId
+        int DocVersion "live col Version"
+        int EndpointId
+        int SourceId
+        int JurisdictionId
+        string BlobStoragePath
+        string ContentHash
+        datetime PublishedAt
+    }
+
+    AskInteraction {
+        bigint Id PK
+        string SessionId
+        int Turn
+        string Question
+        string Answer
+        string Citations
+        string EmbeddingModel "live col Model"
+        datetime CreatedAt
+    }
+
+    QuestionLog {
+        int Id PK
+        string SessionId
+        int Turn
+        string Question
+        string RewrittenQuestion
+        string Answer
+        string Citations
+        string EmbeddingModel "live col Model"
+        datetime CreatedAt
+    }

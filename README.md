@@ -19,6 +19,10 @@ Build a source-grounded intelligence platform that monitors vehicle-to-grid (V2G
 
 The resource list is a starting point. The team should review, validate, and expand it as needed.
 
+## TimelyRAG schema (live Azure)
+
+Canonical ERD and table overview for Azure SQL `v2g-knowledge`: [`docs/schema/`](docs/schema/) (Mermaid + PDF + SSMS audit). Midterm Schema v3 is archived under [`docs/schema/archive/`](docs/schema/archive/).
+
 ## Important requirements
 
 * Prefer official sources over secondary reporting.
