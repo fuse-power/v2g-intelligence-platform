@@ -23,6 +23,13 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 TOP_K = 50
 KEEP = 5
+MAX_PER_DOC = 2
+USE_CATEGORY_FILTER = True
+MIN_FILTERED = 15
+CATEGORIES = [
+    "Funding and Incentives", "Policy and Law", "Regulatory Proceedings", "Tariffs and Rates",
+    "Utility Programs and Pilots", "Standards and Protocols", "Research and Reports",
+    "News and Updates", "Other"]
 
 load_dotenv(os.path.join(ROOT, ".env"))
 DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
@@ -37,7 +44,7 @@ MISSING_RECENCY = 0.5
 YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
 CITATION_PATTERN = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 ANSWER_MODEL = "gpt-4o-mini"
-ANSWER_TEMPERATURE = 0.2
+ANSWER_TEMPERATURE = 0
 ANSWER_INSTRUCTIONS = (
     "Answer the question using only the numbered sources provided. "
     "Cite sources inline with their numbers, like [1] or [2]. "
@@ -89,19 +96,27 @@ def embed_question(question):
     return response.data[0].embedding
 
 
-def search(question, top_k=TOP_K):
+def search(question, top_k=TOP_K, categories=None):
     """The top_k chunks closest to question, closest first, as dicts with ChunkId, DocumentId, Title,
-    URL, PublishedAt, ChunkText and Distance."""
+    URL, PublishedAt, ChunkText and Distance. If categories is given, only chunks from documents whose
+    DocumentType contains one of them are searched."""
     conn_str = os.getenv("DATABASE_CONNECTION_STRING")
     if not conn_str:
         sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
     vector = embed_question(question)
 
+    sql = SEARCH
+    params = [top_k, json.dumps(vector)]
+    if categories:
+        clause = "WHERE (" + " OR ".join("d.DocumentType LIKE ?" for _ in categories) + ")"
+        sql = SEARCH.replace("ORDER BY Distance", clause + " ORDER BY Distance")
+        params += [f"%{c}%" for c in categories]
+
     conn = None
     try:
         conn = pyodbc.connect(conn_str)
         cur = conn.cursor()
-        cur.execute(SEARCH, top_k, json.dumps(vector))
+        cur.execute(sql, params)
         columns = [col[0] for col in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
     finally:
@@ -118,13 +133,11 @@ def recency(published_at, today):
     return min(1.0, math.exp(-age_days / RECENCY_DECAY_DAYS))
 
 
-def rerank(question, results, keep=KEEP):
+def rerank(question, results, keep=KEEP, question_year=None):
     """The top keep results by score, best first, each a copy of its dict with Score added.
     Score = (1 - date_weight) * similarity + date_weight * recency, where similarity is 1 - Distance and
     date_weight is DATE_WEIGHT_WITH_YEAR if question contains a four-digit year, else DATE_WEIGHT."""
-    year_match = YEAR_PATTERN.search(question)
-    question_year = int(year_match.group(0)) if year_match else None
-    date_weight = DATE_WEIGHT_WITH_YEAR if year_match else DATE_WEIGHT
+    date_weight = DATE_WEIGHT_WITH_YEAR if question_year else DATE_WEIGHT
     today = date.today()
     scored = []
     for row in results:
@@ -145,13 +158,14 @@ def rerank(question, results, keep=KEEP):
         score = (1 - date_weight) * similarity + date_weight * date_score
         scored.append({**row, "Score": score})
     scored.sort(key=lambda row: row["Score"], reverse=True)
-    seen = set()
-    best_per_document = []
+    per_document = {}
+    picked = []
     for row in scored:
-        if row["DocumentId"] not in seen:
-            seen.add(row["DocumentId"])
-            best_per_document.append(row)
-    return best_per_document[:keep]
+        count = per_document.get(row["DocumentId"], 0)
+        if count < MAX_PER_DOC:
+            per_document[row["DocumentId"]] = count + 1
+            picked.append(row)
+    return picked[:keep]
 
 
 def published_date(published_at):
@@ -190,15 +204,19 @@ def answer(question, results):
 
 
 def renumber_citations(text, sources):
-    """Renumber the cited sources 1, 2, 3 in order of first appearance in text and rewrite the inline
-    citations to match. Returns (new text, cited sources with their new Number). Citations that do not
-    match any source are removed."""
+    """Renumber the cited sources 1, 2, 3 in order of first appearance, giving sources with the same URL
+    one shared number, and rewrite the inline citations to match. Returns (new text, cited sources with
+    their new Number). Citations that do not match any source are removed."""
     by_number = {source["Number"]: source for source in sources}
+    url_numbers = {}
     new_numbers = {}
     for group in CITATION_PATTERN.findall(text):
         for n in (int(part) for part in group.split(",")):
             if n in by_number and n not in new_numbers:
-                new_numbers[n] = len(new_numbers) + 1
+                url = by_number[n]["URL"]
+                if url not in url_numbers:
+                    url_numbers[url] = len(url_numbers) + 1
+                new_numbers[n] = url_numbers[url]
 
     def replace(match):
         mapped = []
@@ -211,9 +229,15 @@ def renumber_citations(text, sources):
         return "[" + ", ".join(str(n) for n in sorted(mapped)) + "]"
 
     new_text = CITATION_PATTERN.sub(replace, text)
-    new_sources = [{**by_number[old], "Number": new} for old, new in new_numbers.items()]
+    new_text = re.sub(r"(\[\d+(?:, \d+)*\])(?:\s*\1)+", r"\1", new_text)
+    new_sources = []
+    seen = set()
+    for old, new in new_numbers.items():
+        if new not in seen:
+            seen.add(new)
+            new_sources.append({**by_number[old], "Number": new})
     return new_text, new_sources
-
+    
 
 def rewrite_question(history, question):
     """question as one standalone question. Returns question unchanged when history is empty; otherwise
@@ -231,6 +255,104 @@ def rewrite_question(history, question):
             {"role": "user", "content": f"History:\n\n{turns}\n\nNew question: {question}"},
         ])
     return (response.choices[0].message.content or "").strip() or question
+
+YEAR_PROMPT = """You decide whether a four-digit year in a question is a time filter or just part of a name.
+
+A year is a TIME FILTER when the user wants information from, about, or valid in that period. Return that year.
+A year is PART OF A NAME when it belongs to the title of a program, call, event, report, document or law, such as "2026 Call for Innovation" or "State of Managed Charging in 2024". Return NONE.
+
+If the question has several years, return the one the user wants information for. If you cannot tell, return NONE.
+
+Examples:
+Question: What funding was available in 2023?
+Answer: 2023
+
+Question: What are the tariff requirements for 2026?
+Answer: 2026
+
+Question: What changed in V2G policy since 2024?
+Answer: 2024
+
+Question: What is the application deadline for the NorthX and BC Hydro 2026 Call for Innovation?
+Answer: NONE
+
+Question: Tell me about the 2025 Call for Wildfire Tech Innovation.
+Answer: NONE
+
+Question: In The State of Managed Charging in 2024, which organizations are acknowledged?
+Answer: NONE
+
+Question: What was discussed at the symposium in 2019?
+Answer: 2019
+
+Return only the year or NONE."""
+
+
+def year_in_question(question):
+    """The year the question asks about as a time filter, or None if there is none or it is part of a name."""
+    if not YEAR_PATTERN.search(question):
+        return None
+    response = openai_client().chat.completions.create(
+        model=ANSWER_MODEL,
+        temperature=0,
+        messages=[
+            {"role": "system", "content": YEAR_PROMPT},
+            {"role": "user", "content": f"Question: {question}"},
+        ])
+    reply = (response.choices[0].message.content or "").strip()
+    return int(reply) if re.fullmatch(r"(19|20)\d{2}", reply) else None
+
+
+CLASSIFY_QUESTION_PROMPT = """You classify questions about vehicle-to-grid and EV charging by the kind of document that would answer them.
+
+Choose the class whose documents would contain the answer. Return the best class, and add a second class only if the question clearly needs that kind of document too. Never return more than two classes. If the question fits none of the classes, return Other.
+
+Classes:
+Funding and Incentives: Documents that announce or describe financial support such as grants, rebates, calls for applications and investments.
+Policy and Law: Documents that outline government strategies, consultations, legislation, treaties and joint statements.
+Regulatory Proceedings: Documents that are formal filings, comments, protests or decisions made before regulatory bodies.
+Tariffs and Rates: Documents that describe utility rate designs, tariffs and EV rate plans.
+Utility Programs and Pilots: Documents that describe programs and pilot projects run by utilities or governments.
+Standards and Protocols: Documents that establish technical standards, protocols and certification rules.
+Research and Reports: Documents that present studies, analyses, market reports and datasets, whoever published them.
+News and Updates: Documents that are press releases, announcements, event notices, event agendas, conference pages and trade press coverage.
+Other: Documents that fit none of the classes above.
+
+Examples:
+Question: What funding programs are available for EV charging in California?
+Answer: Funding and Incentives
+
+Question: What did the VGIC argue in its comments on the Rule 21 proceeding?
+Answer: Regulatory Proceedings
+
+Question: What are the EV rate plans offered by PG&E?
+Answer: Tariffs and Rates
+
+Question: Which standard defines communication between an EV and a charger?
+Answer: Standards and Protocols
+
+Question: What does research say about vehicle-to-grid battery degradation?
+Answer: Research and Reports
+
+Question: What did the minister announce about nuclear energy?
+Answer: News and Updates; Policy and Law
+
+Question: What is the capital of France?
+Answer: Other
+
+Return only the class names, separated by semicolons."""
+
+def classify_question(question):
+    """The categories the question is about, as a list. Empty if the model's reply matches no class."""
+    response = openai_client().chat.completions.create(
+        model=ANSWER_MODEL,
+        temperature=0,
+        messages=[
+            {"role": "system", "content": CLASSIFY_QUESTION_PROMPT},
+            {"role": "user", "content": f"Question: {question}"},
+        ])
+    reply = response.choices[0].message.content or ""
+    return [part.strip() for part in reply.split(";") if part.strip() in CATEGORIES]
 
 
 def log_question(session_id, turn, question, rewritten, text, sources):
@@ -258,7 +380,15 @@ def ask(question, history=None, session_id=None):
     answer the rewritten question. Logs the turn. Returns (answer text, sources, rewritten question)."""
     history = history or []
     rewritten = rewrite_question(history, question)
-    text, sources = answer(rewritten, rerank(rewritten, search(rewritten)))
+    year = year_in_question(rewritten)
+    chunks = []
+    if USE_CATEGORY_FILTER:
+        wanted = [c for c in classify_question(rewritten) if c != "Other"]
+        if wanted:
+            chunks = search(rewritten, categories=wanted)
+    if len(chunks) < MIN_FILTERED:
+        chunks = search(rewritten)
+    text, sources = answer(rewritten, rerank(rewritten, chunks, question_year=year))
     log_question(session_id, len(history) + 1, question, rewritten, text, sources)
     return text, sources, rewritten
 
