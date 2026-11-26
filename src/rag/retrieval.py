@@ -3,12 +3,10 @@
 - The question is embedded with EMBEDDING_MODEL at EMBEDDING_DIMENSIONS, the same as the stored chunks.
 - Distance is VECTOR_DISTANCE('cosine', ...) against dbo.Embeddings.Embedding; smaller is closer.
 - Each chunk is joined to its Documents row and to the DocumentVersions row it was cut from.
-- Multi-turn: rewrite follow-ups to standalone questions before retrieve; answer with history.
 
-    python -m src.rag.retrieval [--local-db] (interactive chat; type exit to quit)
+    python src/rag/retrieval.py     (interactive chat; type exit to quit)
 """
 
-import argparse
 import json
 import math
 import os
@@ -18,31 +16,20 @@ from datetime import date, datetime
 
 import pyodbc
 from dotenv import load_dotenv
-
-from ..database.connection import add_local_db_argument, get_database_connection
-
-try:
-    from rag.conversation import (  # type: ignore
-        HISTORY_TURN_LIMIT,
-        llm_summarize,
-        prepare_prompt_history,
-        rewrite_standalone,
-        split_followups,
-    )
-except ImportError:  # running as a script from src/rag/
-    from conversation import (  # type: ignore
-        HISTORY_TURN_LIMIT,
-        llm_summarize,
-        prepare_prompt_history,
-        rewrite_standalone,
-        split_followups,
-    )
+from openai import OpenAI
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 TOP_K = 50
 KEEP = 5
+MAX_PER_DOC = 2
+USE_CATEGORY_FILTER = True
+MIN_FILTERED = 15
+CATEGORIES = [
+    "Funding and Incentives", "Policy and Law", "Regulatory Proceedings", "Tariffs and Rates",
+    "Utility Programs and Pilots", "Standards and Protocols", "Research and Reports",
+    "News and Updates", "Other"]
 
 load_dotenv(os.path.join(ROOT, ".env"))
 DB_SCHEMA = os.getenv("DB_SCHEMA") or "dbo"
@@ -54,14 +41,10 @@ DATE_WEIGHT = 0.2
 DATE_WEIGHT_WITH_YEAR = 0.5
 RECENCY_DECAY_DAYS = 365
 MISSING_RECENCY = 0.5
-VECTOR_PARAMETER_CHUNK_SIZE = 3000
 YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
 CITATION_PATTERN = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 ANSWER_MODEL = "gpt-4o-mini"
-ANSWER_TEMPERATURE = 0.2
-# Back-compat alias — prompt window uses HISTORY_TURN_LIMIT (default 10).
-HISTORY_MAX_MESSAGES = HISTORY_TURN_LIMIT
-
+ANSWER_TEMPERATURE = 0
 ANSWER_INSTRUCTIONS = (
     "Answer the question using only the numbered sources provided. "
     "Cite sources inline with their numbers, like [1] or [2]. "
@@ -72,30 +55,25 @@ ANSWER_INSTRUCTIONS = (
     "If the question names a region, such as California, include only programs or facts that belong to that "
     "region, and leave out items from other regions, even if they appear in the sources. "
     "If the sources do not cover the question, or the region it asks about, say so instead of guessing. "
-    "If the user's question is ambiguous even with prior turns, ask a short clarifying question "
-    "instead of inventing details. "
-    "Be short and to the point: about 4 to 6 sentences, or a short list when there are several items. "
-    "Do not repeat the same sentence or claim, and do not add background unless asked. "
-    "When the user asks about funding, programs, incentives, tariffs, or pilots, "
-    "format the answer as a Markdown bullet or numbered list with one item per program: "
-    "**Name** — short description — [link](url) when a URL appears in the source header. "
-    "Do not stuff multiple programs into one paragraph for those list-shaped questions. "
-    "When prior conversation turns are provided, treat them as the ongoing chat: "
-    "resolve pronouns (it, that program, those incentives) against the last listed "
-    "programs or cited documents, and answer follow-ups about due dates, eligibility, "
-    "company-condition eligibility, and special policy blockers."
-)
-
-FOLLOWUP_INSTRUCTIONS = (
-    " After the answer, optionally add a final section titled "
-    "'Suggested follow-ups:' with 1 to 3 short bullet questions the user could ask next "
-    "about due dates, eligibility, or policy blockers. Do not invent facts in those bullets."
-)
+    "Be short and to the point: answer in about 4 to 6 sentences, or as a short list when there are several "
+    "items, such as funding programs, with each item giving a name, one sentence and a citation. "
+    "Do not repeat information, do not add background unless the question asks for it, "
+    "and do not write long paragraphs.")
+REWRITE_INSTRUCTIONS = (
+    "Rewrite the new question as one standalone question that makes sense without the conversation history, "
+    "changing it as little as possible. "
+    "Keep the user's own words, wording and abbreviations exactly as written, such as V2G; "
+    "do not expand, rephrase, reorder or correct them. "
+    "Only add the missing context from the history, such as the topic or region, and only where the question "
+    "depends on it, for example by replacing a pronoun or adding a missing subject. "
+    "If the question is a follow-up that names a new item but no topic, add the topic from the previous question. "
+    "If it brings its own topic or is unrelated, return it unchanged. "
+    "If the question already makes sense on its own, return it exactly unchanged. "
+    "Do not answer the question. Return only the question.")
 
 SEARCH = f"""
-    SELECT TOP (?) c.ChunkId, c.DocumentId, c.DocVersion, d.Title, d.CanonicalUrl AS URL,
-           v.PublishedAt, v.ValidFrom, v.ValidTo, v.RetrievedAt, v.Status, c.ChunkText,
-           VECTOR_DISTANCE('cosine', e.Embedding, {{vector_expression}}) AS Distance
+    SELECT TOP (?) c.ChunkId, c.DocumentId, d.Title, d.CanonicalUrl AS URL, v.PublishedAt, v.ValidFrom, v.ValidTo, c.ChunkText,
+           VECTOR_DISTANCE('cosine', e.Embedding, CAST(CAST(? AS NVARCHAR(MAX)) AS VECTOR({EMBEDDING_DIMENSIONS}))) AS Distance
     FROM {DB_SCHEMA}.Embeddings e
     JOIN {DB_SCHEMA}.Chunks c ON c.ChunkId = e.ChunkId
     JOIN {DB_SCHEMA}.Documents d ON d.DocumentId = c.DocumentId
@@ -105,8 +83,6 @@ SEARCH = f"""
 
 def openai_client():
     """OpenAI client using OPENAI_API_KEY from .env."""
-    from openai import OpenAI
-
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         sys.exit("OPENAI_API_KEY is not set in .env")
@@ -120,45 +96,27 @@ def embed_question(question):
     return response.data[0].embedding
 
 
-def vector_parameter(vector):
-    """Split an embedding JSON array into bounded ANSI parameters for SQL Server."""
-    vector_json = json.dumps(vector, separators=(",", ":"))
-    parts = [
-        vector_json[index:index + VECTOR_PARAMETER_CHUNK_SIZE]
-        for index in range(0, len(vector_json), VECTOR_PARAMETER_CHUNK_SIZE)
-    ]
-    if not parts:
-        raise ValueError("The question embedding cannot be empty.")
-
-    text_expression = "CAST(? AS VARCHAR(MAX))"
-    if len(parts) > 1:
-        text_expression += "".join(
-            f" + CAST(? AS VARCHAR({VECTOR_PARAMETER_CHUNK_SIZE}))"
-            for _ in range(len(parts) - 1)
-        )
-    expression = f"CAST(({text_expression}) AS VECTOR({EMBEDDING_DIMENSIONS}))"
-    parameter_sizes = [
-        (pyodbc.SQL_VARCHAR, VECTOR_PARAMETER_CHUNK_SIZE, 0)
-        for _ in parts
-    ]
-    return expression, parts, parameter_sizes
-
-
-def search(question, top_k=TOP_K, local_db=False):
+def search(question, top_k=TOP_K, categories=None):
     """The top_k chunks closest to question, closest first, as dicts with ChunkId, DocumentId, Title,
-    URL, version validity metadata, PublishedAt, ChunkText and Distance.
-
-    Set local_db=True to retrieve from the configured local SQL Server."""
+    URL, PublishedAt, ChunkText and Distance. If categories is given, only chunks from documents whose
+    DocumentType contains one of them are searched."""
+    conn_str = os.getenv("DATABASE_CONNECTION_STRING")
+    if not conn_str:
+        sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
     vector = embed_question(question)
-    vector_expression, vector_parts, parameter_sizes = vector_parameter(vector)
-    search_sql = SEARCH.format(vector_expression=vector_expression)
+
+    sql = SEARCH
+    params = [top_k, json.dumps(vector)]
+    if categories:
+        clause = "WHERE (" + " OR ".join("d.DocumentType LIKE ?" for _ in categories) + ")"
+        sql = SEARCH.replace("ORDER BY Distance", clause + " ORDER BY Distance")
+        params += [f"%{c}%" for c in categories]
 
     conn = None
     try:
-        conn = get_database_connection(local=local_db)
+        conn = pyodbc.connect(conn_str)
         cur = conn.cursor()
-        cur.setinputsizes([None, *parameter_sizes])
-        cur.execute(search_sql, top_k, *vector_parts)
+        cur.execute(sql, params)
         columns = [col[0] for col in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
     finally:
@@ -175,71 +133,39 @@ def recency(published_at, today):
     return min(1.0, math.exp(-age_days / RECENCY_DECAY_DAYS))
 
 
-def rerank(question, results, keep=KEEP, preserve_versions=False, requested_date=None):
+def rerank(question, results, keep=KEEP, question_year=None):
     """The top keep results by score, best first, each a copy of its dict with Score added.
     Score = (1 - date_weight) * similarity + date_weight * recency, where similarity is 1 - Distance and
     date_weight is DATE_WEIGHT_WITH_YEAR if question contains a four-digit year, else DATE_WEIGHT."""
-    year_match = YEAR_PATTERN.search(question)
-    question_year = int(year_match.group(0)) if year_match else None
-    date_weight = DATE_WEIGHT_WITH_YEAR if year_match else DATE_WEIGHT
-    request_day = _date_value(requested_date) if requested_date is not None else None
+    date_weight = DATE_WEIGHT_WITH_YEAR if question_year else DATE_WEIGHT
     today = date.today()
     scored = []
     for row in results:
-        if (preserve_versions or request_day is not None) and row.get("Status") == "withdrawn":
-            continue
-        if request_day is not None:
-            valid_from = row.get("ValidFrom")
-            valid_to = row.get("ValidTo")
-            if valid_from is not None:
-                valid_from = _date_value(valid_from)
-                if valid_from > request_day:
-                    continue
-            if valid_to is not None:
-                valid_to = _date_value(valid_to)
-                if valid_to <= request_day:
-                    continue
         similarity = 1 - row["Distance"]
         if question_year is None:
             date_score = recency(row["PublishedAt"], today)
         else:
-            valid_from = _date_value(row["ValidFrom"]) if row.get("ValidFrom") is not None else None
-            valid_to = _date_value(row["ValidTo"]) if row.get("ValidTo") is not None else None
+            valid_from, valid_to = row.get("ValidFrom"), row.get("ValidTo")
             if valid_from is not None and valid_to is not None:
                 low, high = sorted((valid_from.year, valid_to.year))
                 distance = 0 if low <= question_year <= high else min(abs(question_year - low),
                                                                        abs(question_year - high))
                 date_score = math.exp(-distance)
-            elif valid_from is not None:
-                distance = max(0, valid_from.year - question_year)
-                date_score = math.exp(-distance)
-            elif valid_to is not None:
-                distance = max(0, question_year - valid_to.year)
-                date_score = math.exp(-distance)
             elif row["PublishedAt"] is not None:
-                published = _date_value(row["PublishedAt"])
-                date_score = math.exp(-abs(published.year - question_year))
+                date_score = math.exp(-abs(row["PublishedAt"].year - question_year))
             else:
                 date_score = MISSING_RECENCY
         score = (1 - date_weight) * similarity + date_weight * date_score
         scored.append({**row, "Score": score})
     scored.sort(key=lambda row: row["Score"], reverse=True)
-    seen = set()
-    best_per_document = []
+    per_document = {}
+    picked = []
     for row in scored:
-        version_key = (row["DocumentId"], row.get("DocVersion")) if preserve_versions else row["DocumentId"]
-        if version_key not in seen:
-            seen.add(version_key)
-            best_per_document.append(row)
-    return best_per_document[:keep]
-
-
-def _date_value(value):
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    return date.fromisoformat(str(value)[:10])
+        count = per_document.get(row["DocumentId"], 0)
+        if count < MAX_PER_DOC:
+            per_document[row["DocumentId"]] = count + 1
+            picked.append(row)
+    return picked[:keep]
 
 
 def published_date(published_at):
@@ -249,301 +175,225 @@ def published_date(published_at):
     return published_at.date().isoformat() if isinstance(published_at, datetime) else published_at.isoformat()
 
 
-def _excerpt(chunk_text, max_chars=320):
-    """Short skimmable snippet from a chunk for the Ask source panel."""
-    flat = " ".join((chunk_text or "").split())
-    if len(flat) <= max_chars:
-        return flat
-    cut = flat[: max_chars - 1].rsplit(" ", 1)[0]
-    return cut.rstrip(".,;:") + "…"
-
-
-def _renumber_by_appearance(text, sources):
-    """Remap citation numbers to order of first appearance in the answer text."""
-    order = []
-    seen = set()
-    for group in CITATION_PATTERN.findall(text or ""):
-        for part in group.split(","):
-            part = part.strip()
-            if not part:
-                continue
-            try:
-                n = int(part)
-            except ValueError:
-                continue
-            if n not in seen:
-                seen.add(n)
-                order.append(n)
-    if not order:
-        return text, sources
-
-    old_to_new = {old: i for i, old in enumerate(order, start=1)}
-    by_old = {s["Number"]: s for s in sources}
-
-    def replace(match):
-        nums = []
-        for part in match.group(1).split(","):
-            part = part.strip()
-            if not part:
-                continue
-            try:
-                n = int(part)
-            except ValueError:
-                nums.append(part)
-                continue
-            nums.append(str(old_to_new.get(n, n)))
-        return "[" + ", ".join(nums) + "]"
-
-    new_text = CITATION_PATTERN.sub(replace, text)
-    remapped = []
-    for old in order:
-        src = by_old.get(old)
-        if src is None:
-            continue
-        row = dict(src)
-        row["Number"] = old_to_new[old]
-        remapped.append(row)
-    return new_text, remapped
-
-
-def answer(
-    question,
-    results,
-    history=None,
-    *,
-    rewritten=None,
-    suggest_followups=True,
-    history_max=None,
-):
+def answer(question, results):
     """Answer question from the reranked results with ANSWER_MODEL, citing sources by number.
-
-    Returns (answer text, sources, meta) where meta includes rewritten query and
-    suggested follow-ups (also stripped from the returned answer body when present).
-    """
+    Returns (answer text, sources), where sources lists only the sources the answer cites, as dicts with
+    Number, Title, URL and PublishedDate; Number is the number used in the answer, and PublishedDate is
+    left out of a source whose PublishedAt is NULL."""
     sources = []
     blocks = []
     for number, row in enumerate(results, start=1):
         date_text = published_date(row["PublishedAt"])
-        url = row.get("URL") or ""
-        source = {
-            "Number": number,
-            "Title": row["Title"],
-            "URL": url,
-            "Excerpt": _excerpt(row.get("ChunkText")),
-        }
-        if "DocumentId" in row:
-            source["DocumentId"] = row["DocumentId"]
-        if "DocVersion" in row:
-            source["DocVersion"] = row["DocVersion"]
+        source = {"Number": number, "Title": row["Title"], "URL": row["URL"]}
         header = f"[{number}] Title: {row['Title']}"
-        if url:
-            header += f"\nURL: {url}"
         if date_text:
             source["PublishedDate"] = date_text
             header += f"\nPublished: {date_text}"
         sources.append(source)
         blocks.append(f"{header}\n{row['ChunkText']}")
 
-    max_turns = history_max if history_max is not None else HISTORY_TURN_LIMIT
-    client = None
-    try:
-        client = openai_client()
-    except SystemExit:
-        client = None
-
-    def _summ(older):
-        return llm_summarize(older, client=client, model=ANSWER_MODEL)
-
-    prior, summary = prepare_prompt_history(
-        history, max_turns=max_turns, summarize_fn=_summ if client else None
-    )
-
-    system = ANSWER_INSTRUCTIONS
-    if suggest_followups:
-        system = system + FOLLOWUP_INSTRUCTIONS
-
-    messages = [{"role": "system", "content": system}]
-    if summary:
-        messages.append({
-            "role": "system",
-            "content": f"Earlier conversation summary:\n{summary}",
-        })
-    messages.extend(prior)
-
-    user_body = "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
-    if rewritten and rewritten.strip() and rewritten.strip() != (question or "").strip():
-        user_body += f"\n\n(Retrieval used standalone form: {rewritten.strip()})"
-    if prior or summary:
-        user_body += (
-            "\n\n(Use the prior conversation turns / summary above to resolve pronouns "
-            "and answer this as a follow-up when relevant.)"
-        )
-    messages.append({"role": "user", "content": user_body})
-
     response = openai_client().chat.completions.create(
         model=ANSWER_MODEL,
         temperature=ANSWER_TEMPERATURE,
-        messages=messages)
-    text = response.choices[0].message.content or ""
-    body, followups = split_followups(text)
-    cited = {int(n) for group in CITATION_PATTERN.findall(body) for n in group.split(",")}
-    cited_sources = [source for source in sources if source["Number"] in cited]
-    body, cited_sources = _renumber_by_appearance(body, cited_sources)
-    meta = {
-        "rewritten": rewritten or question,
-        "followups": followups if suggest_followups else [],
-        "summary_used": bool(summary),
-    }
-    return body, cited_sources, meta
+        messages=[
+            {"role": "system", "content": ANSWER_INSTRUCTIONS},
+            {"role": "user", "content": "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"},
+        ])
+    text = response.choices[0].message.content
+    return renumber_citations(text, sources)
 
 
-_CREATE_QUESTION_LOG = """
-IF NOT EXISTS (
-    SELECT 1 FROM sys.tables t
-    JOIN sys.schemas s ON s.schema_id = t.schema_id
-    WHERE t.name = 'QuestionLog' AND s.name = 'dbo'
-)
-BEGIN
-    CREATE TABLE dbo.QuestionLog (
-        Id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-        SessionId NVARCHAR(64) NULL,
-        Turn INT NOT NULL,
-        Question NVARCHAR(MAX) NOT NULL,
-        RewrittenQuestion NVARCHAR(MAX) NULL,
-        Answer NVARCHAR(MAX) NULL,
-        Citations NVARCHAR(MAX) NULL,
-        Model NVARCHAR(128) NULL,
-        CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_QuestionLog_CreatedAt
-            DEFAULT SYSUTCDATETIME()
-    );
-END
-"""
+def renumber_citations(text, sources):
+    """Renumber the cited sources 1, 2, 3 in order of first appearance, giving sources with the same URL
+    one shared number, and rewrite the inline citations to match. Returns (new text, cited sources with
+    their new Number). Citations that do not match any source are removed."""
+    by_number = {source["Number"]: source for source in sources}
+    url_numbers = {}
+    new_numbers = {}
+    for group in CITATION_PATTERN.findall(text):
+        for n in (int(part) for part in group.split(",")):
+            if n in by_number and n not in new_numbers:
+                url = by_number[n]["URL"]
+                if url not in url_numbers:
+                    url_numbers[url] = len(url_numbers) + 1
+                new_numbers[n] = url_numbers[url]
 
+    def replace(match):
+        mapped = []
+        for part in match.group(1).split(","):
+            n = new_numbers.get(int(part))
+            if n is not None and n not in mapped:
+                mapped.append(n)
+        if not mapped:
+            return ""
+        return "[" + ", ".join(str(n) for n in sorted(mapped)) + "]"
 
-def _history_turn_number(history):
-    """1-based turn index for QuestionLog (supports Sandeep Q/A or role/content history)."""
-    history = history or []
+    new_text = CITATION_PATTERN.sub(replace, text)
+    new_text = re.sub(r"(\[\d+(?:, \d+)*\])(?:\s*\1)+", r"\1", new_text)
+    new_sources = []
+    seen = set()
+    for old, new in new_numbers.items():
+        if new not in seen:
+            seen.add(new)
+            new_sources.append({**by_number[old], "Number": new})
+    return new_text, new_sources
+    
+
+def rewrite_question(history, question):
+    """question as one standalone question. Returns question unchanged when history is empty; otherwise
+    asks ANSWER_MODEL to rewrite it using the last HISTORY_TURNS turns of history, a list of dicts with
+    question and answer."""
     if not history:
-        return 1
-    first = history[0] if isinstance(history[0], dict) else {}
-    if "question" in first or "answer" in first:
-        return len(history) + 1
-    return sum(1 for turn in history if str(turn.get("role") or "") == "user") + 1
+        return question
+    turns = "\n\n".join(
+        f"User: {turn['question']}\nAssistant: {turn['answer']}" for turn in history[-HISTORY_TURNS:])
+    response = openai_client().chat.completions.create(
+        model=ANSWER_MODEL,
+        temperature=0,
+        messages=[
+            {"role": "system", "content": REWRITE_INSTRUCTIONS},
+            {"role": "user", "content": f"History:\n\n{turns}\n\nNew question: {question}"},
+        ])
+    return (response.choices[0].message.content or "").strip() or question
+
+YEAR_PROMPT = """You decide whether a four-digit year in a question is a time filter or just part of a name.
+
+A year is a TIME FILTER when the user wants information from, about, or valid in that period. Return that year.
+A year is PART OF A NAME when it belongs to the title of a program, call, event, report, document or law, such as "2026 Call for Innovation" or "State of Managed Charging in 2024". Return NONE.
+
+If the question has several years, return the one the user wants information for. If you cannot tell, return NONE.
+
+Examples:
+Question: What funding was available in 2023?
+Answer: 2023
+
+Question: What are the tariff requirements for 2026?
+Answer: 2026
+
+Question: What changed in V2G policy since 2024?
+Answer: 2024
+
+Question: What is the application deadline for the NorthX and BC Hydro 2026 Call for Innovation?
+Answer: NONE
+
+Question: Tell me about the 2025 Call for Wildfire Tech Innovation.
+Answer: NONE
+
+Question: In The State of Managed Charging in 2024, which organizations are acknowledged?
+Answer: NONE
+
+Question: What was discussed at the symposium in 2019?
+Answer: 2019
+
+Return only the year or NONE."""
+
+
+def year_in_question(question):
+    """The year the question asks about as a time filter, or None if there is none or it is part of a name."""
+    if not YEAR_PATTERN.search(question):
+        return None
+    response = openai_client().chat.completions.create(
+        model=ANSWER_MODEL,
+        temperature=0,
+        messages=[
+            {"role": "system", "content": YEAR_PROMPT},
+            {"role": "user", "content": f"Question: {question}"},
+        ])
+    reply = (response.choices[0].message.content or "").strip()
+    return int(reply) if re.fullmatch(r"(19|20)\d{2}", reply) else None
+
+
+CLASSIFY_QUESTION_PROMPT = """You classify questions about vehicle-to-grid and EV charging by the kind of document that would answer them.
+
+Choose the class whose documents would contain the answer. Return the best class, and add a second class only if the question clearly needs that kind of document too. Never return more than two classes. If the question fits none of the classes, return Other.
+
+Classes:
+Funding and Incentives: Documents that announce or describe financial support such as grants, rebates, calls for applications and investments.
+Policy and Law: Documents that outline government strategies, consultations, legislation, treaties and joint statements.
+Regulatory Proceedings: Documents that are formal filings, comments, protests or decisions made before regulatory bodies.
+Tariffs and Rates: Documents that describe utility rate designs, tariffs and EV rate plans.
+Utility Programs and Pilots: Documents that describe programs and pilot projects run by utilities or governments.
+Standards and Protocols: Documents that establish technical standards, protocols and certification rules.
+Research and Reports: Documents that present studies, analyses, market reports and datasets, whoever published them.
+News and Updates: Documents that are press releases, announcements, event notices, event agendas, conference pages and trade press coverage.
+Other: Documents that fit none of the classes above.
+
+Examples:
+Question: What funding programs are available for EV charging in California?
+Answer: Funding and Incentives
+
+Question: What did the VGIC argue in its comments on the Rule 21 proceeding?
+Answer: Regulatory Proceedings
+
+Question: What are the EV rate plans offered by PG&E?
+Answer: Tariffs and Rates
+
+Question: Which standard defines communication between an EV and a charger?
+Answer: Standards and Protocols
+
+Question: What does research say about vehicle-to-grid battery degradation?
+Answer: Research and Reports
+
+Question: What did the minister announce about nuclear energy?
+Answer: News and Updates; Policy and Law
+
+Question: What is the capital of France?
+Answer: Other
+
+Return only the class names, separated by semicolons."""
+
+def classify_question(question):
+    """The categories the question is about, as a list. Empty if the model's reply matches no class."""
+    response = openai_client().chat.completions.create(
+        model=ANSWER_MODEL,
+        temperature=0,
+        messages=[
+            {"role": "system", "content": CLASSIFY_QUESTION_PROMPT},
+            {"role": "user", "content": f"Question: {question}"},
+        ])
+    reply = response.choices[0].message.content or ""
+    return [part.strip() for part in reply.split(";") if part.strip() in CATEGORIES]
 
 
 def log_question(session_id, turn, question, rewritten, text, sources):
-    """Save one row to dbo.QuestionLog (Sandeep). Never breaks ask() if saving fails."""
-    if os.environ.get("V2G_ASK_LOG_QUESTIONLOG", "1").strip().lower() in {"0", "false", "no"}:
-        return
-
-    params = (
-        session_id,
-        int(turn),
-        question,
-        rewritten,
-        text,
-        json.dumps(sources, default=str),
-        ANSWER_MODEL,
-    )
-    insert_sql = (
-        "INSERT INTO dbo.QuestionLog "
-        "(SessionId, Turn, Question, RewrittenQuestion, Answer, Citations, Model) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)"
-    )
-
-    def _write(cur, conn):
-        try:
-            cur.execute(_CREATE_QUESTION_LOG)
-            conn.commit()
-        except Exception:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
-        cur.execute(insert_sql, params)
-        conn.commit()
-
+    """Save one row to dbo.QuestionLog. Never breaks ask() if saving fails."""
+    conn = None
     try:
-        # Prefer UI connection helper (secrets→env bridge on Streamlit/Render).
-        try:
-            from connection import use_azure, connect  # type: ignore
-        except ImportError:
-            try:
-                from ui.connection import use_azure, connect  # type: ignore
-            except ImportError:
-                use_azure = None
-                connect = None
-
-        if use_azure is not None and connect is not None and use_azure():
-            with connect() as azure_conn:
-                _write(azure_conn.cursor(), azure_conn)
-            return
-
-        conn_str = os.getenv("DATABASE_CONNECTION_STRING") or os.getenv(
-            "AZURE_SQL_CONNECTION_STRING"
-        )
-        if not conn_str:
-            return
-        raw_conn = pyodbc.connect(conn_str)
-        try:
-            _write(raw_conn.cursor(), raw_conn)
-        finally:
-            raw_conn.close()
+        conn = pyodbc.connect(os.getenv("DATABASE_CONNECTION_STRING"))
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO dbo.QuestionLog "
+            "(SessionId, Turn, Question, RewrittenQuestion, Answer, Citations, Model) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            session_id, turn, question, rewritten, text,
+            json.dumps(sources, default=str), ANSWER_MODEL)
+        conn.commit()
     except Exception as e:
         print(f"Could not log question: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
 
 
-def ask(
-    question,
-    history=None,
-    session_id=None,
-    *,
-    suggest_followups=True,
-    history_max=None,
-    local_db=False,
-):
-    """Rewrite follow-up → search/rerank → answer with history.
-
-    history: prior turns as role/content messages (Streamlit) or {question, answer}
-    dicts (Sandeep CLI). When session_id is set, also writes dbo.QuestionLog.
-    Set local_db=True to retrieve from the configured local SQL Server.
-
-    Returns (answer text, sources, meta). meta has rewritten, followups, summary_used.
-    """
+def ask(question, history=None, session_id=None):
+    """Rewrite question using history (a list of dicts with question and answer), then search, rerank and
+    answer the rewritten question. Logs the turn. Returns (answer text, sources, rewritten question)."""
     history = history or []
-    client = None
-    try:
-        client = openai_client()
-    except SystemExit:
-        client = None
-    rewritten = rewrite_standalone(
-        question, history, client=client, model=ANSWER_MODEL
-    )
-    results = rerank(rewritten, search(rewritten, local_db=local_db))
-    text, sources, meta = answer(
-        question,
-        results,
-        history=history,
-        rewritten=rewritten,
-        suggest_followups=suggest_followups,
-        history_max=history_max,
-    )
-    if session_id is not None:
-        log_question(
-            session_id,
-            _history_turn_number(history),
-            question,
-            (meta or {}).get("rewritten") or rewritten or question,
-            text,
-            sources,
-        )
-    return text, sources, meta
+    rewritten = rewrite_question(history, question)
+    year = year_in_question(rewritten)
+    chunks = []
+    if USE_CATEGORY_FILTER:
+        wanted = [c for c in classify_question(rewritten) if c != "Other"]
+        if wanted:
+            chunks = search(rewritten, categories=wanted)
+    if len(chunks) < MIN_FILTERED:
+        chunks = search(rewritten)
+    text, sources = answer(rewritten, rerank(rewritten, chunks, question_year=year))
+    log_question(session_id, len(history) + 1, question, rewritten, text, sources)
+    return text, sources, rewritten
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="Chat with the V2G RAG assistant.")
-    add_local_db_argument(parser)
-    args = parser.parse_args(argv)
+def main():
     history = []
     print("Ask a question about V2G. Type 'exit' to quit.")
     while True:
@@ -557,15 +407,9 @@ def main(argv=None):
         if not question:
             continue
 
-        text, sources, meta = ask(question, history, local_db=args.local_db)
-        rewritten = (meta or {}).get("rewritten")
-        if rewritten and rewritten != question:
-            print(f"\nRewritten question: {rewritten}")
+        text, sources, rewritten = ask(question, history)
+        print(f"\nRewritten question: {rewritten}")
         print(f"\n{text}")
-        if (meta or {}).get("followups"):
-            print("\nSuggested follow-ups:")
-            for tip in meta["followups"]:
-                print(f"- {tip}")
         if sources:
             print("\nSources:")
             for source in sources:
