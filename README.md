@@ -15,10 +15,11 @@ pilots, tariffs, standards, and research.
 - `src/embeddings` - Embedding generation
 - `src/rag` - Retrieval-Augmented Generation
 - `src/database` - Database and storage operations
+- `src/ui` - Streamlit Dashboard and Ask UI
 - `tests` - Automated tests
 - `config` - Configuration files
 - `data` - Raw and processed data
-
+- `docs/schema` - Live TimelyRAG schema (Azure SQL ERD)
 
 ## Setup
 
@@ -32,6 +33,26 @@ pip install -r requirements.txt
 `fonttools` is included because some PDFs use embedded CFF fonts that pypdf
 cannot fully decode without it. If you have already created the environment,
 rerun `pip install -r requirements.txt` using that environment's Python.
+
+## TimelyRAG schema (live Azure)
+
+Canonical ERD and table overview for Azure SQL `v2g-knowledge`: [`docs/schema/`](docs/schema/) (Mermaid + PDF + SSMS audit). Midterm Schema v3 is archived under [`docs/schema/archive/`](docs/schema/archive/).
+
+## Streamlit UI (local)
+
+```bash
+python -m streamlit run src/ui/Dashboard.py
+```
+
+On Windows with Azure SQL: `.\run-streamlit-azure.ps1` (loads `.env`).
+
+## Streamlit Community Cloud
+
+See [`docs/streamlit-cloud.md`](docs/streamlit-cloud.md). Entrypoint: `src/ui/Dashboard.py`. Secrets: `OPENAI_API_KEY`, `DATABASE_CONNECTION_STRING` (example: `.streamlit/secrets.toml.example`). **Note:** Azure SQL via `pyodbc` often fails on Community Cloud without Microsoft ODBC Driver 18.
+
+## Render deploy (alternative)
+
+See [`docs/render.md`](docs/render.md). Docker Blueprint installs ODBC Driver 18. Set the same secrets in the Render dashboard — never commit them.
 
 ## RSS ingestion
 
@@ -55,11 +76,17 @@ for SQL Server on the machine running the process. The example uses Driver 17,
 which is installed in this development environment; you may substitute Driver
 18 if that is the driver you have installed.
 
-To run the live demo from PowerShell:
+To run the live RSS demo from PowerShell (remote Azure SQL by default):
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python -m src.ingestion
+```
+
+Pass `--local-db` to use the configured local SQL Server instead:
+
+```powershell
+python -m src.ingestion --local-db
 ```
 
 The runner reports the number of configured RSS sources, newly stored versions,
@@ -154,6 +181,26 @@ To use a separate local SQL Server connection with Windows authentication, set
 `LOCAL_SQL_SERVER`, `LOCAL_SQL_DATABASE`, and optionally
 `LOCAL_SQL_ODBC_DRIVER` in `.env`. This does not replace the Azure
 `DATABASE_CONNECTION_STRING`.
+
+Database-backed command-line tools use `--local-db` to select this local SQL
+Server; without the flag they continue to use the remote
+`DATABASE_CONNECTION_STRING`. The flag is supported by the RSS ingestion and
+crawl-import commands, chunking, embedding, interactive RAG, and evaluation.
+
+To process existing `DocumentVersions` in the local database, chunk them first
+and then embed the resulting chunks. Chunking's dry run confirms what would be
+added without writing. Embedding's dry run checks how many chunks are pending
+without making an API call or writing:
+
+```powershell
+python -m src.rag.chunking --local-db --dry-run
+python -m src.rag.chunking --local-db
+python -m src.embeddings.embeddings --local-db --dry-run
+python -m src.embeddings.embeddings --local-db
+```
+
+Embedding sends pending chunk text to the configured OpenAI API and stores the
+resulting vectors in the selected database.
 
 ```python
 from contextlib import closing

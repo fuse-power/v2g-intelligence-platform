@@ -9,7 +9,7 @@
 
 All chunks are inserted in one batch and one transaction; any error rolls back with nothing written.
 
-    python src/rag/chunking.py [--dry-run]
+    python -m src.rag.chunking [--local-db] [--dry-run]
 """
 
 import argparse
@@ -22,6 +22,8 @@ import pyodbc
 from dotenv import load_dotenv
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.core.utils import get_tokenizer
+
+from ..database.connection import add_local_db_argument, get_database_connection
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 CHUNK_SIZE = 500
@@ -59,19 +61,19 @@ def make_chunks(splitter, tokenizer, document_id, version, raw_text):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="chunk and print the counts; write nothing")
+    add_local_db_argument(parser)
     args = parser.parse_args(argv)
 
     load_dotenv(os.path.join(ROOT, ".env"))
-    conn_str = os.getenv("DATABASE_CONNECTION_STRING")
-    if not conn_str:
-        sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
+    if not args.local_db and not os.getenv("DATABASE_CONNECTION_STRING"):
+        sys.exit("DATABASE_CONNECTION_STRING is not set in .env; use --local-db for the local SQL Server.")
 
     tokenizer = get_tokenizer()
     splitter = SentenceSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP, tokenizer=tokenizer)
 
     conn = None
     try:
-        conn = pyodbc.connect(conn_str, autocommit=False)
+        conn = get_database_connection(local=args.local_db)
         cur = conn.cursor()
         cur.execute(SELECT_VERSIONS)
         versions = cur.fetchall()

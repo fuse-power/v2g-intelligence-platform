@@ -1,14 +1,24 @@
+import argparse
 import sys
 
-from ..database.connection import get_database_connection
+from ..database.connection import add_local_db_argument, get_database_connection
 from .rss_reader import ingest_rss_sources
 
 
-def main() -> int:
-    print("Connecting to Azure SQL...")
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Ingest configured RSS sources.")
+    add_local_db_argument(parser)
+    args = parser.parse_args([] if argv is None else argv)
+    database_name = "local SQL Server" if args.local_db else "Azure SQL"
+    print(f"Connecting to {database_name}...")
     try:
         print("Fetching active XML feeds and storing new document versions...")
-        new_versions = ingest_rss_sources(get_database_connection)
+        connection_factory = (
+            (lambda: get_database_connection(local=True))
+            if args.local_db
+            else get_database_connection
+        )
+        new_versions = ingest_rss_sources(connection_factory)
         print("RSS ingestion completed.")
         print(f"New document versions stored: {new_versions}")
         return 0
@@ -22,4 +32,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))
