@@ -41,6 +41,7 @@ def _aggregate(records: list[dict[str, Any]]) -> dict[str, Any]:
     fields = (
         "precision_at_1",
         "recall_at_5",
+        "hit_rate_at_5",
         "precision_at_5",
         "ndcg_at_5",
         "correct_version_accuracy",
@@ -50,6 +51,8 @@ def _aggregate(records: list[dict[str, Any]]) -> dict[str, Any]:
         "faithfulness",
         "answer_relevancy",
         "answer_correctness",
+        "context_precision",
+        "context_recall",
     )
     return {
         field: _average([record["metrics"] for record in records], field)
@@ -119,8 +122,14 @@ def run_evaluation(
     answer_evaluator: str = "none",
     local_db: bool = False,
 ) -> dict[str, Any]:
-    from ..rag.retrieval import answer as rag_answer
-    from ..rag.retrieval import rerank, search
+    from ..rag.retrieval import (
+        MIN_FILTERED,
+        USE_CATEGORY_FILTER,
+        answer as rag_answer,
+        classify_question,
+        rerank,
+        search,
+    )
 
     records = []
     ragas_cases = []
@@ -133,7 +142,20 @@ def run_evaluation(
         if requested_date is None and category.lower() not in {"comparative", "comparison"}:
             requested_date = date.today().isoformat()
 
-        candidates = search(question_text, local_db=local_db)
+        candidates = []
+        if USE_CATEGORY_FILTER:
+            search_categories = [
+                item for item in classify_question(question_text)
+                if item != "Other"
+            ]
+            if search_categories:
+                candidates = search(
+                    question_text,
+                    categories=search_categories,
+                    local_db=local_db,
+                )
+        if len(candidates) < MIN_FILTERED:
+            candidates = search(question_text, local_db=local_db)
         retrieved = rerank(
             question_text,
             candidates,
@@ -173,6 +195,8 @@ def run_evaluation(
             "faithfulness": None,
             "answer_relevancy": None,
             "answer_correctness": None,
+            "context_precision": None,
+            "context_recall": None,
         }
         retrieved_contexts = [item.get("ChunkText", "") for item in retrieved]
         record = {

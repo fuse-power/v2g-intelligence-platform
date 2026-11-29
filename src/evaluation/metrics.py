@@ -47,6 +47,7 @@ def retrieval_metrics(
     top_ids = ranked_ids[:k]
     hits = sum(document_id in relevant for document_id in top_ids)
     recall = hits / len(relevant) if relevant else 0.0
+    hit_rate = float(hits > 0)
     precision = hits / k
     precision_at_1 = float(bool(ranked_ids) and ranked_ids[0] in relevant)
 
@@ -86,6 +87,7 @@ def retrieval_metrics(
     ideal_dcg = sum(1 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
     return {
         f"recall_at_{k}": recall,
+        f"hit_rate_at_{k}": hit_rate,
         f"precision_at_{k}": precision,
         "precision_at_1": precision_at_1,
         f"ndcg_at_{k}": dcg / ideal_dcg if ideal_dcg else 0.0,

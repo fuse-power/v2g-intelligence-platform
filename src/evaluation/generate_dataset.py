@@ -214,13 +214,16 @@ def select_question_sources(
     return selected_by_type
 
 
-def load_azure_sources() -> dict[str, list[dict[str, Any]]]:
+def load_azure_source_rows() -> list[dict[str, Any]]:
     with closing(get_database_connection()) as connection:
         cursor = connection.cursor()
         cursor.execute(SOURCE_QUERY, MAX_RAWTEXT_CHARS)
         columns = [column[0] for column in cursor.description]
-        rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
-    return select_question_sources(rows)
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def load_azure_sources() -> dict[str, list[dict[str, Any]]]:
+    return select_question_sources(load_azure_source_rows())
 
 
 def _generation_prompt(source_type: str, sources: list[dict[str, Any]]) -> str:

@@ -32,10 +32,11 @@ existing `answer` function and its retrieved chunk context.
    date when applicable, expected document/version, and verification state.
    The dataset and every question start unverified. Generation never approves
    data; team review is required before evaluation as truth.
-3. `run.py` retrieves and reranks the existing chunks, optionally obtains the
-   assistant answer, and computes retrieval, temporal, and citation results.
-   The evaluator uses version-preserving reranking and effective-date filtering
-   only for evaluation. The RAG production defaults remain unchanged.
+3. `run.py` follows the production category-filter path: classify the question,
+   search the matching categories, and retry without a category filter when
+   fewer than 15 candidates are returned. Both searches retrieve up to 50
+   chunks before reranking to five. Evaluation additionally preserves version
+   diversity and filters by effective date; production defaults remain unchanged.
 4. Results include summary metrics, question-category groups, and detailed
    per-question retrieval, temporal, citation, answer, and context data. They
    are written to JSON and CSV.
@@ -44,6 +45,10 @@ existing `answer` function and its retrieved chunk context.
 
 - **Recall@5**: unique relevant document IDs found in the first five
   document-level results divided by all relevant document IDs.
+- **Hit Rate@5 (Success@5)**: whether at least one expected document appears
+  in the first five unique document-level results. For questions with one
+  expected document, this equals Recall@5; for multi-document questions, it
+  reports any-hit success while Recall@5 measures source coverage.
 - **Precision@5**: relevant document IDs among the first five unique
   document-level results divided by five. A short or empty list is not padded
   with hits.
@@ -66,9 +71,12 @@ existing `answer` function and its retrieved chunk context.
   among retrieved documents and whether cited document IDs match expected
   sources. Missing and unexpected sources are reported. Citation existence is
   not evidence that the cited text supports the answer.
-- **Faithfulness, Answer Relevancy, Answer Correctness**: optional RAGAS
-  metrics. They evaluate the answer and retrieved context produced by the
-  existing RAG pipeline; they do not generate a replacement answer.
+- **Faithfulness, Answer Relevancy, Answer Correctness, Context Precision,
+  Context Recall**: optional RAGAS metrics. They evaluate generated answers and
+  retrieved contexts against the question and reference answer; they do not
+  generate a replacement answer. Context Precision measures whether relevant
+  contexts rank highly, while Context Recall measures how much of the reference
+  answer is supported by the retrieved contexts.
 
 Questions expecting insufficient information have
 `expected_response_type: "insufficient_information"` and a reference answer
@@ -100,6 +108,20 @@ The model is configurable with `--model` or `EVAL_LLM_MODEL`; the default is
 questions and answers against Azure `RawText`, then mark the dataset and every
 question `verified: true` before reporting evaluation scores. The previous
 local-PDF generator remains available as `generate_pdf_dataset.py`.
+
+To append 40 additional questions that each require evidence from two or three
+related active documents, run:
+
+```powershell
+python -m src.evaluation.generate_multidoc_dataset `
+  --dataset src/evaluation/datasets/generated_questions.json
+```
+
+This creates 10 questions per ingestion type and appends them without replacing
+the existing questions. Each new question stores all expected source IDs and
+versions in its `relevant_documents` array. The questions remain unverified
+until reviewers confirm that every listed source contributes to the reference
+answer.
 
 ## Run the experiment
 
@@ -141,9 +163,10 @@ python -m src.evaluation.run `
 The LangChain community upper bound keeps RAGAS 0.2.x's legacy Vertex AI import
 available; newer 0.4.x releases remove that import path.
 
-The optional adapter computes Faithfulness, Answer Relevancy, and Answer
-Correctness from existing answers, retrieved contexts, and reviewed reference
-answers. RAGAS is intentionally not a required project dependency.
+The optional adapter computes Faithfulness, Answer Relevancy, Answer
+Correctness, Context Precision, and Context Recall from existing answers,
+retrieved contexts, and reference answers. RAGAS is intentionally not a
+required project dependency.
 
 Output files use a UTC timestamp so each run is preserved:
 
@@ -163,7 +186,7 @@ Retrieved `rank` is the final reranked position; `similarity_score` is
 weight.
 
 The default run computes retrieval, temporal/version, and citation metrics.
-Faithfulness, Answer Relevancy, and Answer Correctness are only populated when
+RAGAS answer and context metrics are only populated when
 `--answer-evaluator ragas` is selected; they are not silently approximated by
 the deterministic metrics.
 

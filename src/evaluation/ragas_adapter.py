@@ -10,7 +10,13 @@ def evaluate_with_ragas(cases: list[dict[str, Any]]) -> list[dict[str, float | N
     """Score answer/context/reference triples without regenerating answers."""
     try:
         from ragas import EvaluationDataset, evaluate
-        from ragas.metrics import AnswerCorrectness, AnswerRelevancy, Faithfulness
+        from ragas.metrics import (
+            AnswerCorrectness,
+            AnswerRelevancy,
+            ContextPrecision,
+            ContextRecall,
+            Faithfulness,
+        )
     except ImportError as error:
         raise RuntimeError(
             "RAGAS evaluation requires a compatible ragas installation. Install ragas 0.2.x "
@@ -31,9 +37,21 @@ def evaluate_with_ragas(cases: list[dict[str, Any]]) -> list[dict[str, float | N
     dataset = EvaluationDataset.from_list(samples)
     scored = evaluate(
         dataset=dataset,
-        metrics=[Faithfulness(), AnswerRelevancy(), AnswerCorrectness()],
+        metrics=[
+            Faithfulness(),
+            AnswerRelevancy(),
+            AnswerCorrectness(),
+            ContextPrecision(),
+            ContextRecall(),
+        ],
     ).to_pandas()
-    metric_names = ("faithfulness", "answer_relevancy", "answer_correctness")
+    metric_names = (
+        "faithfulness",
+        "answer_relevancy",
+        "answer_correctness",
+        "context_precision",
+        "context_recall",
+    )
     results = []
     for _, row in scored.iterrows():
         result = {}
