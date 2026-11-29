@@ -17,8 +17,10 @@ existing `answer` function and its retrieved chunk context.
 - `src.rag.retrieval.search` embeds a question and retrieves the 50 nearest
   chunks using SQL Server cosine distance.
 - `rerank` blends similarity with publication-date recency (20% recency
-  normally, 50% when a four-digit year is in the question), keeps the best
-  chunk per document, and returns five results.
+  normally, 50% when a four-digit year is in the question), and keeps at most
+  two chunks per document. Evaluation can additionally filter by effective
+  date and preserve distinct versions within that same per-document limit;
+  production defaults remain unchanged.
 - `answer` gives those numbered source chunks to the existing `gpt-4o-mini`
   answer model, requires inline citations, and returns the answer with only
   the sources it cited.

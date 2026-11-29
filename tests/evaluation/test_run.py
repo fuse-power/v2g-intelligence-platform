@@ -1,10 +1,28 @@
 import unittest
 from unittest.mock import patch
 
-from src.evaluation.run import run_evaluation
+from src.evaluation.run import _actual_citation_results, run_evaluation
 
 
 class EvaluationResultTests(unittest.TestCase):
+    def test_citation_without_ids_resolves_metadata_from_its_retrieved_url(self):
+        citation = _actual_citation_results(
+            [{"Number": 1, "URL": "https://example.com/doc"}],
+            [{
+                "DocumentId": 7,
+                "DocVersion": 2,
+                "ChunkId": 12,
+                "URL": "https://example.com/doc",
+            }],
+        )
+
+        self.assertEqual(citation, [{
+            "document_id": 7,
+            "chunk_id": 12,
+            "DocVersion": 2,
+            "URL": "https://example.com/doc",
+        }])
+
     def test_question_results_compare_answers_and_rank_retrieved_chunks(self):
         retrieved = [
             {
@@ -47,8 +65,6 @@ class EvaluationResultTests(unittest.TestCase):
         }
         cited_sources = [{
             "Number": 1,
-            "DocumentId": 1,
-            "DocVersion": 2,
             "Title": "Expected document",
             "URL": "https://example.com/expected",
         }]
@@ -75,6 +91,8 @@ class EvaluationResultTests(unittest.TestCase):
             "DocVersion": 2,
             "URL": "https://example.com/expected",
         }])
+        self.assertEqual(record["metrics"]["citation_validity"], 1.0)
+        self.assertEqual(record["metrics"]["citation_expected_source_match"], 1.0)
         self.assertEqual(
             record["retrieved_documents"][0],
             {

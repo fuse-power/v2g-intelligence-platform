@@ -18,6 +18,8 @@ import pyodbc
 from dotenv import load_dotenv
 from openai import OpenAI
 
+from ..database.connection import get_database_connection
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
@@ -73,6 +75,7 @@ REWRITE_INSTRUCTIONS = (
 
 SEARCH = f"""
     SELECT TOP (?) c.ChunkId, c.DocumentId, d.Title, d.CanonicalUrl AS URL, v.PublishedAt, v.ValidFrom, v.ValidTo, c.ChunkText,
+           c.DocVersion,
            VECTOR_DISTANCE('cosine', e.Embedding, CAST(CAST(? AS NVARCHAR(MAX)) AS VECTOR({EMBEDDING_DIMENSIONS}))) AS Distance
     FROM {DB_SCHEMA}.Embeddings e
     JOIN {DB_SCHEMA}.Chunks c ON c.ChunkId = e.ChunkId
@@ -96,27 +99,47 @@ def embed_question(question):
     return response.data[0].embedding
 
 
-def search(question, top_k=TOP_K, categories=None):
+def vector_parameter(vector):
+    """Return a SQL vector expression and bounded VARCHAR parameters for an embedding."""
+    serialized = json.dumps(vector, separators=(",", ":"))
+    parts = [
+        serialized[index:index + 3000]
+        for index in range(0, len(serialized), 3000)
+    ]
+    expression_parts = ["CAST(? AS VARCHAR(MAX))"] + [
+        "CAST(? AS VARCHAR(3000))" for _ in parts[1:]
+    ]
+    expression = (
+        "CAST("
+        + " + ".join(expression_parts)
+        + f" AS VECTOR({EMBEDDING_DIMENSIONS}))"
+    )
+    sizes = [(pyodbc.SQL_VARCHAR, 3000, 0) for _ in parts]
+    return expression, parts, sizes
+
+
+def search(question, top_k=TOP_K, categories=None, local_db=False):
     """The top_k chunks closest to question, closest first, as dicts with ChunkId, DocumentId, Title,
     URL, PublishedAt, ChunkText and Distance. If categories is given, only chunks from documents whose
     DocumentType contains one of them are searched."""
-    conn_str = os.getenv("DATABASE_CONNECTION_STRING")
-    if not conn_str:
-        sys.exit("DATABASE_CONNECTION_STRING is not set in .env")
-    vector = embed_question(question)
+    expression, vector_parts, vector_sizes = vector_parameter(embed_question(question))
 
-    sql = SEARCH
-    params = [top_k, json.dumps(vector)]
+    placeholder = f"CAST(CAST(? AS NVARCHAR(MAX)) AS VECTOR({EMBEDDING_DIMENSIONS}))"
+    sql = SEARCH.replace(placeholder, expression)
+    category_params = []
     if categories:
         clause = "WHERE (" + " OR ".join("d.DocumentType LIKE ?" for _ in categories) + ")"
-        sql = SEARCH.replace("ORDER BY Distance", clause + " ORDER BY Distance")
-        params += [f"%{c}%" for c in categories]
+        sql = sql.replace("ORDER BY Distance", clause + " ORDER BY Distance")
+        category_params = [f"%{category}%" for category in categories]
 
     conn = None
     try:
-        conn = pyodbc.connect(conn_str)
+        conn = get_database_connection(local=local_db)
         cur = conn.cursor()
-        cur.execute(sql, params)
+        set_input_sizes = getattr(cur, "setinputsizes", None)
+        if set_input_sizes is not None:
+            set_input_sizes([None, *vector_sizes, *([None] * len(category_params))])
+        cur.execute(sql, top_k, *vector_parts, *category_params)
         columns = [col[0] for col in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
     finally:
@@ -133,19 +156,46 @@ def recency(published_at, today):
     return min(1.0, math.exp(-age_days / RECENCY_DECAY_DAYS))
 
 
-def rerank(question, results, keep=KEEP, question_year=None):
+def _as_date(value):
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value)[:10])
+
+
+def rerank(
+    question,
+    results,
+    keep=KEEP,
+    question_year=None,
+    preserve_versions=False,
+    requested_date=None,
+):
     """The top keep results by score, best first, each a copy of its dict with Score added.
     Score = (1 - date_weight) * similarity + date_weight * recency, where similarity is 1 - Distance and
-    date_weight is DATE_WEIGHT_WITH_YEAR if question contains a four-digit year, else DATE_WEIGHT."""
+    date_weight is DATE_WEIGHT_WITH_YEAR if question contains a four-digit year, else DATE_WEIGHT.
+    Evaluation may preserve version diversity and filter to the version valid on requested_date."""
+    requested_day = _as_date(requested_date)
+    if requested_day is not None:
+        question_year = question_year or requested_day.year
     date_weight = DATE_WEIGHT_WITH_YEAR if question_year else DATE_WEIGHT
     today = date.today()
     scored = []
     for row in results:
+        valid_from = _as_date(row.get("ValidFrom"))
+        valid_to = _as_date(row.get("ValidTo"))
+        if requested_day is not None and not (
+            (valid_from is None or valid_from <= requested_day)
+            and (valid_to is None or requested_day < valid_to)
+        ):
+            continue
         similarity = 1 - row["Distance"]
         if question_year is None:
             date_score = recency(row["PublishedAt"], today)
         else:
-            valid_from, valid_to = row.get("ValidFrom"), row.get("ValidTo")
             if valid_from is not None and valid_to is not None:
                 low, high = sorted((valid_from.year, valid_to.year))
                 distance = 0 if low <= question_year <= high else min(abs(question_year - low),
@@ -159,12 +209,20 @@ def rerank(question, results, keep=KEEP, question_year=None):
         scored.append({**row, "Score": score})
     scored.sort(key=lambda row: row["Score"], reverse=True)
     per_document = {}
+    per_version = {}
     picked = []
     for row in scored:
-        count = per_document.get(row["DocumentId"], 0)
-        if count < MAX_PER_DOC:
-            per_document[row["DocumentId"]] = count + 1
-            picked.append(row)
+        document_id = row["DocumentId"]
+        count = per_document.get(document_id, 0)
+        if count >= MAX_PER_DOC:
+            continue
+        if preserve_versions:
+            version_key = (document_id, row.get("DocVersion"))
+            if per_version.get(version_key, 0):
+                continue
+            per_version[version_key] = 1
+        per_document[document_id] = count + 1
+        picked.append(row)
     return picked[:keep]
 
 

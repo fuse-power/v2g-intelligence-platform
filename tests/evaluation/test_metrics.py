@@ -2,7 +2,6 @@ import json
 import math
 import unittest
 from datetime import date, datetime
-from pathlib import Path
 from unittest.mock import Mock, patch
 
 from src.evaluation.metrics import citation_metrics, retrieval_metrics, temporal_metrics
@@ -219,27 +218,40 @@ class CitationMetricTests(unittest.TestCase):
 
 class VersionRerankingTests(unittest.TestCase):
     def setUp(self):
-        fixture_path = (
-            Path(__file__).resolve().parents[2]
-            / "src"
-            / "evaluation"
-            / "fixtures"
-            / "synthetic_test_dataset.json"
-        )
-        self.dataset = json.loads(fixture_path.read_text(encoding="utf-8"))
-        self.rows = []
-        for index, document in enumerate(self.dataset["source_documents"], start=1):
-            self.rows.append({
-                "DocumentId": document["document_id"],
-                "DocVersion": document["version"],
-                "PublishedAt": date.fromisoformat(document["published_at"]),
-                "ValidFrom": date.fromisoformat(document["effective_from"]),
-                "ValidTo": date.fromisoformat(document["effective_to"]) if document["effective_to"] else None,
-                "Distance": index / 100,
-            })
+        self.questions = [
+            {"question": "What is the current policy?", "requested_date": "2026-06-01"},
+            {"question": "What was the historical policy?", "requested_date": "2025-06-01"},
+            {"question": "Compare all policy versions.", "requested_date": None},
+        ]
+        self.rows = [
+            {
+                "DocumentId": 7,
+                "DocVersion": 1,
+                "PublishedAt": date(2024, 1, 15),
+                "ValidFrom": date(2024, 2, 1),
+                "ValidTo": date(2025, 4, 1),
+                "Distance": 0.01,
+            },
+            {
+                "DocumentId": 7,
+                "DocVersion": 2,
+                "PublishedAt": date(2025, 3, 1),
+                "ValidFrom": date(2025, 4, 1),
+                "ValidTo": date(2026, 4, 1),
+                "Distance": 0.02,
+            },
+            {
+                "DocumentId": 7,
+                "DocVersion": 3,
+                "PublishedAt": date(2026, 3, 15),
+                "ValidFrom": date(2026, 4, 1),
+                "ValidTo": None,
+                "Distance": 0.03,
+            },
+        ]
 
     def test_current_historical_and_comparison_queries_select_expected_versions(self):
-        current_question, historical_question, comparison_question = self.dataset["questions"]
+        current_question, historical_question, comparison_question = self.questions
         current = rerank(
             current_question["question"],
             self.rows,
@@ -263,12 +275,12 @@ class VersionRerankingTests(unittest.TestCase):
 
         self.assertEqual([row["DocVersion"] for row in current], [3])
         self.assertEqual([row["DocVersion"] for row in historical], [2])
-        self.assertEqual({row["DocVersion"] for row in comparison}, {1, 2, 3})
+        self.assertEqual({row["DocVersion"] for row in comparison}, {2, 3})
 
-    def test_default_reranking_still_keeps_one_version_per_document(self):
+    def test_default_reranking_keeps_at_most_two_chunks_per_document(self):
         results = rerank("current policy", self.rows, keep=5)
 
-        self.assertEqual(len(results), 1)
+        self.assertEqual(len(results), 2)
 
 
 if __name__ == "__main__":

@@ -91,7 +91,18 @@ def _actual_citation_results(
             if str(document.get("DocumentId")) == str(document_id)
             and (version is None or str(document.get("DocVersion")) == str(version))
         ]
-        retrieved = matches[0] if len(matches) == 1 else {}
+        if not matches and document_id is None:
+            source_url = source.get("URL", source.get("url"))
+            if source_url is not None:
+                matches = [
+                    document for document in retrieved_documents
+                    if str(document.get("URL")) == str(source_url)
+                ]
+        retrieved = matches[0] if matches else {}
+        if document_id is None:
+            document_id = retrieved.get("DocumentId")
+        if version is None:
+            version = retrieved.get("DocVersion")
         citation = {
             "document_id": document_id,
             "chunk_id": retrieved.get("ChunkId", source.get("ChunkId")),
@@ -141,7 +152,8 @@ def run_evaluation(
         cited_sources = []
         if answer_enabled:
             response_text, cited_sources = rag_answer(question_text, retrieved)
-        citation = citation_metrics(cited_sources, expected, retrieved) if answer_enabled else None
+        actual_citations = _actual_citation_results(cited_sources, retrieved)
+        citation = citation_metrics(actual_citations, expected, retrieved) if answer_enabled else None
         citation_validity = (
             citation["valid_citation_count"] / citation["citation_count"]
             if citation and citation["citation_count"]
@@ -171,7 +183,7 @@ def run_evaluation(
             "requested_date": requested_date,
             "expected_answer": question.get("reference_answer"),
             "actual_answer": response_text,
-            "actual_citations": _actual_citation_results(cited_sources, retrieved),
+            "actual_citations": actual_citations,
             "expected_citations": question.get("source_citations", []),
             "relevant_documents": expected,
             "retrieved_documents": [
