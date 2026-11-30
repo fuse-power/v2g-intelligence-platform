@@ -18,7 +18,22 @@ import pyodbc
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from ..database.connection import get_database_connection
+# Streamlit on Render adds `/app/src` to sys.path and imports `rag.retrieval` as a
+# top-level package, so `from ..database...` raises ImportError. Prefer absolute
+# `database.*` when src is on the path; fall back to package-relative for
+# `python -m src.rag.retrieval`.
+try:
+    from database.connection import get_database_connection
+except ImportError:  # pragma: no cover - package-relative CLI / tests
+    from ..database.connection import get_database_connection
+
+try:
+    from rag.conversation import split_followups
+except ImportError:  # pragma: no cover
+    try:
+        from .conversation import split_followups
+    except ImportError:
+        from conversation import split_followups  # type: ignore
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 EMBEDDING_MODEL = "text-embedding-3-small"
@@ -61,6 +76,11 @@ ANSWER_INSTRUCTIONS = (
     "items, such as funding programs, with each item giving a name, one sentence and a citation. "
     "Do not repeat information, do not add background unless the question asks for it, "
     "and do not write long paragraphs.")
+FOLLOWUP_INSTRUCTIONS = (
+    " After the answer, optionally add a final section titled "
+    "'Suggested follow-ups:' with 1 to 3 short bullet questions the user could ask next "
+    "about due dates, eligibility, or policy blockers. Do not invent facts in those bullets."
+)
 REWRITE_INSTRUCTIONS = (
     "Rewrite the new question as one standalone question that makes sense without the conversation history, "
     "changing it as little as possible. "
@@ -233,11 +253,15 @@ def published_date(published_at):
     return published_at.date().isoformat() if isinstance(published_at, datetime) else published_at.isoformat()
 
 
-def answer(question, results):
+def answer(question, results, *, suggest_followups=False):
     """Answer question from the reranked results with ANSWER_MODEL, citing sources by number.
-    Returns (answer text, sources), where sources lists only the sources the answer cites, as dicts with
-    Number, Title, URL and PublishedDate; Number is the number used in the answer, and PublishedDate is
-    left out of a source whose PublishedAt is NULL."""
+
+    Returns (answer text, sources) by default. When suggest_followups is True, returns
+    (answer text, sources, followups) and strips any trailing Suggested follow-ups section
+    from the answer body. Sources lists only the sources the answer cites, as dicts with
+    Number, Title, URL and PublishedDate; Number is the number used in the answer, and
+    PublishedDate is left out of a source whose PublishedAt is NULL.
+    """
     sources = []
     blocks = []
     for number, row in enumerate(results, start=1):
@@ -250,15 +274,23 @@ def answer(question, results):
         sources.append(source)
         blocks.append(f"{header}\n{row['ChunkText']}")
 
+    system = ANSWER_INSTRUCTIONS
+    if suggest_followups:
+        system = system + FOLLOWUP_INSTRUCTIONS
+
     response = openai_client().chat.completions.create(
         model=ANSWER_MODEL,
         temperature=ANSWER_TEMPERATURE,
         messages=[
-            {"role": "system", "content": ANSWER_INSTRUCTIONS},
+            {"role": "system", "content": system},
             {"role": "user", "content": "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"},
         ])
     text = response.choices[0].message.content
-    return renumber_citations(text, sources)
+    text, cited = renumber_citations(text, sources)
+    if not suggest_followups:
+        return text, cited
+    body, followups = split_followups(text or "")
+    return body, cited, followups
 
 
 def renumber_citations(text, sources):
@@ -297,14 +329,56 @@ def renumber_citations(text, sources):
     return new_text, new_sources
     
 
-def rewrite_question(history, question):
-    """question as one standalone question. Returns question unchanged when history is empty; otherwise
-    asks ANSWER_MODEL to rewrite it using the last HISTORY_TURNS turns of history, a list of dicts with
-    question and answer."""
+def normalize_history(history, history_max=None):
+    """Normalize Ask UI role/content messages or CLI question/answer turns into Q/A pairs.
+
+    Streamlit passes [{"role","content"}, ...]; rewrite_question and the CLI use
+    [{"question","answer"}, ...]. Accept either and return question/answer pairs,
+    capped at history_max (default HISTORY_TURNS).
+    """
+    history = history or []
+    limit = HISTORY_TURNS if history_max is None else max(1, int(history_max))
     if not history:
+        return []
+
+    first = history[0] if isinstance(history[0], dict) else {}
+    if "question" in first:
+        pairs = []
+        for turn in history:
+            if not isinstance(turn, dict):
+                continue
+            q = str(turn.get("question") or "").strip()
+            a = str(turn.get("answer") or "").strip()
+            if q:
+                pairs.append({"question": q, "answer": a})
+        return pairs[-limit:]
+
+    pairs = []
+    pending_q = None
+    for turn in history:
+        if not isinstance(turn, dict):
+            continue
+        role = str(turn.get("role") or "").strip()
+        content = str(turn.get("content") or "").strip()
+        if not content:
+            continue
+        if role == "user":
+            pending_q = content
+        elif role == "assistant" and pending_q is not None:
+            pairs.append({"question": pending_q, "answer": content})
+            pending_q = None
+    return pairs[-limit:]
+
+
+def rewrite_question(history, question, history_max=None):
+    """question as one standalone question. Returns question unchanged when history is empty; otherwise
+    asks ANSWER_MODEL to rewrite it using the last history_max (default HISTORY_TURNS) turns of history,
+    a list of dicts with question and answer (role/content messages are normalized first)."""
+    pairs = normalize_history(history, history_max=history_max)
+    if not pairs:
         return question
     turns = "\n\n".join(
-        f"User: {turn['question']}\nAssistant: {turn['answer']}" for turn in history[-HISTORY_TURNS:])
+        f"User: {turn['question']}\nAssistant: {turn['answer']}" for turn in pairs)
     response = openai_client().chat.completions.create(
         model=ANSWER_MODEL,
         temperature=0,
@@ -433,11 +507,22 @@ def log_question(session_id, turn, question, rewritten, text, sources):
             conn.close()
 
 
-def ask(question, history=None, session_id=None):
-    """Rewrite question using history (a list of dicts with question and answer), then search, rerank and
-    answer the rewritten question. Logs the turn. Returns (answer text, sources, rewritten question)."""
-    history = history or []
-    rewritten = rewrite_question(history, question)
+def ask(
+    question,
+    history=None,
+    session_id=None,
+    *,
+    suggest_followups=True,
+    history_max=None,
+):
+    """Rewrite question using history, then search, rerank and answer.
+
+    history may be question/answer turns or Streamlit role/content messages.
+    Returns (answer text, sources, meta) where meta has rewritten and followups
+    (followups empty when suggest_followups is False).
+    """
+    pairs = normalize_history(history, history_max=history_max)
+    rewritten = rewrite_question(pairs, question, history_max=history_max)
     year = year_in_question(rewritten)
     chunks = []
     if USE_CATEGORY_FILTER:
@@ -446,9 +531,20 @@ def ask(question, history=None, session_id=None):
             chunks = search(rewritten, categories=wanted)
     if len(chunks) < MIN_FILTERED:
         chunks = search(rewritten)
-    text, sources = answer(rewritten, rerank(rewritten, chunks, question_year=year))
-    log_question(session_id, len(history) + 1, question, rewritten, text, sources)
-    return text, sources, rewritten
+    ranked = rerank(rewritten, chunks, question_year=year)
+    if suggest_followups:
+        text, sources, followups = answer(
+            rewritten, ranked, suggest_followups=True
+        )
+    else:
+        text, sources = answer(rewritten, ranked, suggest_followups=False)
+        followups = []
+    log_question(session_id, len(pairs) + 1, question, rewritten, text, sources)
+    meta = {
+        "rewritten": rewritten,
+        "followups": followups if suggest_followups else [],
+    }
+    return text, sources, meta
 
 
 def main():
@@ -465,9 +561,14 @@ def main():
         if not question:
             continue
 
-        text, sources, rewritten = ask(question, history)
+        text, sources, meta = ask(question, history)
+        rewritten = meta.get("rewritten") if isinstance(meta, dict) else meta
         print(f"\nRewritten question: {rewritten}")
         print(f"\n{text}")
+        if isinstance(meta, dict) and meta.get("followups"):
+            print("\nSuggested follow-ups:")
+            for tip in meta["followups"]:
+                print(f"- {tip}")
         if sources:
             print("\nSources:")
             for source in sources:
