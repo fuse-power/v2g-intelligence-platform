@@ -285,8 +285,8 @@ This guide covers table and column semantics only. Authoritative DDL and related
 
 | Artifact | Path (relative to `src/database/`) |
 | --- | --- |
-| SQLite DDL | `schema/ddl-v3-timelyrag.sqlite.sql` |
-| SQL Server DDL | `schema/ddl-v3-timelyrag.sqlserver.sql` |
-| SQL Server DDL with seed data | `schema/ddl-v3-timelyrag-with-data.sqlserver.sql` |
+| SQLite DDL | [`src/database/schema/ddl-v3-timelyrag.sqlite.sql`](../../../src/database/schema/ddl-v3-timelyrag.sqlite.sql) |
+| SQL Server DDL | [`src/database/schema/ddl-v3-timelyrag.sqlserver.sql`](../../../src/database/schema/ddl-v3-timelyrag.sqlserver.sql) |
+| SQL Server DDL with seed data | [`src/database/schema/ddl-v3-timelyrag-with-data.sqlserver.sql`](../../../src/database/schema/ddl-v3-timelyrag-with-data.sqlserver.sql) |
 
 ERD diagrams and migration notes are maintained separately.
