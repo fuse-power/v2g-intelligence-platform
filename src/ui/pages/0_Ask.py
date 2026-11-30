@@ -182,25 +182,29 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _prior_history() -> list[dict[str, str]]:
-    """Full prior chat as messages[] for rag.ask (excludes the just-appended user turn).
+    """Prior chat as question/answer turns for rag.ask (excludes the just-appended user turn).
 
-    Passes prior user/assistant turns as messages[] so follow-ups can resolve
-    pronouns against earlier context.
+    rewrite_question expects [{"question","answer"}, ...]. Pair consecutive
+    user/assistant messages so follow-ups can resolve pronouns against earlier context.
     """
     msgs = st.session_state.get("ask_messages") or []
     # Last message is the current user question — exclude it from history.
     prior = msgs[:-1] if msgs else []
-    out: list[dict[str, str]] = []
+    pairs: list[dict[str, str]] = []
+    pending_q: Optional[str] = None
     for m in prior:
         role = m.get("role")
         content = str(m.get("content") or "").strip()
-        if role in {"user", "assistant"} and content:
-            out.append({"role": str(role), "content": content})
-    if len(out) > HISTORY_TURNS:
-        out = out[-HISTORY_TURNS:]
-        while out and out[0]["role"] != "user":
-            out.pop(0)
-    return out
+        if not content:
+            continue
+        if role == "user":
+            pending_q = content
+        elif role == "assistant" and pending_q is not None:
+            pairs.append({"question": pending_q, "answer": content})
+            pending_q = None
+    if len(pairs) > HISTORY_TURNS:
+        pairs = pairs[-HISTORY_TURNS:]
+    return pairs
 
 
 def _qa_turn_number() -> int:
@@ -375,6 +379,9 @@ def _run_ask(question: str) -> None:
             else:
                 answer_text, rag_sources = result
                 meta = {}
+            # Older ask() returned rewritten as a bare string; coerce to meta dict.
+            if not isinstance(meta, dict):
+                meta = {"rewritten": meta, "followups": []}
             answer_text, mapped = _postprocess_answer(question, answer_text, rag_sources)
             status.update(label="Answer ready", state="complete")
     except Exception as exc:  # noqa: BLE001

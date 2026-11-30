@@ -173,7 +173,10 @@ def run_evaluation(
         response_text = None
         cited_sources = []
         if answer_enabled:
-            response_text, cited_sources = rag_answer(question_text, retrieved)
+            # answer() may return (text, sources) or (text, sources, followups).
+            # Eval scores the answer body only — never invent follow-up / RAGAS scores.
+            answered = rag_answer(question_text, retrieved)
+            response_text, cited_sources = answered[0], answered[1]
         actual_citations = _actual_citation_results(cited_sources, retrieved)
         citation = citation_metrics(actual_citations, expected, retrieved) if answer_enabled else None
         citation_validity = (
