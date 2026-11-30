@@ -920,7 +920,7 @@ def _stub_answer_with_inline_cites(
         )
     lines.append(
         "Inspect the Sources list below for published / retrieved / validity "
-        "windows, then open any row in Documents for full TimelyRAG metadata."
+        "windows, then open any row in Documents for full document detail."
     )
     q = (query or "").strip()
     if q:

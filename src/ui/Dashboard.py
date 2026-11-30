@@ -427,7 +427,7 @@ with st.sidebar:
             "Time-sensitive",
             [_ALL, "Yes", "No"],
             key="dash_filter_ts",
-            help="TimelyRAG time-sensitive flag.",
+            help="Documents with policy windows that may expire.",
         )
 
         cat_opts = [_ALL] + list(_categories)
@@ -1006,7 +1006,7 @@ else:
             st.switch_page("pages/0_Ask.py")
 
 st.caption(
-    "Use **Sources** and **Documents** for evidence, then **Document detail** "
-    "for TimelyRAG fields and full text."
+    "Use **Sources** and **Documents** for evidence; open **View details** "
+    "on a Documents row for publisher context and full text."
 )
 

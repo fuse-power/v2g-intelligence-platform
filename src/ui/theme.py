@@ -8,6 +8,7 @@ cites, chips, chat, ask-example scoping). No db/RAG logic changes.
 from __future__ import annotations
 
 import base64
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -381,6 +382,47 @@ def render_logo(
     return False
 
 
+def format_display_date(val: Any, *, empty: str = "—") -> str:
+    """Human-readable calendar date; hide unix epochs and empty noise."""
+    if val is None or val == "":
+        return empty
+    if isinstance(val, datetime):
+        return val.date().isoformat()
+    if isinstance(val, date):
+        return val.isoformat()
+    if isinstance(val, (int, float)):
+        # Treat large numbers as unix seconds / ms
+        n = float(val)
+        if n > 1e11:  # milliseconds
+            n = n / 1000.0
+        if n > 1e9:  # seconds since epoch
+            try:
+                return datetime.fromtimestamp(n, tz=timezone.utc).date().isoformat()
+            except (OverflowError, OSError, ValueError):
+                return empty
+        return empty
+    text = str(val).strip()
+    if not text or text.lower() in {"none", "null", "nat", "nan"}:
+        return empty
+    if text.isdigit():
+        try:
+            return format_display_date(int(text), empty=empty)
+        except (TypeError, ValueError):
+            return empty
+    # ISO / SQL datetime prefix
+    head = text[:10]
+    try:
+        return date.fromisoformat(head).isoformat()
+    except ValueError:
+        pass
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y/%m/%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(text[:19], fmt).date().isoformat()
+        except ValueError:
+            continue
+    return text
+
+
 def backend_caption() -> str:
     """User-facing hero caption (no infra details)."""
     return "Explore · Compare · Ask with sources"
@@ -532,9 +574,25 @@ def inject_css() -> None:
             --v2g-expired-opacity: {EXPIRED_OPACITY};
           }}
 
+          /* Let tall pages (Home/Ask/tables) scroll fully on laptop viewports.
+             Extra bottom padding clears the fixed "Powered by FUSE" badge. */
+          html, body {{
+            height: auto !important;
+            min-height: 100%;
+            overflow-x: hidden;
+          }}
+          .stApp, div[data-testid="stAppViewContainer"] {{
+            overflow-x: hidden;
+            overflow-y: auto !important;
+          }}
+          section.main,
+          [data-testid="stMain"],
+          [data-testid="stMain"] > div {{
+            overflow: visible !important;
+          }}
           .block-container {{
             padding-top: 1.1rem;
-            padding-bottom: 2.5rem;
+            padding-bottom: 6rem;
             max-width: 1280px;
           }}
 
