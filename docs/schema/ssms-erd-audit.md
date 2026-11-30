@@ -1,11 +1,11 @@
 # SSMS / Azure SQL vs TimelyRAG ERD audit
 
 **Database:** `v2g-knowledge` (Azure SQL)  
-**Branch context:** `frank/demo-rag` (docs landed under `docs/schema/`)  
+**Branch context:** `dev` (docs under `docs/schema/`)  
 **Audited:** 2026-11-22 (live `INFORMATION_SCHEMA` / `sys.*`; no secrets recorded)  
 **Live ERD (canonical):** [`timelyrag-erd-live.mmd`](./timelyrag-erd-live.mmd) · [`timelyrag-erd-live.pdf`](./timelyrag-erd-live.pdf) · [`overview.md`](./overview.md)  
 **Midterm ERD baseline (archive):** [`archive/erd-schema-midterm.png`](./archive/erd-schema-midterm.png) · [`archive/schema-v3-tables-and-columns.md`](./archive/schema-v3-tables-and-columns.md) · [`archive/schema-v3-rationale.md`](./archive/schema-v3-rationale.md)  
-**Repo DDL baseline:** `origin/frank/task-1-and-5` → `src/database/schema/ddl-v3-timelyrag.sqlserver.sql` (not present on `frank/demo-rag` tip)  
+**Repo DDL baseline:** `dev` → `src/database/schema/ddl-v3-timelyrag.sqlserver.sql`  
 **Classification alters (branch):** `origin/codex/classification-sql-integration` → `sql/classification_reuse_up.sql`
 
 ---
@@ -221,7 +221,7 @@ Absent vs midterm DDL:
 
 - Live Azure SQL `v2g-knowledge` via env `DATABASE_CONNECTION_STRING` (values not recorded).
 - Store midterm ERD + schema docs listed above.
-- Repo SQL Server DDL on `origin/frank/task-1-and-5`.
+- Repo SQL Server DDL on `dev` under `src/database/schema/`.
 - Classification up-script on `origin/codex/classification-sql-integration`.
 - App creators: `src/ui/ask_logging.py`, `src/rag/retrieval.py`.
 - Local mock `src/database/data/v2g.sqlite3` still matches midterm snake_case shape (includes `documents.source_id` / `jurisdiction_id`; no Ask/QuestionLog/ClassificationJson/vector) — **mock ≠ live Azure**.

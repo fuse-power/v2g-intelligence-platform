@@ -136,7 +136,6 @@ def _new_chat() -> None:
 def _init_state() -> None:
     if "chat_id" not in st.session_state:
         st.session_state.chat_id = str(uuid.uuid4())
-    # Alias for checklist naming — same UUID as chat_id.
     st.session_state.conversation_id = st.session_state.chat_id
     if "ask_messages" not in st.session_state:
         st.session_state.ask_messages = []

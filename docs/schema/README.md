@@ -13,4 +13,4 @@ Midterm Schema v3 (snake_case, Documents→Sources/Jurisdictions FKs) is **histo
 | [`ssms-erd-audit.md`](./ssms-erd-audit.md) | Live vs midterm inventory / FK checklist |
 | [`archive/`](./archive/) | Midterm ERD + Schema v3 docs (do not treat as live) |
 
-DDL for empty/demo create remains on branch `frank/task-1-and-5` under `src/database/schema/` (midterm-shaped). Prefer this folder for **what Azure actually has today**.
+DDL for empty/demo create lives on `dev` under [`src/database/schema/`](../../src/database/schema/) (midterm-shaped). Prefer this folder for **what Azure actually has today**.

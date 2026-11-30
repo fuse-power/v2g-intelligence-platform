@@ -23,7 +23,7 @@ except Exception:  # noqa: BLE001
         return Path("src") / "database" / "data" / "v2g.sqlite3"
 
 # ---------------------------------------------------------------------------
-# Colour tokens (Step 1)
+# Colour tokens
 # ---------------------------------------------------------------------------
 # Primary = teal (matches charts). Pure #0000FF made live buttons look unfinished.
 TEAL = "#0F766E"

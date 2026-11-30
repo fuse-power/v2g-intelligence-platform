@@ -1,8 +1,7 @@
 """
-V2G Intelligence — Dashboard (redesign).
+V2G Intelligence — Dashboard.
 
 Read-only UI over Azure SQL or local SQLite.
-Steps B–C: layout + Plotly charts/tables. Step D adds selection handoffs.
 
 Run from the repository root:
     python -m streamlit run src/ui/Dashboard.py
@@ -622,7 +621,7 @@ if not kpis.get("documents"):
     )
 
 # ---------------------------------------------------------------------------
-# Tabs — interactive charts (Step D)
+# Tabs — interactive charts
 # ---------------------------------------------------------------------------
 tab_ov, tab_fr, tab_cov, tab_act = st.tabs(
     ["Overview", "Freshness & validity", "Coverage", "Activity"]

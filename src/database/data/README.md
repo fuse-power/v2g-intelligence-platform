@@ -14,7 +14,7 @@ Offline SQLite copy of the TimelyRAG schema with seed data for demos and local d
 | Retrieval stubs | `chunks`, `embeddings` (filled later by the RAG lane) |
 | View | `v_document_current`: document joined to its active edition |
 
-Typical seed scale in this file: about **20** sources, **29** endpoints, **18** documents, and **19** versions (including supersede examples). Chunk and embedding rows stay empty until Task 4 populates them.
+Typical seed scale in this file: about **20** sources, **29** endpoints, **18** documents, and **19** versions (including supersede examples). Chunk and embedding rows stay empty until the retrieval lane populates them.
 
 ## How to use it
 

@@ -1,10 +1,10 @@
-# V2G Document Browser + Ask (Task 5 Streamlit)
+# V2G Document Browser + Ask (Streamlit)
 
-Read-only multipage Streamlit UI over the schema mock SQLite with Plotly
-Dashboard charts and a polished **Ask** page (stub answer with inline `[n]`
-citations + real schema source rows and excerpts: publisher, URL, dates).
+Read-only multipage Streamlit UI over Azure SQL or the local mock SQLite, with
+Plotly Dashboard charts and a polished **Ask** page (cited answers with dated
+source rows: publisher, URL, validity windows).
 
-RAG connect is out of scope until Task 4 (`retrieve_or_stub` is the seam).
+`retrieve_or_stub` remains a local fallback seam when live retrieval is unavailable.
 
 ## Run (from repository root)
 
@@ -40,8 +40,8 @@ sidebar, and chart categorical colours. Extra chrome (hero/cites/chat) is in
 
 ## Screens
 
-1. **Ask**: brand + title + supporting line; 3 example questions; sidebar jurisdiction / as-of / clear chat; `st.status` → Answer (`.v2g-answer` + inline `[n]`) → Sources hairline rows with schema dates / publisher / URL / `doc_code`, optional excerpt, Open in Documents  
-2. **Dashboard**: `# sources`, `# docs`, `# versions`, `# time-sensitive`, jurisdictions; document-type charts (no content_categories)  
+1. **Ask**: brand + title + supporting line; example questions; sidebar jurisdiction / as-of / clear chat; Answer with inline `[n]` → Sources with dates / publisher / URL  
+2. **Dashboard**: `# sources`, `# docs`, `# versions`, `# time-sensitive`, jurisdictions; document-type charts  
 3. **Sources**: searchable list with jurisdiction + source category  
 4. **Documents**: filter by source / jurisdiction / document type / time-sensitive; select → detail  
 5. **Document detail**: TimelyRAG dates, tags, scrollable active text  
