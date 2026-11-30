@@ -6,7 +6,7 @@
 
 | File | Origin |
 | --- | --- |
-| `erd-schema-midterm.mmd` | Midterm Mermaid (`src/database/docs/erd-schema.mmd` on `frank/task-1-and-5`) |
+| `erd-schema-midterm.mmd` | Midterm Mermaid (historically under `src/database/docs/` on the midterm branch) |
 | `erd-schema-midterm.png` | Midterm ERD PNG |
 | `schema-v3-tables-and-columns.md` | Midterm tables/columns guide |
 | `schema-v3-rationale.md` | Midterm design reasons |

@@ -1,4 +1,4 @@
-"""Read-only helpers for the V2G Streamlit UI (Schema v3 + Azure view).
+"""Read-only helpers for the V2G Streamlit UI (local mock + Azure view).
 
 Fetch/connect live in ``connection.py``. This module keeps the same public
 API as the SQLite ask-kit ``db.py`` so Dashboard / pages need no other edits.
@@ -105,7 +105,7 @@ def _doc_view() -> str:
     """Qualified (Azure) or unqualified (SQLite) current-document view name."""
     if use_azure():
         return view_sql_name()
-    # Mock Schema v3 view; ignore Azure default dbo.VDocumentCurrent on SQLite.
+    # Local mock view; ignore Azure default dbo.VDocumentCurrent on SQLite.
     raw = os.environ.get("V2G_CURRENT_DOC_VIEW", "").strip()
     if raw:
         leaf = raw.split(".")[-1]
@@ -711,7 +711,7 @@ def get_document_tags(document_id: int, version: int) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# Ask / citations (Task 5 stub; Task 4 swaps retrieve_or_stub)
+# Ask / citations (stub seam for retrieval)
 # ---------------------------------------------------------------------------
 
 
@@ -722,7 +722,7 @@ def list_stub_citations(
     limit: int = 5,
 ) -> list[dict[str, Any]]:
     """
-    Schema v3 citation rows for the Ask page.
+    Citation rows for the Ask page.
 
     Filters by optional jurisdiction and as-of date (valid_from / valid_to).
     Soft-matches query tokens against title / publisher / doc_code / tags.
@@ -891,19 +891,19 @@ def _stub_answer_with_inline_cites(
     """
     Plant inline [n] markers in stub prose so Ask can render .v2g-cite spans.
 
-    Task 4 RAG should keep the same marker convention in answer text.
+    Live retrieval should keep the same marker convention in answer text.
     """
     n = len(sources)
-    corpus = "Azure VDocumentCurrent" if use_azure() else "mock Schema v3"
+    corpus = "Azure VDocumentCurrent" if use_azure() else "local mock database"
     if n == 0:
         return (
-            f"RAG is not connected yet (Task 4). No documents in the {corpus} "
+            f"Retrieval is not connected yet. No documents in the {corpus} "
             "corpus matched your question and filters. Broaden jurisdiction "
             "or clear the as-of filter, then try again."
         )
 
     lines: list[str] = [
-        "RAG is not connected yet (Task 4). Until retrieval lands, here is a "
+        "Retrieval is not connected yet. Until retrieval lands, here is a "
         f"provisional reading of the {corpus} corpus for your question "
         f"({n} source{'s' if n != 1 else ''}):"
     ]
@@ -936,11 +936,11 @@ def retrieve_or_stub(
     limit: int = 5,
 ) -> dict[str, Any]:
     """
-    Seam for Task 4 RAG.
+    Stub seam for retrieval.
 
     Today: stub answer with inline [n] markers + citation rows from the
     active backend (SQLite mock or Azure VDocumentCurrent).
-    Later: swap body to call the retriever; keep the same return shape.
+    Live Ask uses the RAG `ask()` path when available; keep this return shape.
     """
     sources = list_stub_citations(
         query=query,
