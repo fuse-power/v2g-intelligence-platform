@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from src.evaluation.run import _actual_citation_results, run_evaluation
 
@@ -22,6 +22,93 @@ class EvaluationResultTests(unittest.TestCase):
             "DocVersion": 2,
             "URL": "https://example.com/doc",
         }])
+
+    def test_category_search_falls_back_to_unfiltered_below_production_threshold(self):
+        question = {
+            "question": "What is the answer?",
+            "category": "rss",
+            "requested_date": "2025-02-01",
+            "relevant_documents": [],
+        }
+        with (
+            patch(
+                "src.rag.retrieval.classify_question",
+                return_value=["Research and Reports", "Other"],
+            ),
+            patch(
+                "src.rag.retrieval.search",
+                side_effect=[[{}] * 14, [{}] * 20],
+            ) as search,
+            patch("src.rag.retrieval.rerank", return_value=[]),
+        ):
+            run_evaluation([question], answer_enabled=False)
+
+        self.assertEqual(search.call_args_list, [
+            call(
+                "What is the answer?",
+                categories=["Research and Reports"],
+                local_db=False,
+            ),
+            call("What is the answer?", local_db=False),
+        ])
+
+    def test_category_search_skips_fallback_at_production_threshold(self):
+        question = {
+            "question": "What is the answer?",
+            "category": "rss",
+            "requested_date": "2025-02-01",
+            "relevant_documents": [],
+        }
+        with (
+            patch(
+                "src.rag.retrieval.classify_question",
+                return_value=["Standards and Protocols"],
+            ),
+            patch(
+                "src.rag.retrieval.search",
+                return_value=[{}] * 15,
+            ) as search,
+            patch("src.rag.retrieval.rerank", return_value=[]),
+        ):
+            run_evaluation([question], answer_enabled=False)
+
+        search.assert_called_once_with(
+            "What is the answer?",
+            categories=["Standards and Protocols"],
+            local_db=False,
+        )
+
+    def test_ragas_context_scores_are_added_to_question_and_aggregate_metrics(self):
+        question = {
+            "question": "What is the answer?",
+            "category": "rss",
+            "requested_date": "2025-02-01",
+            "reference_answer": "Expected answer.",
+            "relevant_documents": [{"document_id": 1}],
+        }
+        scores = {
+            "faithfulness": 0.9,
+            "answer_relevancy": 0.8,
+            "answer_correctness": 0.7,
+            "context_precision": 0.6,
+            "context_recall": 0.5,
+        }
+        with (
+            patch("src.rag.retrieval.classify_question", return_value=["Other"]),
+            patch("src.rag.retrieval.search", return_value=[]),
+            patch("src.rag.retrieval.rerank", return_value=[]),
+            patch("src.rag.retrieval.answer", return_value=("Actual answer.", [])),
+            patch(
+                "src.evaluation.ragas_adapter.evaluate_with_ragas",
+                return_value=[scores],
+            ),
+        ):
+            result = run_evaluation([question], answer_evaluator="ragas")
+
+        self.assertEqual(result["questions"][0]["metrics"]["context_precision"], 0.6)
+        self.assertEqual(result["questions"][0]["metrics"]["context_recall"], 0.5)
+        self.assertEqual(result["overall"]["context_precision"], 0.6)
+        self.assertEqual(result["overall"]["context_recall"], 0.5)
 
     def test_question_results_compare_answers_and_rank_retrieved_chunks(self):
         retrieved = [
@@ -70,6 +157,10 @@ class EvaluationResultTests(unittest.TestCase):
         }]
 
         with (
+            patch(
+                "src.rag.retrieval.classify_question",
+                return_value=["Research and Reports"],
+            ),
             patch("src.rag.retrieval.search", return_value=[]),
             patch("src.rag.retrieval.rerank", return_value=retrieved),
             patch("src.rag.retrieval.answer", return_value=("Actual answer.", cited_sources)),
@@ -93,6 +184,7 @@ class EvaluationResultTests(unittest.TestCase):
         }])
         self.assertEqual(record["metrics"]["citation_validity"], 1.0)
         self.assertEqual(record["metrics"]["citation_expected_source_match"], 1.0)
+        self.assertEqual(record["metrics"]["hit_rate_at_5"], 1.0)
         self.assertEqual(
             record["retrieved_documents"][0],
             {
@@ -109,6 +201,7 @@ class EvaluationResultTests(unittest.TestCase):
         self.assertNotIn("ChunkText", record["retrieved_documents"][0])
         self.assertEqual(record["metrics"]["answer_correctness"], None)
         self.assertEqual(result["overall"]["recall_at_5"], 1.0)
+        self.assertEqual(result["overall"]["hit_rate_at_5"], 1.0)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ class RetrievalMetricTests(unittest.TestCase):
         metrics = retrieval_metrics(retrieved, [1, 2], k=5)
 
         self.assertEqual(metrics["recall_at_5"], 1.0)
+        self.assertEqual(metrics["hit_rate_at_5"], 1.0)
         self.assertEqual(metrics["precision_at_5"], 0.4)
         self.assertEqual(metrics["precision_at_1"], 1.0)
         self.assertEqual(metrics["ndcg_at_5"], 1.0)
@@ -29,6 +30,7 @@ class RetrievalMetricTests(unittest.TestCase):
 
         self.assertEqual(metrics, {
             "recall_at_5": 0.0,
+            "hit_rate_at_5": 0.0,
             "precision_at_5": 0.0,
             "precision_at_1": 0.0,
             "ndcg_at_5": 0.0,
@@ -38,8 +40,19 @@ class RetrievalMetricTests(unittest.TestCase):
         metrics = retrieval_metrics([{"DocumentId": 1}], [], k=5)
 
         self.assertEqual(metrics["recall_at_5"], 0.0)
+        self.assertEqual(metrics["hit_rate_at_5"], 0.0)
         self.assertEqual(metrics["precision_at_5"], 0.0)
         self.assertEqual(metrics["ndcg_at_5"], 0.0)
+
+    def test_hit_rate_is_one_if_any_relevant_document_is_retrieved(self):
+        metrics = retrieval_metrics(
+            [{"DocumentId": 2}, {"DocumentId": 4}],
+            [1, 2, 3],
+            k=5,
+        )
+
+        self.assertEqual(metrics["hit_rate_at_5"], 1.0)
+        self.assertAlmostEqual(metrics["recall_at_5"], 1 / 3)
 
     def test_ndcg_rewards_the_expected_version_for_date_scoped_questions(self):
         retrieved = [
