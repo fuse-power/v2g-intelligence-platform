@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from jurisdiction_labels import CODES, code_for, label_for
-from theme import bootstrap, page_header, render_db_error
+from theme import bootstrap, format_display_date, page_header, render_db_error
 from ui_cache import (
     cached_get_document_detail,
     cached_list_document_types,
@@ -20,10 +20,11 @@ from ui_cache import (
 bootstrap("V2G Intelligence — Documents", watermark_position="bottom right")
 page_header(
     "Documents",
-    "Search and filter active versions, then open detail for TimelyRAG provenance.",
+    "Search and filter the active corpus, then open a row for readable detail.",
 )
 
 _ALL = "All"
+_DETAIL_PAGE = "pages/_Document_detail.py"
 
 
 def _title_type(raw: str) -> str:
@@ -41,6 +42,7 @@ def _sync_query_params(
     doc_type: str,
     ts_only: bool,
     search: str,
+    doc_id: Optional[int] = None,
 ) -> None:
     qp: dict[str, Any] = {}
     if source != _ALL:
@@ -53,24 +55,68 @@ def _sync_query_params(
         qp["ts"] = "1"
     if search.strip():
         qp["q"] = search.strip()
+    if doc_id is not None:
+        qp["doc"] = str(int(doc_id))
     st.query_params.clear()
     for k, v in qp.items():
         st.query_params[k] = v
 
 
-@st.dialog("Document preview")
-def _preview_dialog(document_id: int, title: str) -> None:
-    st.markdown(f"**{title}**")
+def _jurisdiction_display(row: dict[str, Any]) -> str:
+    jid = row.get("jurisdiction_id")
+    named = label_for(jid, short=True)
+    # Prefer mapped short names over raw Azure id-as-text.
+    if named and named not in {"Unknown"} and not str(named).isdigit():
+        return named
+    raw = row.get("jurisdiction_name")
+    if raw not in (None, "") and not str(raw).strip().isdigit():
+        return str(raw).strip().title()
+    return named or "—"
+
+
+@st.dialog("Document details")
+def _details_dialog(document_id: int, title: str) -> None:
+    """Supervisor-facing detail opened from the Documents table."""
+    st.markdown(f"### {title}")
     detail = cached_get_document_detail(document_id)
-    raw = (detail or {}).get("raw_text") or ""
-    if not raw.strip():
-        st.info("No text available for preview (Azure view may omit raw_text).")
+    if not detail:
+        st.info("No active version is available for this document.")
+        return
+
+    juris = _jurisdiction_display(detail)
+    doc_type = detail.get("document_type")
+    type_label = _title_type(doc_type) if doc_type else "—"
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Jurisdiction", juris)
+    m2.metric("Type", type_label)
+    m3.metric(
+        "Time-sensitive",
+        "Yes" if detail.get("is_time_sensitive") else "No",
+    )
+
+    st.markdown(
+        f"**Publisher:** {detail.get('publisher') or '—'}  \n"
+        f"**Organization:** {detail.get('source_organization') or detail.get('publisher') or '—'}  \n"
+        f"**Published:** {format_display_date(detail.get('published_at'))}  \n"
+        f"**Retrieved:** {format_display_date(detail.get('retrieved_at'))}  \n"
+        f"**Valid from:** {format_display_date(detail.get('valid_from'))}  \n"
+        f"**Valid to:** {format_display_date(detail.get('valid_to'), empty='Current')}"
+    )
+
+    url = detail.get("canonical_url") or ""
+    if url:
+        st.link_button("Open source URL", url, use_container_width=True)
+
+    raw = (detail.get("raw_text") or "").strip()
+    if raw:
+        with st.expander("Text preview", expanded=True):
+            st.text(raw[:800] + ("…" if len(raw) > 800 else ""))
     else:
-        preview = raw.strip()[:500]
-        st.text(preview + ("…" if len(raw.strip()) > 500 else ""))
-    if st.button("Open full detail", type="primary", use_container_width=True):
+        st.caption("Full text is not available in this view.")
+
+    if st.button("Open full document", type="primary", use_container_width=True):
         st.session_state["selected_doc_id"] = int(document_id)
-        st.switch_page("pages/3_Document_detail.py")
+        st.switch_page(_DETAIL_PAGE)
 
 
 try:
@@ -100,6 +146,10 @@ default_type = _qp("type", _ALL)
 default_search = _qp("q", "")
 default_ts = _qp("ts", "") == "1"
 default_juris = _qp("juris", _ALL)
+qp_doc_raw = _qp("doc", "")
+qp_doc_id: Optional[int] = None
+if qp_doc_raw.strip().isdigit():
+    qp_doc_id = int(qp_doc_raw.strip())
 
 if chart_filter.get("source_code"):
     default_source = str(chart_filter["source_code"])
@@ -113,6 +163,8 @@ def _juris_label(j: dict[str, Any]) -> str:
     jid = j.get("jurisdiction_id")
     short = label_for(jid, short=True)
     code = code_for(jid) or str(j.get("jurisdiction_code") or "").upper()
+    if code and code.isdigit():
+        code = code_for(jid)
     return f"{short} ({code})" if code else short
 
 
@@ -125,7 +177,7 @@ for j in jurisdictions:
     except (TypeError, ValueError):
         continue
     raw_code = str(j.get("jurisdiction_code") or "").upper()
-    if raw_code:
+    if raw_code and not raw_code.isdigit():
         _code_to_id[raw_code] = jid_i
     _code_to_id[str(jid_i)] = jid_i
 
@@ -195,7 +247,7 @@ with f1:
         "Source",
         source_codes,
         index=source_codes.index(default_source),
-        help="Publisher source code",
+        help="Filter by publisher source",
     )
 with f2:
     juris_sel = st.selectbox(
@@ -213,13 +265,13 @@ with f4:
     ts_only = st.checkbox(
         "Time-sensitive only",
         value=default_ts,
-        help="TimelyRAG time-sensitive — documents with policy windows that may expire.",
+        help="Documents with policy windows that may expire.",
     )
 
 search = st.text_input(
     "Search",
     value=default_search,
-    placeholder="Title, doc code, publisher, or source…",
+    placeholder="Title, publisher, or keywords…",
 )
 
 _sync_query_params(
@@ -228,6 +280,7 @@ _sync_query_params(
     doc_type=type_sel,
     ts_only=ts_only,
     search=search,
+    doc_id=qp_doc_id,
 )
 
 source_code = None if source_sel == _ALL else source_sel
@@ -266,23 +319,14 @@ if not rows:
 
 display = [
     {
-        "ID": r.get("document_id"),
-        "Doc code": r.get("doc_code"),
-        "Title": r.get("title"),
-        "Source": r.get("source_code"),
-        "Publisher": r.get("publisher"),
-        "Jurisdiction": (
-            str(r["jurisdiction_name"]).title()
-            if r.get("jurisdiction_name")
-            else "—"
-        ),
+        "Title": r.get("title") or "Untitled",
+        "Publisher": r.get("publisher") or "—",
+        "Jurisdiction": _jurisdiction_display(r),
         "Type": _title_type(r["document_type"]) if r.get("document_type") else "—",
-        "Endpoint": r.get("endpoint_id"),
-        "Version": r.get("current_version"),
         "Time-sensitive": bool(r.get("is_time_sensitive")),
-        "Published": r.get("published_at"),
-        "Retrieved": r.get("retrieved_at"),
-        "Valid to": r.get("valid_to"),
+        "Published": format_display_date(r.get("published_at")),
+        "Retrieved": format_display_date(r.get("retrieved_at")),
+        "Valid to": format_display_date(r.get("valid_to"), empty="Current"),
     }
     for r in rows
 ]
@@ -297,9 +341,10 @@ event = st.dataframe(
     selection_mode="single-row",
     key="docs_table",
     column_config={
+        "Title": st.column_config.TextColumn("Title", width="large"),
         "Published": st.column_config.TextColumn(
             "Published",
-            help="Document published_at",
+            help="Publication date",
         ),
         "Retrieved": st.column_config.TextColumn(
             "Retrieved",
@@ -307,15 +352,13 @@ event = st.dataframe(
         ),
         "Valid to": st.column_config.TextColumn(
             "Valid to",
-            help="TimelyRAG valid_to — end of validity window (empty = current).",
+            help="End of validity window (Current = still in force).",
         ),
         "Time-sensitive": st.column_config.CheckboxColumn(
             "Time-sensitive",
-            help="TimelyRAG time-sensitive flag",
+            help="Policy window may expire",
             disabled=True,
         ),
-        "ID": st.column_config.NumberColumn("ID", format="%d"),
-        "Version": st.column_config.NumberColumn("Version", format="%d"),
     },
 )
 
@@ -328,22 +371,33 @@ try:
 except Exception:  # noqa: BLE001
     selected_from_table = None
 
-if selected_from_table is not None:
+# Prefer explicit table selection; fall back to ?doc= query param.
+active_doc_id = selected_from_table if selected_from_table is not None else qp_doc_id
+if active_doc_id is not None and active_doc_id not in doc_ids:
+    active_doc_id = None
+
+if active_doc_id is not None:
     title = next(
-        (str(r.get("title") or "Untitled") for r in rows if int(r["document_id"]) == selected_from_table),
+        (str(r.get("title") or "Untitled") for r in rows if int(r["document_id"]) == active_doc_id),
         "Untitled",
     )
-    st.session_state["selected_doc_id"] = selected_from_table
+    st.session_state["selected_doc_id"] = active_doc_id
     c_a, c_b = st.columns([1, 1])
     with c_a:
-        if st.button("Preview", use_container_width=True):
-            _preview_dialog(selected_from_table, title)
+        if st.button("View details", type="primary", use_container_width=True):
+            _sync_query_params(
+                source=source_sel,
+                juris=juris_sel,
+                doc_type=type_sel,
+                ts_only=ts_only,
+                search=search,
+                doc_id=active_doc_id,
+            )
+            _details_dialog(active_doc_id, title)
     with c_b:
-        if st.button("Open full detail", type="primary", use_container_width=True):
-            st.switch_page("pages/3_Document_detail.py")
+        if st.button("Open full document", use_container_width=True):
+            st.switch_page(_DETAIL_PAGE)
+elif qp_doc_id is not None:
+    st.caption("That document is not in the current filter set. Clear filters or pick another row.")
 else:
-    raw_default = st.session_state.get("selected_doc_id")
-    st.caption(
-        "Select a table row for preview or full detail"
-        + (f" (last opened id {raw_default})." if raw_default else ".")
-    )
+    st.caption("Select a table row, then choose **View details**.")

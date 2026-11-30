@@ -1,4 +1,4 @@
-"""Document detail — metadata, TimelyRAG dates, tags, scrollable raw_text."""
+"""Document detail — supervisor-facing metadata and active text (hidden from nav)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ from typing import Any, Optional
 
 import streamlit as st
 
-from theme import WARNING, bootstrap, page_header, render_db_error
+from jurisdiction_labels import label_for
+from theme import WARNING, bootstrap, format_display_date, page_header, render_db_error
 from ui_cache import (
     cached_get_document_detail,
     cached_get_document_tags,
@@ -19,8 +20,11 @@ from ui_cache import (
 bootstrap("V2G Intelligence — Document detail", watermark_enabled=False)
 page_header(
     "Document detail",
-    "Active version text, endpoint provenance, tags, and TimelyRAG validity dates.",
+    "Active version text, publisher context, and validity dates.",
 )
+
+if st.button("← Back to Documents"):
+    st.switch_page("pages/2_Documents.py")
 
 try:
     with st.spinner("Loading document list…"):
@@ -34,10 +38,14 @@ if not all_docs:
 
 doc_ids = [int(d["document_id"]) for d in all_docs]
 labels = {
-    int(d["document_id"]): f"{d['document_id']} — {d['doc_code']} — {d['title']}"
+    int(d["document_id"]): str(d.get("title") or "Untitled")
     for d in all_docs
 }
 label_list = [labels[i] for i in doc_ids]
+# Keep stable order matching doc_ids for selectbox index.
+title_to_ids: dict[str, list[int]] = {}
+for did in doc_ids:
+    title_to_ids.setdefault(labels[did], []).append(did)
 
 raw_default = st.session_state.get("selected_doc_id", doc_ids[0])
 try:
@@ -51,9 +59,14 @@ chosen_label = st.selectbox(
     "Document",
     label_list,
     index=doc_ids.index(default),
-    help="Choose a document to inspect TimelyRAG metadata and active text.",
+    help="Choose a document to inspect metadata and active text.",
 )
-document_id = int(chosen_label.split(" — ", 1)[0])
+# Disambiguate duplicate titles by list order / session selection.
+candidates = title_to_ids.get(chosen_label, [default])
+if default in candidates:
+    document_id = default
+else:
+    document_id = candidates[0]
 st.session_state["selected_doc_id"] = document_id
 
 try:
@@ -95,32 +108,30 @@ if expired:
         unsafe_allow_html=True,
     )
 
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Version", detail.get("current_version") or "—")
-m2.metric("Status", str(detail.get("status") or "—").title())
+m1, m2, m3 = st.columns(3)
 doc_type = detail.get("document_type")
-m3.metric(
+m1.metric(
     "Document type",
     str(doc_type).replace("_", " ").title() if doc_type else "—",
 )
-m4.metric(
+m2.metric(
+    "Status",
+    str(detail.get("status") or "—").title(),
+)
+m3.metric(
     "Time-sensitive",
     "Yes" if detail.get("is_time_sensitive") else "No",
-    help="TimelyRAG time-sensitive — policy windows may expire.",
+    help="Policy windows on this document may expire.",
 )
 
 # Validity window bar
 st.markdown("**Validity window**")
-st.caption(
-    "TimelyRAG valid_from / valid_to — when this version applies.",
-)
 if valid_from or valid_to:
     start = valid_from or (valid_to and date(valid_to.year - 1, valid_to.month, valid_to.day)) or today
     end = valid_to or today
     if end < start:
         end = start
     span_days = max((end - start).days, 1)
-    # Position today relative to window for a simple progress feel
     if today <= start:
         pct = 0.0
     elif today >= end:
@@ -129,62 +140,65 @@ if valid_from or valid_to:
         pct = (today - start).days / span_days
     st.progress(min(max(pct, 0.0), 1.0))
     st.caption(
-        f"Valid from `{detail.get('valid_from') or '—'}` · "
-        f"Valid to `{detail.get('valid_to') or 'current'}`"
+        f"Valid from {format_display_date(detail.get('valid_from'))} · "
+        f"Valid to {format_display_date(detail.get('valid_to'), empty='current')}"
     )
 else:
     st.caption("No validity dates on this version.")
 
-juris = detail.get("jurisdiction_name")
-juris_disp = str(juris).title() if juris else "—"
+jid = detail.get("jurisdiction_id")
+juris_disp = label_for(jid, short=True)
+if juris_disp.isdigit() or juris_disp == "Unknown":
+    raw_j = detail.get("jurisdiction_name")
+    if raw_j and not str(raw_j).strip().isdigit():
+        juris_disp = str(raw_j).title()
 url = detail.get("canonical_url") or ""
 url_safe = escape(url, quote=True) if url else ""
-hash_val = str(detail.get("content_hash") or "")
-hash_short = f"{hash_val[:20]}…" if len(hash_val) > 20 else (hash_val or "—")
-blob = detail.get("blob_storage_path") or "—"
 
 left, right = st.columns(2)
 with left:
     with st.container(border=True):
-        st.markdown("**Identity and provenance**")
-        st.write(f"**Document ID:** `{detail.get('document_id')}`")
-        st.write(f"**Doc code:** `{detail.get('doc_code')}`")
+        st.markdown("**Publisher and coverage**")
         st.write(
-            f"**Source:** `{detail.get('source_code')}` — "
-            f"{detail.get('source_organization') or '—'}"
+            f"**Organization:** {detail.get('source_organization') or detail.get('publisher') or '—'}"
         )
         st.write(f"**Publisher:** {detail.get('publisher') or '—'}")
         st.write(f"**Jurisdiction:** {juris_disp}")
-        st.write(
-            f"**Endpoint:** `{detail.get('endpoint_id')}` — "
-            f"{detail.get('endpoint_name') or '—'}"
-        )
-        st.write(
-            f"**Ingestion:** {detail.get('ingestion_method') or '—'} — "
-            f"{detail.get('endpoint_content_type') or '—'}"
-        )
-        st.write(f"**Blob path:** `{blob}`")
+        ingest = detail.get("ingestion_method")
+        content_type = detail.get("endpoint_content_type")
+        if ingest or content_type:
+            st.write(
+                f"**Ingestion:** {ingest or '—'} — {content_type or '—'}"
+            )
         st.write(f"**Language:** {detail.get('language') or '—'}")
 with right:
     with st.container(border=True):
-        st.markdown("**TimelyRAG dates**")
-        st.write(f"**Published:** `{detail.get('published_at') or '—'}`")
-        st.write(f"**Retrieved:** `{detail.get('retrieved_at') or '—'}`")
-        st.markdown(
-            f"**Valid from:** `{detail.get('valid_from') or '—'}`  \n"
-            "<small>Start of the document’s validity window.</small>",
-            unsafe_allow_html=True,
+        st.markdown("**Dates**")
+        st.write(f"**Published:** {format_display_date(detail.get('published_at'))}")
+        st.write(f"**Retrieved:** {format_display_date(detail.get('retrieved_at'))}")
+        st.write(f"**Valid from:** {format_display_date(detail.get('valid_from'))}")
+        st.write(
+            f"**Valid to:** {format_display_date(detail.get('valid_to'), empty='Current')}"
         )
-        st.markdown(
-            f"**Valid to:** `{detail.get('valid_to') or 'current'}`  \n"
-            "<small>End of validity; empty means still current.</small>",
-            unsafe_allow_html=True,
-        )
-        st.write(f"**Content hash:** `{hash_short}`")
         if url:
             st.markdown(f"**External URL:** [{escape(url)}]({url_safe})")
         else:
             st.write("**External URL:** —")
+
+with st.expander("Technical identifiers", expanded=False):
+    st.caption("Internal fields for operators — not needed for partner review.")
+    st.write(f"**Document ID:** `{detail.get('document_id')}`")
+    st.write(f"**Doc code:** `{detail.get('doc_code') or '—'}`")
+    st.write(f"**Source code:** `{detail.get('source_code') or '—'}`")
+    st.write(f"**Endpoint ID:** `{detail.get('endpoint_id') or '—'}`")
+    st.write(f"**Endpoint:** {detail.get('endpoint_name') or '—'}")
+    st.write(f"**Version:** `{detail.get('current_version') or '—'}`")
+    hash_val = str(detail.get("content_hash") or "")
+    hash_short = f"{hash_val[:20]}…" if len(hash_val) > 20 else (hash_val or "—")
+    st.write(f"**Content hash:** `{hash_short}`")
+    blob = detail.get("blob_storage_path")
+    if blob:
+        st.write(f"**Storage path:** `{blob}`")
 
 st.markdown("**Tags**")
 if tags:
@@ -227,7 +241,6 @@ else:
             start = max(0, pos - 120)
             end = min(len(raw), pos + len(find_q) + 120)
             snippet = escape(raw[start:end])
-            # Highlight first occurrence of query in snippet (case-insensitive)
             snippet_hl = re.sub(
                 f"({re.escape(find_q)})",
                 r"<mark>\1</mark>",
@@ -242,7 +255,7 @@ else:
             )
 
     st.text_area(
-        "raw_text",
+        "Document text",
         raw,
         height=360,
         disabled=True,
@@ -250,9 +263,9 @@ else:
     )
     st.caption(f"{len(raw):,} characters — scroll inside the box")
     st.download_button(
-        "Download raw text",
+        "Download text",
         data=raw,
-        file_name=f"doc-{document_id}-raw.txt",
+        file_name=f"document-{document_id}.txt",
         mime="text/plain",
         use_container_width=True,
     )

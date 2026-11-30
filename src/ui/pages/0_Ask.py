@@ -294,7 +294,7 @@ def _render_side_panel(src: dict[str, Any]) -> None:
             type="secondary",
         ):
             st.session_state["selected_doc_id"] = int(doc_id)
-            st.switch_page("pages/3_Document_detail.py")
+            st.switch_page("pages/_Document_detail.py")
 
 
 def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
