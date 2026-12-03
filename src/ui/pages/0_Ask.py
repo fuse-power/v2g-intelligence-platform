@@ -459,6 +459,11 @@ def _run_ask(question: str) -> None:
 
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds") + "Z"
     followups = list(meta.get("followups") or []) if suggest else []
+    document_types = [
+        str(label).strip()
+        for label in (meta.get("document_types") or [])
+        if str(label).strip()
+    ]
     st.session_state.ask_messages.append(
         {
             "role": "assistant",
@@ -466,6 +471,7 @@ def _run_ask(question: str) -> None:
             "sources": mapped,
             "followups": followups,
             "rewritten": meta.get("rewritten"),
+            "document_types": document_types,
             "mode": "rag",
             "model": ANSWER_MODEL,
             "at": created_at,
@@ -532,6 +538,18 @@ def _render_transcript() -> None:
                     f'<div class="v2g-answer">{_answer_markdown(content)}</div>',
                     unsafe_allow_html=True,
                 )
+                doc_types = [
+                    str(label).strip()
+                    for label in (msg.get("document_types") or [])
+                    if str(label).strip()
+                ]
+                if doc_types:
+                    label = (
+                        "Matched document type"
+                        if len(doc_types) == 1
+                        else "Matched document types"
+                    )
+                    st.caption(f"{label}: {'; '.join(doc_types)}")
                 sources = msg.get("sources") or []
                 by_n = {str(s.get("cite_n")): s for s in sources if s.get("cite_n") is not None}
                 cite_nums = sorted(

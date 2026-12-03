@@ -518,15 +518,19 @@ def ask(
     """Rewrite question using history, then search, rerank and answer.
 
     history may be question/answer turns or Streamlit role/content messages.
-    Returns (answer text, sources, meta) where meta has rewritten and followups
-    (followups empty when suggest_followups is False).
+    Returns (answer text, sources, meta) where meta has rewritten, followups
+    (followups empty when suggest_followups is False), and document_types
+    (query-classifier DocumentType labels; empty when category filter is off).
     """
     pairs = normalize_history(history, history_max=history_max)
     rewritten = rewrite_question(pairs, question, history_max=history_max)
     year = year_in_question(rewritten)
     chunks = []
+    # Capture classifier labels for UI display only; filter path unchanged.
+    document_types = []
     if USE_CATEGORY_FILTER:
-        wanted = [c for c in classify_question(rewritten) if c != "Other"]
+        document_types = classify_question(rewritten)
+        wanted = [c for c in document_types if c != "Other"]
         if wanted:
             chunks = search(rewritten, categories=wanted)
     if len(chunks) < MIN_FILTERED:
@@ -543,6 +547,7 @@ def ask(
     meta = {
         "rewritten": rewritten,
         "followups": followups if suggest_followups else [],
+        "document_types": document_types,
     }
     return text, sources, meta
 
