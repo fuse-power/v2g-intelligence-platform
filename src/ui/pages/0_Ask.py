@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 import uuid
@@ -50,30 +49,6 @@ CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
 CHAT_DIR.mkdir(parents=True, exist_ok=True)
 # Configurable last-N turns into the model (default 10; env V2G_ASK_HISTORY_TURNS).
 HISTORY_TURNS = HISTORY_TURN_LIMIT
-
-
-def _ask_debug_enabled() -> bool:
-    """Admin/debug only — show classifier match line when env/query/session says so."""
-    env = (os.getenv("V2G_ASK_DEBUG") or os.getenv("V2G_ASK_ADMIN") or "").strip().lower()
-    if env in {"1", "true", "yes", "on"}:
-        return True
-    if st.session_state.get("ask_debug") or st.session_state.get("ask_admin"):
-        return True
-    try:
-        qp = st.query_params
-        raw = qp.get("debug") if hasattr(qp, "get") else None
-        if isinstance(raw, (list, tuple)):
-            raw = raw[0] if raw else None
-        if str(raw or "").strip().lower() in {"1", "true", "yes", "on"}:
-            return True
-        admin = qp.get("admin") if hasattr(qp, "get") else None
-        if isinstance(admin, (list, tuple)):
-            admin = admin[0] if admin else None
-        if str(admin or "").strip().lower() in {"1", "true", "yes", "on"}:
-            return True
-    except Exception:  # noqa: BLE001
-        pass
-    return False
 
 
 # Session keys before bootstrap so watermark can differ empty vs chatting.
@@ -570,24 +545,23 @@ def _render_transcript() -> None:
                     f'<div class="v2g-answer">{_answer_markdown(content)}</div>',
                     unsafe_allow_html=True,
                 )
-                # Classifier match line is admin/debug only (hide from end users).
-                if _ask_debug_enabled():
-                    doc_types = [
-                        str(label).strip()
-                        for label in (msg.get("document_types") or [])
-                        if str(label).strip()
-                    ]
-                    if doc_types:
-                        label = (
-                            "Matched document type"
-                            if len(doc_types) == 1
-                            else "Matched document types"
-                        )
-                        st.markdown(
-                            f'<p class="v2g-answer-match">{escape(label)}: '
-                            f'{escape("; ".join(doc_types))}</p>',
-                            unsafe_allow_html=True,
-                        )
+                # Quiet classifier match line — always visible when types are present.
+                doc_types = [
+                    str(label).strip()
+                    for label in (msg.get("document_types") or [])
+                    if str(label).strip()
+                ]
+                if doc_types:
+                    label = (
+                        "Matched document type"
+                        if len(doc_types) == 1
+                        else "Matched document types"
+                    )
+                    st.markdown(
+                        f'<p class="v2g-answer-match">{escape(label)}: '
+                        f'{escape("; ".join(doc_types))}</p>',
+                        unsafe_allow_html=True,
+                    )
                 sources = msg.get("sources") or []
                 # Quiet icon toolbar — thumbs + copy (no full-width Helpful row;
                 # no duplicate [1][2][3] boxes — open cites from Sources).
