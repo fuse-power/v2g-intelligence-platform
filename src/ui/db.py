@@ -30,6 +30,7 @@ __all__ = [
     "coverage_gap_cells",
     "coverage_matrix_jurisdiction_type",
     "db_exists",
+    "db_writable",
     "default_db_path",
     "docs_activity_by_day",
     "docs_by_document_type",
@@ -45,6 +46,7 @@ __all__ = [
     "get_document_tags",
     "get_kpis",
     "get_kpis_filtered",
+    "insert_source_with_endpoint",
     "list_document_types",
     "list_documents",
     "list_jurisdictions",
@@ -99,6 +101,11 @@ def db_exists(path: Optional[Path] = None) -> bool:
         return True
     p = path or default_db_path()
     return p.is_file()
+
+
+def db_writable() -> bool:
+    """True when the UI may attempt corpus writes (Azure). Local SQLite is read-only."""
+    return bool(use_azure())
 
 
 def _doc_view() -> str:
@@ -399,6 +406,40 @@ def recent_document_activity(limit: int = 8) -> list[dict[str, Any]]:
 
 def list_sources() -> list[dict[str, Any]]:
     if use_azure():
+        # Prefer live dbo.Sources so DiscoveryUrl / Rank / MVP are available.
+        rows = _safe_all(
+            """
+            SELECT
+                s.SourceId AS source_id,
+                s.SourceCode AS source_code,
+                s.Organization AS organization,
+                s.DiscoveryUrl AS discovery_url,
+                s.Rank AS rank,
+                CAST(s.SelectedForMvp AS INT) AS selected_for_mvp,
+                CAST(NULL AS NVARCHAR(200)) AS resource_area,
+                CAST(NULL AS NVARCHAR(200)) AS owner,
+                COALESCE(j.Name, CAST(s.JurisdictionId AS VARCHAR(32)))
+                    AS jurisdiction_name,
+                s.JurisdictionId AS jurisdiction_id,
+                COALESCE(j.JurisdictionCode, CAST(s.JurisdictionId AS VARCHAR(32)))
+                    AS jurisdiction_code,
+                sc.Name AS source_category_name,
+                (
+                    SELECT COUNT(*)
+                    FROM dbo.SourceEndpoints e
+                    WHERE e.SourceId = s.SourceId AND e.IsActive = 1
+                ) AS active_endpoints
+            FROM dbo.Sources s
+            LEFT JOIN dbo.Jurisdictions j
+                ON j.JurisdictionId = s.JurisdictionId
+            LEFT JOIN dbo.SourceCategories sc
+                ON sc.SourceCategoryId = s.SourceCategoryId
+            ORDER BY s.Rank ASC, s.SourceCode ASC
+            """
+        )
+        if rows:
+            return rows
+        # Soft fallback when Sources is unavailable: derive from current-doc view.
         v_from = _from_current("c")
         return _safe_all(
             f"""
@@ -496,18 +537,249 @@ def list_document_types() -> list[str]:
 
 def list_source_codes() -> list[str]:
     if use_azure():
-        v_from = _from_current("c")
         rows = _safe_all(
-            f"""
-            SELECT DISTINCT c.source_code AS source_code
-            FROM {v_from}
-            WHERE c.source_code IS NOT NULL
-            ORDER BY c.source_code
+            """
+            SELECT SourceCode AS source_code
+            FROM dbo.Sources
+            WHERE SourceCode IS NOT NULL
+            ORDER BY SourceCode
             """
         )
+        if not rows:
+            v_from = _from_current("c")
+            rows = _safe_all(
+                f"""
+                SELECT DISTINCT c.source_code AS source_code
+                FROM {v_from}
+                WHERE c.source_code IS NOT NULL
+                ORDER BY c.source_code
+                """
+            )
         return [r["source_code"] for r in rows if r.get("source_code")]
     rows = fetch_all("SELECT source_code FROM sources ORDER BY source_code")
     return [r["source_code"] for r in rows]
+
+
+# UI fetch-type labels → (IngestionMethod, ContentType) for dbo.SourceEndpoints.
+_FETCH_TYPE_MAP: dict[str, tuple[str, str]] = {
+    "RSS": ("feed", "xml"),
+    "HTML": ("crawl", "html"),
+    "PDF": ("crawl", "pdf"),
+    "Manual": ("manual_upload", "html"),
+}
+
+_JURISDICTION_CODE_PREFIX: dict[int, str] = {
+    1: "BC",
+    2: "CAN",
+    3: "INT",
+    4: "CA",
+}
+
+
+def _sanitize_user_error(exc: Exception) -> str:
+    """Supervisor-facing message with no connection strings / credentials."""
+    text = str(exc).strip() or type(exc).__name__
+    lowered = text.lower()
+    for needle in ("pwd=", "password=", "pwd:", "password:", "uid=", "user id="):
+        if needle in lowered:
+            return "The database rejected the write. Check connection settings with the team."
+    # Trim long ODBC dumps; keep the useful head.
+    if len(text) > 280:
+        text = text[:277] + "…"
+    return text
+
+
+def _allocate_source_code(existing: list[str], jurisdiction_id: int) -> str:
+    """Next SourceCode for a jurisdiction prefix (e.g. BC-21), else UI-########."""
+    import re
+    import uuid
+
+    prefix = _JURISDICTION_CODE_PREFIX.get(int(jurisdiction_id), "UI")
+    pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)$", re.IGNORECASE)
+    max_n = 0
+    for code in existing:
+        m = pattern.match(str(code or "").strip())
+        if m:
+            max_n = max(max_n, int(m.group(1)))
+    if max_n > 0 or any(
+        str(c or "").strip().upper().startswith(f"{prefix}-") for c in existing
+    ):
+        return f"{prefix}-{max_n + 1:02d}"
+    # No prior codes for this prefix — still start at 01 when prefix is known.
+    if prefix != "UI":
+        return f"{prefix}-01"
+    return f"UI-{uuid.uuid4().hex[:8].upper()}"
+
+
+def insert_source_with_endpoint(
+    *,
+    organization: str,
+    jurisdiction_id: int,
+    discovery_url: str,
+    fetch_type: str,
+    endpoint_name: Optional[str] = None,
+) -> dict[str, Any]:
+    """Insert dbo.Sources + dbo.SourceEndpoints (Azure). Soft-fails when read-only.
+
+    Returns a result dict:
+      ok, writable, source_id, endpoint_id, source_code, discovery_url, error
+    Never raises for expected read-only / permission failures.
+    """
+    org = (organization or "").strip()
+    url = (discovery_url or "").strip()
+    fetch_label = (fetch_type or "").strip()
+    ep_name = (endpoint_name or "").strip()
+
+    result: dict[str, Any] = {
+        "ok": False,
+        "writable": db_writable(),
+        "source_id": None,
+        "endpoint_id": None,
+        "source_code": None,
+        "discovery_url": url or None,
+        "error": None,
+    }
+
+    if not org:
+        result["error"] = "Organization is required."
+        return result
+    if jurisdiction_id is None:
+        result["error"] = "Jurisdiction is required."
+        return result
+    try:
+        jid = int(jurisdiction_id)
+    except (TypeError, ValueError):
+        result["error"] = "Jurisdiction is required."
+        return result
+    if not url:
+        result["error"] = "Discovery URL is required."
+        return result
+    if not (url.startswith("http://") or url.startswith("https://")):
+        result["error"] = "Discovery URL must start with http:// or https://."
+        return result
+
+    mapped = _FETCH_TYPE_MAP.get(fetch_label)
+    if not mapped:
+        result["error"] = "Choose a fetch type: RSS, HTML, PDF, or Manual."
+        return result
+    ingestion_method, content_type = mapped
+
+    if not ep_name:
+        ep_name = f"{org} — discovery"
+
+    if not db_writable():
+        result["error"] = (
+            "This corpus connection is read-only, so new sources cannot be saved. "
+            "Connect to the writable Azure database to add publishers."
+        )
+        return result
+
+    try:
+        from connection import connect
+    except Exception as exc:  # noqa: BLE001
+        result["error"] = _sanitize_user_error(exc)
+        return result
+
+    try:
+        existing_codes = list_source_codes()
+        source_code = _allocate_source_code(existing_codes, jid)
+
+        with connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                INSERT INTO dbo.Sources (
+                    SourceCode,
+                    Organization,
+                    DiscoveryUrl,
+                    JurisdictionId,
+                    Rank,
+                    SelectedForMvp,
+                    CreatedAt
+                )
+                OUTPUT INSERTED.SourceId
+                VALUES (?, ?, ?, ?, ?, ?, SYSUTCDATETIME())
+                """,
+                (
+                    source_code,
+                    org[:512],
+                    url[:2048],
+                    jid,
+                    99,  # low crawl priority for UI-added publishers
+                    0,
+                ),
+            )
+            row = cur.fetchone()
+            source_id = int(row[0]) if row else None
+            try:
+                while cur.nextset():
+                    pass
+            except Exception:  # noqa: BLE001
+                pass
+            if source_id is None:
+                # Fallback for drivers that ignore OUTPUT without proper setup.
+                cur.execute("SELECT CAST(SCOPE_IDENTITY() AS INT)")
+                row = cur.fetchone()
+                source_id = int(row[0]) if row else None
+            if source_id is None:
+                try:
+                    conn.rollback()
+                except Exception:  # noqa: BLE001
+                    pass
+                result["error"] = "Source insert did not return an id."
+                return result
+
+            cur.execute(
+                """
+                INSERT INTO dbo.SourceEndpoints (
+                    SourceId,
+                    EndpointName,
+                    Url,
+                    IngestionMethod,
+                    ContentType,
+                    IsActive
+                )
+                OUTPUT INSERTED.EndpointId
+                VALUES (?, ?, ?, ?, ?, 1)
+                """,
+                (
+                    source_id,
+                    ep_name[:512],
+                    url[:2048],
+                    ingestion_method,
+                    content_type,
+                ),
+            )
+            row = cur.fetchone()
+            endpoint_id = int(row[0]) if row else None
+            try:
+                while cur.nextset():
+                    pass
+            except Exception:  # noqa: BLE001
+                pass
+            if endpoint_id is None:
+                cur.execute("SELECT CAST(SCOPE_IDENTITY() AS INT)")
+                row = cur.fetchone()
+                endpoint_id = int(row[0]) if row else None
+            if endpoint_id is None:
+                try:
+                    conn.rollback()
+                except Exception:  # noqa: BLE001
+                    pass
+                result["error"] = "Endpoint insert did not return an id."
+                return result
+
+            conn.commit()
+
+        result["ok"] = True
+        result["source_id"] = source_id
+        result["endpoint_id"] = endpoint_id
+        result["source_code"] = source_code
+        result["discovery_url"] = url
+        return result
+    except Exception as exc:  # noqa: BLE001 — soft-fail for UI
+        result["error"] = _sanitize_user_error(exc)
+        return result
 
 
 def list_documents(

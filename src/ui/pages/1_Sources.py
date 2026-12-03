@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
+from urllib.parse import urlparse
 
 import pandas as pd
 import streamlit as st
 
-from jurisdiction_labels import label_for
+from jurisdiction_labels import SHORT_NAMES, code_for, label_for
 from theme import bootstrap, page_header, render_db_error
-from ui_cache import cached_list_sources
+from ui_cache import cached_list_jurisdictions, cached_list_sources
 
 bootstrap("V2G Intelligence — Sources", watermark_position="bottom right")
 page_header(
@@ -18,6 +19,7 @@ page_header(
 )
 
 _EMPTY_MARKERS = {"", "—", "None", "none", "null", "Null", "nan", "NaN", "NaT"}
+_FETCH_TYPES = ("RSS", "HTML", "PDF", "Manual")
 
 
 def _jurisdiction_display(row: dict[str, Any]) -> str:
@@ -48,6 +50,188 @@ def _drop_useless_columns(df: pd.DataFrame) -> pd.DataFrame:
         keep.append(col)
     return df[keep] if keep else df
 
+
+def _looks_like_url(value: str) -> bool:
+    text = (value or "").strip()
+    if not (text.startswith("http://") or text.startswith("https://")):
+        return False
+    try:
+        parsed = urlparse(text)
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(parsed.netloc)
+
+
+def _jurisdiction_options() -> list[tuple[str, int]]:
+    """Label → id pairs for the Add Source form (stable demo jurisdictions first)."""
+    by_id: dict[int, str] = {}
+    for jid, name in SHORT_NAMES.items():
+        code = code_for(jid)
+        by_id[int(jid)] = f"{name} ({code})" if code else name
+    try:
+        for row in cached_list_jurisdictions():
+            raw = row.get("jurisdiction_id")
+            try:
+                jid = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if jid in by_id:
+                continue
+            label = label_for(jid, short=True)
+            if not label or label == "Unknown" or str(label).isdigit():
+                raw_name = row.get("name") or row.get("jurisdiction_code") or jid
+                label = str(raw_name).strip().title()
+            by_id[jid] = label
+    except Exception:  # noqa: BLE001 — form still works with built-in labels
+        pass
+    return sorted(((label, jid) for jid, label in by_id.items()), key=lambda t: t[0])
+
+
+def _render_add_source_form() -> None:
+    """Collect a publisher + endpoint; insert when the corpus is writable."""
+    import db as _db
+
+    writable = _db.db_writable()
+    success = st.session_state.get("sources_add_success")
+
+    with st.expander("Add source", expanded=bool(success) or not writable):
+        st.caption(
+            "Register a publisher (Source), then its primary discovery Endpoint "
+            "under that source. Required Source fields are Organization, "
+            "Jurisdiction, and Discovery URL."
+        )
+        if not writable:
+            st.info(
+                "This corpus connection is read-only. You can still fill the form "
+                "to validate inputs; saving requires the writable Azure database."
+            )
+
+        if success:
+            st.success(
+                success.get("message")
+                or "Source saved. Open the discovery URL to confirm the publisher site."
+            )
+            open_url = success.get("discovery_url")
+            if open_url:
+                if hasattr(st, "link_button"):
+                    st.link_button("Open source", open_url, type="primary")
+                else:
+                    st.markdown(f"[Open source]({open_url})")
+            if st.button("Add another source", key="sources_add_another"):
+                st.session_state.pop("sources_add_success", None)
+                st.rerun()
+            return
+
+        juris_opts = _jurisdiction_options()
+        label_to_id = {label: jid for label, jid in juris_opts}
+        labels = [label for label, _ in juris_opts] or ["—"]
+
+        with st.form("add_source_form", clear_on_submit=False):
+            # Parent: Source
+            st.markdown("##### Source")
+            st.caption("Publisher record saved to Sources.")
+            organization = st.text_input(
+                "Organization",
+                placeholder="Publisher or agency name",
+            )
+            jurisdiction_label = st.selectbox(
+                "Jurisdiction",
+                options=labels,
+                index=0,
+            )
+            discovery_url = st.text_input(
+                "Discovery URL",
+                placeholder="https://…",
+                help="Landing or discovery page for this publisher (required).",
+            )
+
+            # Child: Endpoint nested under Source (indented / bordered when available)
+            _gutter, ep_col = st.columns([0.06, 0.94])
+            with ep_col:
+                try:
+                    ep_box = st.container(border=True)
+                except TypeError:
+                    ep_box = st.container()
+                with ep_box:
+                    st.markdown("###### Endpoint (under this Source)")
+                    st.caption(
+                        "Child of the Source above — primary ingest endpoint "
+                        "saved with the publisher."
+                    )
+                    endpoint_name = st.text_input(
+                        "Endpoint name (optional)",
+                        placeholder="Defaults to Organization — discovery",
+                        help="Label for the endpoint that hangs off this source.",
+                    )
+                    fetch_type = st.selectbox(
+                        "Fetch type",
+                        options=list(_FETCH_TYPES),
+                        index=1,
+                        help="How this endpoint should be ingested.",
+                    )
+
+            submitted = st.form_submit_button(
+                "Add source",
+                type="primary",
+                use_container_width=True,
+            )
+
+        if not submitted:
+            return
+
+        jid: Optional[int] = label_to_id.get(jurisdiction_label)
+        if jid is None and juris_opts:
+            jid = juris_opts[0][1]
+
+        # Client-side validation before touching the database.
+        errors: list[str] = []
+        if not (organization or "").strip():
+            errors.append("Organization is required.")
+        if jid is None:
+            errors.append("Jurisdiction is required.")
+        if not (discovery_url or "").strip():
+            errors.append("Discovery URL is required.")
+        elif not _looks_like_url(discovery_url):
+            errors.append("Discovery URL must be a valid http:// or https:// link.")
+        if fetch_type not in _FETCH_TYPES:
+            errors.append("Choose a fetch type: RSS, HTML, PDF, or Manual.")
+
+        if errors:
+            for msg in errors:
+                st.error(msg)
+            return
+
+        result = _db.insert_source_with_endpoint(
+            organization=organization.strip(),
+            jurisdiction_id=int(jid),
+            discovery_url=discovery_url.strip(),
+            fetch_type=fetch_type,
+            endpoint_name=(endpoint_name or "").strip() or None,
+        )
+
+        if result.get("ok"):
+            code = result.get("source_code") or "—"
+            st.session_state["sources_add_success"] = {
+                "message": (
+                    f"Saved **{organization.strip()}** "
+                    f"(code {code}) with an active discovery endpoint."
+                ),
+                "discovery_url": result.get("discovery_url") or discovery_url.strip(),
+            }
+            try:
+                cached_list_sources.clear()
+            except Exception:  # noqa: BLE001
+                pass
+            st.rerun()
+
+        err = result.get("error") or "Could not save this source."
+        if not result.get("writable"):
+            st.warning(err)
+        else:
+            st.error(err)
+
+
+_render_add_source_form()
 
 try:
     with st.spinner("Loading sources…"):
@@ -163,6 +347,8 @@ for r in rows:
     discovery = r.get("discovery_url")
     if discovery in (None, "") or str(discovery).strip() in _EMPTY_MARKERS:
         discovery = None
+    else:
+        discovery = str(discovery).strip()
     rank = r.get("rank")
     if rank is None or (isinstance(rank, float) and pd.isna(rank)):
         rank_disp: Any = None
@@ -174,17 +360,14 @@ for r in rows:
         "Endpoints": r.get("active_endpoints"),
         "MVP": bool(r.get("selected_for_mvp")),
     }
-    # Only include optional fields when they carry real values for this row;
-    # empty-all columns are dropped after the frame is built.
     row_out["Category"] = cat
     row_out["Rank"] = rank_disp
+    # Always keep Discovery URL when present so LinkColumn can show Open.
     row_out["Discovery URL"] = discovery
-    # Keep source_code for handoff only (not shown if we drop — we never add it).
     row_out["_source_code"] = r.get("source_code")
     display.append(row_out)
 
 df = pd.DataFrame(display)
-# Preserve handoff code, then drop empty partner-facing columns.
 handoff_codes = df["_source_code"] if "_source_code" in df.columns else None
 visible = df.drop(columns=["_source_code"], errors="ignore")
 visible = _drop_useless_columns(visible)
@@ -218,9 +401,9 @@ else:
     }
     if "Discovery URL" in visible.columns:
         col_config["Discovery URL"] = st.column_config.LinkColumn(
-            "Discovery URL",
+            "Open",
             display_text="Open",
-            help="Publisher discovery / landing URL",
+            help="Publisher discovery page",
         )
     if "Rank" in visible.columns:
         col_config["Rank"] = st.column_config.NumberColumn("Rank", format="%d")
@@ -241,7 +424,18 @@ else:
     if sel_rows and handoff_codes is not None:
         code = handoff_codes.iloc[sel_rows[0]]
         org = visible.iloc[sel_rows[0]].get("Organization")
+        discovery = None
+        if "Discovery URL" in visible.columns:
+            discovery = visible.iloc[sel_rows[0]].get("Discovery URL")
         st.info(f"Selected **{org}** — open Documents filtered to this publisher.")
-        if st.button("View documents for this source", type="primary"):
-            st.session_state["docs_chart_filter"] = {"source_code": code}
-            st.switch_page("pages/2_Documents.py")
+        actions = st.columns(2 if discovery else 1)
+        with actions[0]:
+            if st.button("View documents for this source", type="primary"):
+                st.session_state["docs_chart_filter"] = {"source_code": code}
+                st.switch_page("pages/2_Documents.py")
+        if discovery and len(actions) > 1:
+            with actions[1]:
+                if hasattr(st, "link_button"):
+                    st.link_button("Open source", str(discovery))
+                else:
+                    st.markdown(f"[Open source]({discovery})")
