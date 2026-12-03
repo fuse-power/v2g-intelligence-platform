@@ -1088,24 +1088,37 @@ def inject_css() -> None:
             font-size: var(--v2g-size-chip);
             font-family: var(--v2g-font-mono);
           }}
+          /* Ask answers — chatbot-readable Inter, left-aligned (never justified).
+             WCAG / MITRE chatbot playbooks: ragged-right, ~45–75ch, ~1.5+ leading. */
           .v2g-answer,
           .v2g-answer * {{
             font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
           }}
           .v2g-answer {{
-            max-width: 72ch;
+            max-width: 68ch;
             color: var(--v2g-text);
-            font-size: var(--v2g-size-answer);
-            line-height: 1.65;
-            margin: 0.35rem 0 0.85rem 0;
+            font-size: 1rem;
+            line-height: 1.6;
+            margin: 0.2rem 0 0.55rem 0;
             font-weight: 400;
-            letter-spacing: 0.005em;
+            letter-spacing: 0.01em;
+            text-align: left;
+            text-wrap: pretty;
+            hyphens: none;
+            word-break: normal;
+            overflow-wrap: break-word;
           }}
           .v2g-answer p,
           .v2g-answer li,
           .v2g-answer ul,
           .v2g-answer ol {{
-            margin: 0 0 0.65rem 0;
+            margin: 0 0 0.75rem 0;
+            text-align: left;
+          }}
+          .v2g-answer p:last-child,
+          .v2g-answer ul:last-child,
+          .v2g-answer ol:last-child {{
+            margin-bottom: 0;
           }}
           .v2g-answer h1,
           .v2g-answer h2,
@@ -1114,17 +1127,31 @@ def inject_css() -> None:
           .v2g-answer h5,
           .v2g-answer h6 {{
             font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
-            font-weight: 650;
+            font-weight: 600;
             letter-spacing: -0.01em;
+            text-align: left;
           }}
           .v2g-answer strong {{
-            font-weight: 650;
+            font-weight: 600;
           }}
           .v2g-answer code,
           .v2g-answer pre,
           .v2g-answer kbd {{
             font-family: var(--v2g-font-mono) !important;
             font-size: 0.92em;
+          }}
+          /* Quiet classification caption under the answer (reference: same face, muted). */
+          .v2g-answer-match {{
+            max-width: 68ch;
+            margin: 0.15rem 0 0.85rem 0;
+            padding: 0;
+            color: {SLATE_700};
+            font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+            font-size: 0.9375rem;
+            font-weight: 400;
+            line-height: 1.5;
+            letter-spacing: 0.01em;
+            text-align: left;
           }}
 
           .v2g-source-row {{
@@ -1299,9 +1326,23 @@ def inject_css() -> None:
           [data-testid="stChatMessage"] span,
           [data-testid="stChatMessage"] .stMarkdown,
           [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {{
-            font-size: 15.5px !important;
-            line-height: 1.65 !important;
+            font-size: 16px !important;
+            line-height: 1.6 !important;
             color: var(--v2g-text) !important;
+            text-align: left !important;
+          }}
+          [data-testid="stChatMessage"] .v2g-answer,
+          [data-testid="stChatMessage"] .v2g-answer p,
+          [data-testid="stChatMessage"] .v2g-answer li {{
+            font-size: 16px !important;
+            line-height: 1.6 !important;
+            text-align: left !important;
+          }}
+          [data-testid="stChatMessage"] .v2g-answer-match {{
+            font-size: 0.9375rem !important;
+            line-height: 1.5 !important;
+            color: {SLATE_700} !important;
+            text-align: left !important;
           }}
           [data-testid="stChatMessage"] code,
           [data-testid="stChatMessage"] pre {{
