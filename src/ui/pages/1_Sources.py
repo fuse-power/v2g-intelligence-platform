@@ -377,54 +377,25 @@ juris_opts = sorted(
         if _jurisdiction_display(r) not in {"—", "Unknown"}
     }
 )
-cat_vals = []
-for r in rows:
-    raw = r.get("source_category_name")
-    if raw not in (None, "") and str(raw).strip() not in _EMPTY_MARKERS:
-        cat_vals.append(str(raw).strip().title())
-cat_opts = sorted(set(cat_vals))
 
-f1, f2 = st.columns(2)
-with f1:
-    if hasattr(st, "pills") and juris_opts:
-        juris_sel = st.pills(
-            "Jurisdiction",
-            options=["All"] + juris_opts,
-            selection_mode="multi",
-            default=["All"],
-            key="sources_juris_pills",
-            help="Filter publishers by jurisdiction.",
-        )
-    else:
-        juris_sel = st.multiselect(
-            "Jurisdiction",
-            options=juris_opts,
-            default=[],
-            key="sources_juris_ms",
-        )
-with f2:
-    if cat_opts:
-        if hasattr(st, "pills"):
-            cat_sel = st.pills(
-                "Publisher category (site type)",
-                options=["All"] + cat_opts,
-                selection_mode="multi",
-                default=["All"],
-                key="sources_cat_pills",
-                help="Fuse starter site-type for the publisher — not content categories.",
-            )
-        else:
-            cat_sel = st.multiselect(
-                "Publisher category (site type)",
-                options=cat_opts,
-                default=[],
-                key="sources_cat_ms",
-                help="Fuse starter site-type for the publisher — not content categories.",
-            )
-    else:
-        cat_sel = None
+if hasattr(st, "pills") and juris_opts:
+    juris_sel = st.pills(
+        "Jurisdiction",
+        options=["All"] + juris_opts,
+        selection_mode="multi",
+        default=["All"],
+        key="sources_juris_pills",
+        help="Filter publishers by jurisdiction.",
+    )
+else:
+    juris_sel = st.multiselect(
+        "Jurisdiction",
+        options=juris_opts,
+        default=[],
+        key="sources_juris_ms",
+    )
 
-# Content labels (config on disk) — distinct from publisher site-type.
+# Content labels (config on disk) — filter publishers with ≥1 labeled document.
 _isaac_cats = _isaac_category_options()
 _isaac_tags = _isaac_tag_options()
 _cat_disp_map = _isaac_display_map(_isaac_cats)
@@ -436,8 +407,8 @@ content_tag_codes: Optional[list[str]] = None
 
 if _cat_disp or _tag_disp:
     st.caption(
-        "Content category filters publishers that have at least one "
-        "labeled document. Separate from Publisher category (site type)."
+        "Content category / Content tags filter publishers that have at least one "
+        "labeled document."
     )
     ic1, ic2 = st.columns(2)
     with ic1:
@@ -507,7 +478,6 @@ def _active_multi(sel: Any, all_opts: list[str]) -> set[str] | None:
 
 
 juris_filter = _active_multi(juris_sel, juris_opts)
-cat_filter = _active_multi(cat_sel, cat_opts)
 
 display = []
 for r in rows:
@@ -519,8 +489,6 @@ for r in rows:
         else "—"
     )
     if juris_filter and juris not in juris_filter:
-        continue
-    if cat_filter and cat not in cat_filter:
         continue
     code = r.get("source_code")
     if isaac_source_codes is not None and str(code or "") not in isaac_source_codes:
