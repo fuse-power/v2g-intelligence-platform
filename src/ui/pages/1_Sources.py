@@ -96,8 +96,9 @@ def _render_add_source_form() -> None:
 
     with st.expander("Add source", expanded=bool(success) or not writable):
         st.caption(
-            "Register a publisher and its primary discovery endpoint. "
-            "Required fields are Organization, Jurisdiction, and Discovery URL."
+            "Register a publisher (Source), then its primary discovery Endpoint "
+            "under that source. Required Source fields are Organization, "
+            "Jurisdiction, and Discovery URL."
         )
         if not writable:
             st.info(
@@ -126,6 +127,9 @@ def _render_add_source_form() -> None:
         labels = [label for label, _ in juris_opts] or ["—"]
 
         with st.form("add_source_form", clear_on_submit=False):
+            # Parent: Source
+            st.markdown("##### Source")
+            st.caption("Publisher record saved to Sources.")
             organization = st.text_input(
                 "Organization",
                 placeholder="Publisher or agency name",
@@ -140,16 +144,32 @@ def _render_add_source_form() -> None:
                 placeholder="https://…",
                 help="Landing or discovery page for this publisher (required).",
             )
-            endpoint_name = st.text_input(
-                "Endpoint name (optional)",
-                placeholder="Defaults to Organization — discovery",
-            )
-            fetch_type = st.selectbox(
-                "Fetch type",
-                options=list(_FETCH_TYPES),
-                index=1,
-                help="How this endpoint should be ingested.",
-            )
+
+            # Child: Endpoint nested under Source (indented / bordered when available)
+            _gutter, ep_col = st.columns([0.06, 0.94])
+            with ep_col:
+                try:
+                    ep_box = st.container(border=True)
+                except TypeError:
+                    ep_box = st.container()
+                with ep_box:
+                    st.markdown("###### Endpoint (under this Source)")
+                    st.caption(
+                        "Child of the Source above — primary ingest endpoint "
+                        "saved with the publisher."
+                    )
+                    endpoint_name = st.text_input(
+                        "Endpoint name (optional)",
+                        placeholder="Defaults to Organization — discovery",
+                        help="Label for the endpoint that hangs off this source.",
+                    )
+                    fetch_type = st.selectbox(
+                        "Fetch type",
+                        options=list(_FETCH_TYPES),
+                        index=1,
+                        help="How this endpoint should be ingested.",
+                    )
+
             submitted = st.form_submit_button(
                 "Add source",
                 type="primary",
