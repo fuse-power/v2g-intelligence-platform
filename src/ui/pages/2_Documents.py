@@ -421,7 +421,7 @@ if _prev_fp != _zip_fp:
 with st.expander("Admin", expanded=False):
     st.caption(
         "Download stored files for the documents matching the filters above. "
-        "Missing Blob or local files are skipped and counted in the result."
+        "Documents without a stored file are skipped quietly."
     )
     if st.button(
         "Download all documents",
@@ -456,4 +456,5 @@ with st.expander("Admin", expanded=False):
                 use_container_width=True,
             )
         else:
-            st.warning(success_message(bundle))
+            # Soft empty state — not a yellow Admin failure banner.
+            st.info(success_message(bundle))

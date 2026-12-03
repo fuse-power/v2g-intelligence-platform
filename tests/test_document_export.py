@@ -91,7 +91,8 @@ class DocumentExportTests(unittest.TestCase):
 
             message = success_message(result)
             self.assertIn("1 file", message)
-            self.assertIn("Skipped 2", message)
+            self.assertIn("do not have stored files", message)
+            self.assertNotIn("Skipped 2", message)
 
     def test_build_zip_all_missing_message(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -107,7 +108,10 @@ class DocumentExportTests(unittest.TestCase):
             self.assertFalse(result.ready)
             self.assertEqual(result.included, 0)
             self.assertEqual(result.skipped, 1)
-            self.assertIn("No files were available", success_message(result))
+            message = success_message(result)
+            self.assertIn("No stored files are available", message)
+            self.assertNotIn("had a missing", message)
+            self.assertNotIn("417", message)
 
     def test_resolve_downloads_azure_blob(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
