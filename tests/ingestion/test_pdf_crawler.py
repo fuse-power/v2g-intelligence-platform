@@ -120,9 +120,10 @@ class PdfCrawlerTests(unittest.TestCase):
         pdf_response = Mock()
         pdf_response.content = b"%PDF-1.7 test"
         get.side_effect = [page, pdf_response, pdf_response]
-        extract.return_value = ExtractedPdf(
-            "PDF Title", "Extracted PDF text", "2026-08-12", None
-        )
+        extract.side_effect = [
+            ExtractedPdf("PDF Title One", "Extracted PDF text one", "2026-08-12", None),
+            ExtractedPdf("PDF Title Two", "Extracted PDF text two", "2026-08-12", None),
+        ]
         upload.side_effect = lambda files: {
             path: f"pdfs/{name}" for path, name in files
         }
@@ -161,8 +162,8 @@ class PdfCrawlerTests(unittest.TestCase):
         self.assertEqual(
             set(paths),
             {
-                "pdfs/PDF-crawl/a.pdf",
-                "pdfs/PDF-crawl/CAISO-export-comments.pdf",
+                "pdfs/PDF-crawl/a_v1.pdf",
+                "pdfs/PDF-crawl/CAISO-export-comments_v1.pdf",
             },
         )
         status = self.connection.execute(
@@ -256,7 +257,10 @@ class PdfCrawlerTests(unittest.TestCase):
         pdf_response = Mock()
         pdf_response.content = b"%PDF-1.7 test"
         get.side_effect = [page, pdf_response, pdf_response]
-        extract.return_value = ExtractedPdf("BC report", "text", None, None)
+        extract.side_effect = [
+            ExtractedPdf("BC report one", "text one", None, None),
+            ExtractedPdf("BC report two", "text two", None, None),
+        ]
         upload.side_effect = lambda files: {
             path: f"pdfs/{name}" for path, name in files
         }

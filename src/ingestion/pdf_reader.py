@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Callable, Sequence
 from contextlib import closing
@@ -10,9 +11,10 @@ from pathlib import Path
 from pypdf import PdfReader
 
 from ..database.connection import DatabaseConnection
-from ..database.document_repository import store_document_version
+from ..database.document_repository import plan_document_version, store_document_version
 from .document import Document
 from .pdf_blob_uploader import upload_pdf_blobs
+from .pdf_ocr import extract_pdf_ocr_text
 
 
 _DATE_PATTERNS = (
@@ -106,9 +108,23 @@ def extract_pdf(
 
     reader = PdfReader(path)
     page_text = [(page.extract_text() or "") for page in reader.pages]
+    try:
+        ocr_page_text = extract_pdf_ocr_text(path)
+    except RuntimeError as error:
+        ocr_page_text = []
+        if not any(text.strip() for text in page_text):
+            raise ValueError(f"No selectable text found in {path.name}; OCR unavailable: {error}") from error
+    page_text = [
+        "\n\n".join(part for part in (text.strip(), ocr_text.strip()) if part)
+        for text, ocr_text in zip(
+            page_text,
+            ocr_page_text if len(ocr_page_text) == len(page_text) else [""] * len(page_text),
+            strict=True,
+        )
+    ]
     content = "\n\n".join(text.strip() for text in page_text if text.strip()).strip()
     if not content:
-        raise ValueError(f"No selectable text found in {path.name}; OCR is required.")
+        raise ValueError(f"No selectable text or OCR text found in {path.name}.")
 
     first_page = page_text[0] if page_text else ""
     title = _first_page_title(
@@ -118,9 +134,13 @@ def extract_pdf(
         path.name,
     )
     published_date = _first_date(first_page)
-    metadata_date = reader.metadata.creation_date if reader.metadata else None
-    if published_date is None and isinstance(metadata_date, datetime):
-        published_date = metadata_date.date().isoformat()
+    if published_date is None and reader.metadata:
+        try:
+            metadata_date = reader.metadata.creation_date
+        except (TypeError, ValueError):
+            metadata_date = None
+        if isinstance(metadata_date, datetime):
+            published_date = metadata_date.date().isoformat()
     if published_date is None:
         published_date = webpage_published_date
     effective_match = _EFFECTIVE_LABEL.search(first_page)
@@ -146,6 +166,13 @@ def _blob_name(endpoint_name: str, filename: str) -> str:
     if not endpoint_folder or not safe_filename:
         raise ValueError("Endpoint name and PDF filename must be non-empty.")
     return f"{endpoint_folder}/{safe_filename}"
+
+
+def _versioned_blob_name(endpoint_name: str, filename: str, version: int) -> str:
+    blob_name = _blob_name(endpoint_name, filename)
+    folder, safe_filename = blob_name.rsplit("/", 1)
+    pdf_name = Path(safe_filename)
+    return f"{folder}/{pdf_name.stem}_v{version}{pdf_name.suffix}"
 
 
 def _record_endpoint_status(
@@ -307,7 +334,6 @@ def ingest_pdf_directory(
             FROM SourceEndpoints AS e
             JOIN Sources AS s ON s.SourceId = e.SourceId
             WHERE e.EndpointId = ?
-              AND e.IngestionMethod = 'manual_upload'
               AND e.ContentType = 'pdf'
               AND e.IsActive = 1
             """,
@@ -331,6 +357,8 @@ def ingest_pdf_directory(
     documents: list[tuple[int, Document, str, str, str | None]] = []
     try:
         uploads: list[tuple[Path, str]] = []
+        seen_content: dict[str, set[str]] = {}
+        batch_versions: dict[str, int] = {}
         for pdf_path in pdf_paths:
             canonical_url = pdf_path.resolve().as_uri()
             extracted = extract_pdf(pdf_path)
@@ -343,17 +371,39 @@ def ingest_pdf_directory(
                 effective_date=extracted.effective_date,
                 document_type="policy",
             )
+            normalized_title = " ".join(document.title.split()).casefold()
+            content_hash = hashlib.sha256(document.content.encode("utf-8")).hexdigest()
+            if content_hash in seen_content.setdefault(normalized_title, set()):
+                continue
+            seen_content[normalized_title].add(content_hash)
+            with closing(connection_factory()) as planning_connection:
+                plan, planned_version = plan_document_version(
+                    planning_connection, endpoint_id, document, pdf_path.name
+                )
+            if plan == "duplicate":
+                continue
+            if planned_version is None:
+                raise RuntimeError("A new document or version must have a version number.")
+            version = max(planned_version, batch_versions.get(normalized_title, 0) + 1)
+            batch_versions[normalized_title] = version
+            if version is None:
+                raise RuntimeError("A new document or version must have a version number.")
             note_parts = []
             if extracted.published_date is None:
                 note_parts.append("Publication date was not found in the PDF.")
             if extracted.effective_date is None:
                 note_parts.append("No explicit effective date was found in the PDF.")
-            uploads.append((pdf_path, _blob_name(str(endpoint[0]), pdf_path.name)))
+            uploads.append(
+                (
+                    pdf_path,
+                    _versioned_blob_name(str(endpoint[0]), pdf_path.name, version),
+                )
+            )
             documents.append(
                 (endpoint_id, document, retrieved_at, "", " ".join(note_parts) or None)
             )
 
-        blob_paths = upload_pdf_blobs(uploads)
+        blob_paths = upload_pdf_blobs(uploads) if uploads else {}
         documents = [
             (ep_id, document, timestamp, blob_paths[path], notes)
             for (ep_id, document, timestamp, _, notes), (path, _) in zip(

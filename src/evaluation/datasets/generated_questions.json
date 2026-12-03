@@ -1,0 +1,1620 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-29T22:57:58.303320+00:00",
+  "generation_model": "gpt-5.2",
+  "review_status": "pending_review",
+  "verified": false,
+  "review_notice": "LLM-generated draft only. Review and verify every question and all expected documents before evaluation.",
+  "questions": [
+    {
+      "question_id": "Q001",
+      "category": "rss",
+      "question": "As of 2026-06-23, by what year is electricity demand in Canada expected to double?",
+      "reference_answer": "By 2050.",
+      "requested_date": "2026-06-23",
+      "relevant_documents": [
+        {
+          "document_id": 214,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q002",
+      "category": "rss",
+      "question": "What amount of federal financial support and investments was included in the announced package to expand clean electricity generation and transmission in Labrador?",
+      "reference_answer": "Up to $10 billion.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 260,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q003",
+      "category": "rss",
+      "question": "What did Minister Jill McKnight tour in Burnaby to highlight safety, environmental and marine protection, and operational excellence for Canadian energy exports?",
+      "reference_answer": "The Westridge Marine Terminal.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 284,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q004",
+      "category": "rss",
+      "question": "What percentage of Canada’s bilateral merchandise trade comes from G20 countries?",
+      "reference_answer": "Over 90 percent.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 281,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q005",
+      "category": "rss",
+      "question": "What is the Canadian Digital Core Library (CDCL) described as being created to facilitate access to?",
+      "reference_answer": "Digitized drill core data from across the country.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 223,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q006",
+      "category": "manual_pdf",
+      "question": "what does the acronym \"DCFC\" stand for in the Standard Review Projects Report?",
+      "reference_answer": "Direct current fast charger.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 430,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q007",
+      "category": "manual_pdf",
+      "question": "what are the estimated costs for grid upgrades to support electrification by 2030, 2035, and 2040?",
+      "reference_answer": "$5 billion by 2030, $14 billion by 2035, and $25 billion by 2040.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 414,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q008",
+      "category": "manual_pdf",
+      "question": "In PG&E’s \"Draft Electrification Impact Study Part 2,\" what is stated as Key Finding 2 regarding distribution electrification investments through 2040?",
+      "reference_answer": "Electrification requires between $23 billion and $31 billion of distribution electrification investments through 2040.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 428,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q009",
+      "category": "manual_pdf",
+      "question": "In \"The State of Managed Charging in 2024:\" which three organizations are acknowledged as teaming partners who made the report possible?",
+      "reference_answer": "EnergyHub, WeaveGrid, and Toyota Motor North America.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 429,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q010",
+      "category": "manual_pdf",
+      "question": "When was the \"Final Report of the California Joint Agencies Vehicle-Grid Integration Working Group\" issued?",
+      "reference_answer": "June 30, 2020.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 424,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q011",
+      "category": "crawl_html",
+      "question": "Which two electric vehicle rate plans are listed for residential customers?",
+      "reference_answer": "Home Charging EV2-A and Electric Vehicle Rate Plan EV-B.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 339,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q012",
+      "category": "crawl_html",
+      "question": "Who was the speaker for the introduction at the International OpenADR Symposium in 2019, and where was the event held?",
+      "reference_answer": "Rolf Bienert was the speaker for the introduction at the 2019 International OpenADR Symposium, held in San Francisco, California.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 405,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q013",
+      "category": "crawl_html",
+      "question": "What is the status of Task 38 (Marine Applications (e-ships))?",
+      "reference_answer": "Ongoing.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 380,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q014",
+      "category": "crawl_html",
+      "question": "According to the EV Fleet program page, what is the per vehicle incentive cap for transit buses and Class 8 vehicles?",
+      "reference_answer": "$9,000 per vehicle.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 337,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q015",
+      "category": "crawl_html",
+      "question": "What does the liaison agreement say the Matter smart home protocol handles?",
+      "reference_answer": "In-home communication between appliances and an energy gateway.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 406,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q016",
+      "category": "crawl_pdf",
+      "question": "As of 2026-11-06, what does the testimony state is the purpose of Zach Woogen’s testimony regarding Southern California Edison’s proposal?",
+      "reference_answer": "To respond to SCE’s proposal for a dynamic rate compliant with the CEC Load Management Standards, detailing EV customers’ potential for grid support and options for SCE to enhance its proposal to unlock EV grid value.",
+      "requested_date": "2026-11-06",
+      "relevant_documents": [
+        {
+          "document_id": 72,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q017",
+      "category": "crawl_pdf",
+      "question": "In the OpenADR 2.0 Certification Policy, what are the minimum supported security level and minimum supported transport protocol listed under required information for certification?",
+      "reference_answer": "Minimum Standard security; minimum Simple HTTP transport protocol.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 299,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q018",
+      "category": "crawl_pdf",
+      "question": "In the EcoPort / CTA-2045 Certification Policy, which appliance type is identified as the first required to have an SGD interface?",
+      "reference_answer": "Heat pump water heaters (HPWH).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 300,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q019",
+      "category": "crawl_pdf",
+      "question": "According to the comments on the CEC bidirectional charging roadmap, what interconnection application fee do the three large investor-owned utilities impose to apply to interconnect bidirectional EV charging systems?",
+      "reference_answer": "$800.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 58,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q020",
+      "category": "crawl_pdf",
+      "question": "In VGIC’s response to PG&E Advice Letter 7822-E, how many customers did the EV Charge Manager Program enroll, and what percentage of transformers at risk of exceeding 100% capacity saw peak load lowered due to optimization?",
+      "reference_answer": "Approximately 6,500 customers; 89% of transformers at risk.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 70,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q021",
+      "category": "rss",
+      "question": "As of 2026-05-19, which part of the country is highlighted in connection with the planned mine redevelopment?",
+      "reference_answer": "Canada’s North.",
+      "requested_date": "2026-05-19",
+      "relevant_documents": [
+        {
+          "document_id": 185,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q022",
+      "category": "rss",
+      "question": "What qualities should the country's power supply have to benefit both residents and businesses?",
+      "reference_answer": "A reliable, affordable and clean electricity system.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 288,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q023",
+      "category": "rss",
+      "question": "Who did Canada’s Minister of Energy and Natural Resources meet with in the UAE discussions described?",
+      "reference_answer": "H.E. Sultan Ahmed Al Jaber, UAE Minister of Industry and Technology and CEO of ADNOC.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 85,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q024",
+      "category": "rss",
+      "question": "From what dates did Corey Hogan travel to China for the APEC Energy Ministers’ Meeting trip mentioned?",
+      "reference_answer": "September 8 to 11, 2026.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 278,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q025",
+      "category": "rss",
+      "question": "What agreement is referenced as representing the largest clean energy investment in North American history?",
+      "reference_answer": "The new Churchill Falls agreement.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 292,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q026",
+      "category": "rss",
+      "question": "What area of cooperation did the Canadian and Polish ministers discuss as part of the Canada–Poland Strategic Partnership?",
+      "reference_answer": "Cooperation on nuclear and clean energy.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 100,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q027",
+      "category": "rss",
+      "question": "Where is the McIlvenna Bay copper-zinc mine located?",
+      "reference_answer": "In Saskatchewan’s Flin Flon Greenstone Belt.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 270,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q028",
+      "category": "rss",
+      "question": "Where is the Major Projects Office headquartered, according to the keynote address excerpt?",
+      "reference_answer": "Calgary.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 99,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q029",
+      "category": "rss",
+      "question": "Approximately how many electric vehicles per year could the Delta, British Columbia lithium refining facility produce enough battery-grade lithium for?",
+      "reference_answer": "Approximately 25,000 electric vehicles per year.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 156,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q030",
+      "category": "rss",
+      "question": "Which three provincial premiers signed the Memorandum of Understanding to advance Maritime Regional Electricity Co-operation and System Integration?",
+      "reference_answer": "The Premiers of New Brunswick, Nova Scotia and Prince Edward Island.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 249,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q031",
+      "category": "manual_pdf",
+      "question": "Which automakers supplied the vehicles used for the power-flow research?",
+      "reference_answer": "Fiat Chrysler Automobiles and Honda Motor.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 418,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q032",
+      "category": "manual_pdf",
+      "question": "What is the deliverable number listed for the technical report?",
+      "reference_answer": "3002014771.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 415,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q033",
+      "category": "manual_pdf",
+      "question": "According to the report, what peak load reduction and annual avoidable electric system cost savings are shown for 2050 from load management tools?",
+      "reference_answer": "13.8 GW and $4.8 bn/yr saved.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 421,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q034",
+      "category": "manual_pdf",
+      "question": "What decision (D.) number is cited as requiring submission of Southern California Edison’s Electrification Impacts Study Part 2 draft report?",
+      "reference_answer": "D.24-10-030.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 416,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q035",
+      "category": "manual_pdf",
+      "question": "In the table comparing current conditions to 2040, what is the stated number of electric vehicles in 2040?",
+      "reference_answer": "6.4 million.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 427,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q036",
+      "category": "manual_pdf",
+      "question": "What date did the Commission’s Executive Director set as the new deadline for utilities to file a draft Study?",
+      "reference_answer": "October 31, 2025.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 417,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q037",
+      "category": "manual_pdf",
+      "question": "Under the stated favorable conditions, what is the maximum profit per vehicle per year that V2G can yield, and what is the break-even time mentioned for charger and installation costs?",
+      "reference_answer": "Up to $1,181 per vehicle per year with a 4.5 year break-even time.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 413,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q038",
+      "category": "manual_pdf",
+      "question": "What are the maximum values reported for the monetary value of smart charging and for vehicle-to-grid, each expressed per vehicle-year?",
+      "reference_answer": "$87 per vehicle-year (smart charging) and $2,850 per vehicle-year (vehicle-to-grid).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 412,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q039",
+      "category": "manual_pdf",
+      "question": "In the systemwide analysis for SCE, what annual cost to the utility per EV is shown for unmanaged charging?",
+      "reference_answer": "$984 per EV per year.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 433,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q040",
+      "category": "manual_pdf",
+      "question": "By 2045, what percentage of feeders in California are found to need capacity upgrades, and what total upgrade capacity is reported?",
+      "reference_answer": "67% of feeders and 25 GW of upgrades.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 426,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q041",
+      "category": "crawl_html",
+      "question": "Could someone living in a standalone home receive support for the charging-station installation?",
+      "reference_answer": "No. Single-family residences are not eligible.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 336,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q042",
+      "category": "crawl_html",
+      "question": "What is the name of the Deputy Minister to the Premier who is also Cabinet Secretary and Head of the Public Service?",
+      "reference_answer": "Shannon Salter.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 330,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q043",
+      "category": "crawl_html",
+      "question": "On what date was the global liaison agreement between DLMS UA and the OpenADR Alliance announced?",
+      "reference_answer": "April 14, 2026.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 407,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q044",
+      "category": "crawl_html",
+      "question": "Which CSA Group report is described as covering highlights from the 2023/2024 fiscal year?",
+      "reference_answer": "CSA Group’s Annual Report.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 346,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q045",
+      "category": "crawl_html",
+      "question": "Which car manufacturing plant closure in early 2025 is described as affecting around 3,000 employees in Belgium?",
+      "reference_answer": "The Audi Brussels plant.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 382,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q046",
+      "category": "crawl_html",
+      "question": "Which clean vehicle incentive change is said to have happened after September 30, 2025 in the United States?",
+      "reference_answer": "Clean vehicle tax credits expired after September 30, 2025.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 399,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q047",
+      "category": "crawl_html",
+      "question": "What is the stated purpose of the Climate Solutions Council?",
+      "reference_answer": "To provide strategic advice to government on climate action and clean economic growth.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 323,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q048",
+      "category": "crawl_html",
+      "question": "How many years of networking and software fees will PG&E pay for eligible sites in the Multifamily Housing and Small Business EV Charger Program?",
+      "reference_answer": "Two years.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 340,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q049",
+      "category": "crawl_html",
+      "question": "In February 2026, what amount is listed for the 5-year EV Affordability Program under Canada’s Auto Strategy?",
+      "reference_answer": "CAD 2.3 billion.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 383,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q050",
+      "category": "crawl_html",
+      "question": "As of December 2025, how many charging points in Germany are listed in the Bundesnetzagentur’s recorded inventory?",
+      "reference_answer": "188,340 charging points.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 389,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q051",
+      "category": "crawl_pdf",
+      "question": "As of 2026-11-06, when flexible energy use is maximized, by how much might the grid's busiest period of demand decline?",
+      "reference_answer": "193 MW",
+      "requested_date": "2026-11-06",
+      "relevant_documents": [
+        {
+          "document_id": 69,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q052",
+      "category": "crawl_pdf",
+      "question": "What is the name of the metric proposed to convert V2X energy discharged into an equivalent distance-based measure for battery durability and warranty accounting?",
+      "reference_answer": "Virtual miles",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 56,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q053",
+      "category": "crawl_pdf",
+      "question": "According to the certification procedure, which OCPP versions does this 3.x.x certification procedure describe certification for?",
+      "reference_answer": "OCPP 1.6 and OCPP 2.0.1",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 301,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q054",
+      "category": "crawl_pdf",
+      "question": "What rebate amount does SCE’s bidirectional charging equipment incentive proposal include, and what cost basis is stated for that amount?",
+      "reference_answer": "An $800 rebate, based on the cost of the Rule 21 interconnection application fee.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 67,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q055",
+      "category": "crawl_pdf",
+      "question": "What two bridge years does VGIC say Commission Staff proposes to allow for demand response bridge funding?",
+      "reference_answer": "2028 and 2029",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 64,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q056",
+      "category": "crawl_pdf",
+      "question": "In the proposed interim fee table, what fee is recommended for Group A residential projects less than or equal to 15 kW?",
+      "reference_answer": "$200",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 434,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q057",
+      "category": "crawl_pdf",
+      "question": "What application deficiency rate does SDG&E report for approved non-NEM/NBT projects (2024–2025) in the reply comments?",
+      "reference_answer": "91.4%",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 53,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q058",
+      "category": "crawl_pdf",
+      "question": "Which three contingency reliability resources/programs does VGIC cite as being at risk of being lost over the next several years?",
+      "reference_answer": "Potential sunset of DSGS; sunset of once-through-cooling plants in California’s Strategic Reliability Reserve; and potential DSGS sunset in IOU territory.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 61,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q059",
+      "category": "crawl_pdf",
+      "question": "What statewide distribution system upgrade cost figure (by 2035) is cited as a potential ratepayer exposure in the flexible service connections reply comments?",
+      "reference_answer": "Up to $50 billion",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 54,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q060",
+      "category": "crawl_pdf",
+      "question": "What two modifications does VGIC recommend to the Proposed Decision regarding ELRP Group A.5?",
+      "reference_answer": "Retain the 30-hour annual minimum dispatch requirement for Group A.5; and direct utilities to address Group A.5 submetering barriers via the Tier 3 advice letter process.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 52,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q061",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "How do the Labrador clean electricity package and the Canadian Digital Core Library each support critical minerals development, and what specific mechanisms does each initiative use?",
+      "reference_answer": "The Labrador clean electricity package includes upgrades and new hydro and transmission plus enabling infrastructure needed to support critical minerals development in the Labrador Trough, including a federal financing guarantee for the Gull Island project (Doc 260 v1). The Canadian Digital Core Library supports critical minerals development by providing a national platform to access digitized drill core data, which helps identify strategic new mining projects and assess mineral deposit potential for supply chains tied to national defence, advanced manufacturing and the energy transition (Doc 223 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 260,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 223,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q062",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "What rationale is given for expanding clean electricity in Canada’s North, and how does the Hope Bay Project exemplify why northern economic development and security are emphasized?",
+      "reference_answer": "Canada’s forthcoming National Electricity Strategy highlights that electricity demand is expected to double by 2050 and that northern and remote utility rates are six- to ten-times higher than the national average, motivating work with territorial and Indigenous partners for reliable, affordable electricity in the North tied to domestic economic and security interests (Doc 214 v1). The Hope Bay Project is described as strategically important for Canada, involving over $2 billion in investment approval and projected to increase exports by $2.6 billion annually while supporting close to 2,000 jobs and providing significant economic benefits to Indigenous partners, illustrating the scale and strategic value of northern development (Doc 185 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 214,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 185,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q063",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "How do Canada’s engagement at the APEC Energy Ministers’ Meeting and the G20 Energy Abundance Ministerial Meeting reflect a trade and partnership strategy in energy, and what distinct trade-related facts are provided for each forum?",
+      "reference_answer": "At APEC, Canada’s political representation for the first time in more than 10 years is presented as part of a renewed focus on strengthening trade, investment and energy partnerships across the Asia-Pacific region (Doc 278 v1). At the G20 meeting, Canada emphasized energy security, affordability, investment and innovation while reinforcing Canada as a reliable supplier, and the release underscores the G20’s trade relevance: over 90% of Canada’s bilateral merchandise trade comes from G20 countries and nine of Canada’s top ten trading partners are G20 members (Doc 281 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 278,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 281,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q064",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "Combine the G20 and Westridge Marine Terminal documents to explain how Canada links being a ‘reliable global energy supplier’ with infrastructure practices, and name the specific operational or protection priorities highlighted.",
+      "reference_answer": "Canada’s G20 participation frames the country as a reliable and trusted global energy supplier while discussing energy security, affordability, investment and innovation with other ministers (Doc 281 v1). The Westridge Marine Terminal is presented as a critical gateway for Canadian energy exports and a best-in-class example of building major energy infrastructure responsibly, emphasizing safety, environmental and marine protection, and operational excellence (Doc 284 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 281,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 284,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q065",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "What shared objective around reliable, affordable electricity is expressed in both the National Electricity Strategy framing and the New Brunswick clean energy investment framing, and how does each document justify that objective?",
+      "reference_answer": "Both emphasize that a reliable and affordable electricity system is central to Canada’s future: the National Electricity Strategy framing notes demand is expected to double by 2050 and stresses supporting reliable, affordable electricity (including in the North) to secure domestic economic and security interests (Doc 214 v1). The New Brunswick clean energy investment framing argues that reliable, affordable and clean electricity keeps families’ bills affordable, makes businesses more competitive, and supports a prosperous, secure and sustainable economy amid global instability and climate change (Doc 288 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 214,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 288,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q066",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "Using the Labrador clean electricity announcement and the Wind West document, explain how the federal government frames Atlantic Canada’s clean energy potential, and identify the specific Labrador projects cited as part of that framing.",
+      "reference_answer": "Wind West is positioned as part of a broader federal commitment to unlocking Atlantic Canada’s potential as a clean energy superpower and explicitly links this to the ‘historic new Churchill Falls agreement’ described as the largest clean energy investment in North American history (Doc 292 v1). The Labrador announcement details that package as up to $10 billion in federal support to expand clean electricity generation and transmission through upgrades to Churchill Falls, development of the Gull Island hydroelectric project, and enabling infrastructure to support critical minerals development in the Labrador Trough, including a federal guarantee for financing Gull Island (Doc 260 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 292,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 260,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q067",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "How do the Hope Bay Mine and McIlvenna Bay mine announcements each describe partnerships with Indigenous organizations or partners, and what non-overlapping economic or strategic outcomes are emphasized for each project?",
+      "reference_answer": "Hope Bay highlights significant economic benefits to Indigenous organizations and partners, specifically including the Kitikmeot Inuit Association, alongside projections of $2.6 billion in annual export increases and close to 2,000 jobs (Doc 185 v1). McIlvenna Bay is described as being developed in close partnership with Indigenous partners and as strengthening economic prosperity, supply chain security and industrial strength by supplying minerals essential to clean energy technology, advanced manufacturing and national security (Doc 270 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 185,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 270,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q068",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "What do the Poland and UAE bilateral meeting readouts suggest about Canada’s approach to international energy collaboration, and what distinct collaboration focus is stated for each partner country?",
+      "reference_answer": "With Poland, Canada frames collaboration around nuclear and clean energy within the Canada–Poland Strategic Partnership, with Canada expressing readiness to mobilize nuclear expertise, industrial capacity and governmental support as Poland advances discussions on a second nuclear power plant (Doc 100 v1). With the UAE, the meeting focuses on ongoing cooperation in energy and natural resources and discusses the UAE’s investment interest in Canada’s major energy projects, with both sides agreeing to maintain close engagement to advance shared priorities and explore stakeholder partnerships (Doc 85 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 100,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 85,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q069",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "Synthesize how the Canadian Digital Core Library and the McIlvenna Bay mine project connect critical minerals to national security and the energy transition, citing the specific roles each plays.",
+      "reference_answer": "The Canadian Digital Core Library is described as a national platform enabling access to digitized drill core data to identify strategic new mining projects and mine resources that underpin national defence and the energy transition (Doc 223 v1). The McIlvenna Bay copper-zinc mine is characterized as a significant new critical minerals mine providing minerals essential to clean energy technology and national security, strengthening supply chain security and industrial strength (Doc 270 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 223,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 270,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q070",
+      "category": "rss",
+      "question_type": "multi_document_synthesis",
+      "question": "Draw on the National Electricity Strategy framing, the New Brunswick clean energy framing, and the Labrador package to explain how Canada links clean electricity to affordability, security, and broader economic goals, and provide one concrete example of a major investment or instrument used.",
+      "reference_answer": "Canada’s National Electricity Strategy framing ties clean, reliable and affordable power to a future where demand is expected to double by 2050 and explicitly links northern electricity support to domestic economic and security interests, recognizing higher northern and remote utility rates (Doc 214 v1). The New Brunswick framing argues that reliable, affordable and clean electricity keeps families’ bills affordable, improves business competitiveness, and supports a secure and sustainable economy in a changing world (Doc 288 v1). A concrete example of the federal approach is the Labrador package with up to $10 billion in federal financial support and investments to expand clean generation and transmission, including a federal guarantee of financing to develop the Gull Island power project (Doc 260 v1).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 214,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 288,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 260,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q071",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "How do the Public Advocates Office DGEM 2025 study and PG&E’s EIS Part 2 characterize the potential for electrification to put downward pressure on distribution rates, and what limitation does DGEM 2025 place on interpreting its results?",
+      "reference_answer": "PG&E’s EIS Part 2 finds electrification growth may provide downward pressure on distribution rates by as much as 25% by 2040. DGEM 2025 similarly finds increased sales due to electrification may put downward pressure on rates by up to a few cents per kWh, but it also states electrification will not be a solution to the rates crisis and emphasizes DGEM 2025 provides directional sensitivity, not forecasts.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 428,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 414,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q072",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Across DGEM 2025 and SDG&E’s EIS Part 2 draft, what do they identify as the distribution cost savings opportunity from shifting EV load through managed charging or demand flexibility, and what electricity-system elements do they emphasize analyzing?",
+      "reference_answer": "DGEM 2025 states mass shifting of peak EV load to beneficial times could save between $5 billion and $18 billion in distribution grid costs by 2040. SDG&E’s EIS Part 2 evaluates how a demand flexibility scenario changes peak load growth, infrastructure needs, and costs for distribution substations and primary systems operating below 50 kV, as well as secondary distribution systems, relative to a base case and equity scenario.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 414,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 417,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q073",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "How do SEPA’s managed charging report and DGEM 2025 together frame the risk of unmanaged EV charging on the distribution grid and the role of managed charging in mitigating distribution impacts?",
+      "reference_answer": "SEPA highlights distribution grid impacts of unmanaged charging and positions managed charging (including distribution-level optimization) as a grid management solution. DGEM 2025 quantifies the distribution upgrade cost stakes and finds that shifting peak EV load to beneficial times via managed charging could yield large distribution cost savings, reinforcing managed charging as a key mitigation lever for distribution impacts from electrification-driven load growth.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 429,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 414,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q074",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "What shared view do SEPA’s managed charging report and the California Joint Agencies VGI Working Group report provide on altering EV charging behavior, and how does the VGI report define the mechanism and net-benefit rationale for doing so?",
+      "reference_answer": "Both sources treat altering when (and potentially how) EVs charge as a way to manage grid impacts: SEPA discusses managed charging and distribution-level optimization as a grid management solution, while the VGI Working Group focuses on vehicle-grid integration (VGI) methods. The VGI report defines VGI as altering the time, charging level, or location of grid-connected EV charging/discharging to optimize interaction with the grid and provide net benefits to ratepayers, including increasing grid asset utilization and avoiding otherwise necessary distribution infrastructure upgrades.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 429,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 424,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q075",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Combine the VGI Working Group report with the CEC distribution-system-constrained V2G project report to describe (1) how California defines VGI conceptually and (2) what technical approach the CEC project implemented to keep V2G operation constrained to local distribution conditions and what use cases it targeted.",
+      "reference_answer": "The VGI Working Group report cites the Public Utilities Code definition of VGI as altering the time, charging level, or location of grid-connected EV charging/discharging to optimize EV interaction with the grid and provide net benefits to ratepayers (including avoiding distribution upgrades and offering reliability services). The CEC project implemented an end-to-end, open-standards-based V2G system including a Transformer Management System that constrains monitoring and control of V2G operation to the local transformer and facility distribution service drop, targeting use cases primarily for peak shaving and renewables ramping support (along with facility demand management and distribution supply balancing/reverse power flow applications).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 424,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 418,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q076",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Using the EPRI V2G value assessment and the CEC distribution-system-constrained V2G project report, explain what both documents say was demonstrated about open-standards-based, cybersecure end-to-end V2G integration and which grid services/use cases were central to the work.",
+      "reference_answer": "Both documents describe an end-to-end implementation and demonstration using open standards-based communication and control protocols for V2G. The CEC report states it validated an open standards-based approach for end-to-end cybersecure integration of scalable bidirectional on-vehicle systems, and it focused on facility demand management and distribution/macro supply balancing, with use cases primarily peak shaving and renewables ramping support. The EPRI report likewise describes the standards-based implementation and field demonstration and identifies the use cases as facility demand management, local and macro distribution system supply balancing, and reverse power flow, primarily addressing peak shaving and renewables ramping support.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 415,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 418,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q077",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "How do the EPRI V2G value assessment and the Massachusetts DOER Peak Potential report each characterize the relationship between managed charging versus bidirectional V2X/V2G in unlocking value or capacity, and what specific quantitative claim does EPRI make about V2G value relative to managed charging?",
+      "reference_answer": "The Massachusetts DOER report describes EV load management via managed charging and vehicle-to-everything (V2X, including V2G) as a high-potential strategy and notes V2X unlocks substantial additional potential beyond managed charging. The EPRI report finds V2G technology, if implemented at scale, has value about 2X to 3X the value obtainable through managed charging (even when constrained by battery cycle life), supporting the idea that bidirectional capability can unlock additional value beyond managed charging alone.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 415,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 421,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q078",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Integrate New York’s Grid Flexibility Potential summary report with the Massachusetts DOER Peak Potential report: how does each define or describe ‘grid flexibility’/load management, and what shared programmatic tools do they highlight as ways to shift or reduce demand?",
+      "reference_answer": "New York’s report defines grid flexibility (per NY DPS) as the grid’s ability to shift either demand or supply to meet bulk power system and/or local distribution needs, focusing on dispatchable behind-the-meter options; it also discusses DERs and VPPs as flexible resources. Massachusetts’ report describes load management as policies and technologies that reduce or shift electricity use out of peak hours, including demand flexibility and virtual power plants (VPPs), and recommends tools like time-of-use rates and technology-neutral demand response; both highlight VPPs and time-varying pricing/TOU-style approaches as core tools.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 427,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 421,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q079",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Compare PG&E’s EIS Part 2 and DGEM 2025 on projected distribution upgrade investment needs through 2040 and how demand flexibility/managed charging changes costs; include each study’s quantified claims.",
+      "reference_answer": "PG&E’s EIS Part 2 estimates electrification requires between $23 billion and $31 billion of distribution electrification investments through 2040 and finds enhanced orchestrated demand flexibility can reduce distribution infrastructure costs by an additional $1.8B (7%) through 2040. DGEM 2025 estimates grid upgrades to support electrification cost $25 billion by 2040 and finds mass shifting of peak EV load to beneficial times could save between $5 billion and $18 billion in distribution grid costs by 2040.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 428,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 414,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q080",
+      "category": "manual_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Synthesize SEPA’s managed charging report with New York’s Grid Flexibility Potential report: what do they each say about (a) the importance of distribution-level considerations for EV flexibility and (b) EVs as a major source of grid flexibility potential/value at scale?",
+      "reference_answer": "SEPA’s report centers on distribution-level managed charging and ‘distribution-level optimization,’ emphasizing data and program approaches to manage distribution impacts from transportation electrification. New York’s report defines grid flexibility as shifting demand/supply to meet bulk and/or local distribution needs, highlights that EVs represent the single largest opportunity for grid flexibility, and notes that a large portion of EV flexibility potential can be achieved through managed charging—linking EV-managed charging to both distribution needs and large-scale system value.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 429,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 427,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q081",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "For a PG&E business or multi-family customer planning a new, separately metered EV charging installation, what are two distinct program pathways PG&E offers to support infrastructure deployment, and what key customer eligibility/commitment requirement does each pathway impose?",
+      "reference_answer": "PG&E offers the EV Fleet program, which supports fleets with incentives/rebates and a comprehensive approach (including site design/permitting and construction/activation) and requires, among other things, acquiring and deploying at least two medium- or heavy-duty electric fleet vehicles over the next five years. PG&E also offers the Electric Vehicle Power Ready program, an optional service pathway for customers building a new, separate, dedicated service for separately metered EV charging, requiring the customer to own and operate the EV charging stations for at least five years (and single-family residences are not eligible).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 337,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 336,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q082",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "How do PG&E’s two residential EV rate plans differ in metering approach and customer program eligibility, and what common pricing structure do they share?",
+      "reference_answer": "EV2-A combines home and vehicle electricity usage on one meter and allows customers to enroll in programs such as SmartRate and Medical Baseline, while EV-B separates vehicle charging from the home by requiring a second meter and is not eligible for SmartRate, Medical Baseline, CARE, or FERA. Both EV2-A and EV-B are Time-of-Use (TOU) rates with pricing that varies by time of day.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 339,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 337,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q083",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "PG&E offers both a fleet electrification incentive program and business EV rate plans. Describe (a) how PG&E’s business EV rates are structured for customers with separately metered on-site EV charging, and (b) what kinds of cost offsets the EV Fleet program provides for charging deployment.",
+      "reference_answer": "PG&E’s business EV rates (BEV1 and BEV2) for on-site, separately metered EV charging combine a customizable monthly subscription charge with a time-of-use rate. Separately, the EV Fleet program provides infrastructure incentives and charger rebates to offset costs for installing charging infrastructure (with PG&E constructing/owning/maintaining electrical infrastructure up to the customer’s meter).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 339,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 337,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q084",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "Across the two OpenADR Alliance liaison agreements described, what different interoperability gaps is OpenADR addressing at the grid edge, and which companion standards or protocols are being linked to OpenADR in each agreement?",
+      "reference_answer": "In the liaison with the Connectivity Standards Alliance, OpenADR addresses the need for end-to-end grid-connected residential energy management by pairing Matter (in-home communication between devices and an energy gateway) with OpenADR 3 (communication between the gateway, utilities, and grid operators). In the liaison with DLMS UA, OpenADR addresses interoperable smart meter data exchange at the grid edge by linking the DLMS/COSEM standard for secure smart meter data with OpenADR’s secure, two-way signaling for demand response, DER, and flexibility services (including structured mapping between the data models).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 406,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 407,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q085",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "Using the EV TCP 'TASKS' overview and the Belgium country page, identify one EV TCP task Belgium currently participates in and summarize the high-level purpose of that task.",
+      "reference_answer": "Belgium currently participates in EV TCP Task 1. Task 1 serves as a platform for information exchange among member countries.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 382,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 380,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q086",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "Based on the EV TCP 'TASKS' overview and the United States of America country page, name one ongoing EV TCP task the United States participates in and explain that task’s stated aim.",
+      "reference_answer": "The United States participates in EV TCP Task 45, which is ongoing. Task 45 aims to develop a greater global understanding and awareness of electrified roadways (E-Roads), including related technologies and deployment activities in participating countries.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 399,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 380,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q087",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "What is the Climate Solutions Council’s role in B.C. government decision-making, and which senior public service role listed in the Deputy Ministers' Council aligns with climate readiness responsibilities?",
+      "reference_answer": "The Climate Solutions Council provides strategic advice to government on climate action and clean economic growth. Within the Deputy Ministers' Council listings, the Deputy Minister of the Ministry of Emergency Management and Climate Readiness is Teresa Dobmeier, aligning with climate readiness responsibilities.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 323,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 330,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q088",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "Connect CSA Group’s framing of the purpose of standards with a specific problem the OpenADR Alliance says device manufacturers face in the energy management standards landscape. What is CSA Group’s stated benefit of standards in this context, and what uncertainty does OpenADR describe?",
+      "reference_answer": "CSA Group says standards help identify less obvious safety risks such as compatibility and interoperability (among other benefits). The OpenADR Alliance notes that device manufacturers face uncertainty in a complex landscape of energy management standards, making it difficult to determine which protocols to support and how to implement them.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 346,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 406,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q089",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "Describe how OpenADR is positioned to support EVs and other distributed energy resources in (a) the OpenADR Alliance’s stated mission at its symposium member meeting and (b) a specific workshop case study topic highlighted in the symposium agenda.",
+      "reference_answer": "At the symposium member meeting, the OpenADR Alliance is described as fostering development/adoption/compliance of OpenADR and helping utilities manage distributed energy resources including renewable energy, energy storage, demand response, and electric vehicle charging, with OpenADR supporting communications to DER assets. In the agenda’s workshop case study topics, OpenADR is highlighted as being leveraged in a Distributed Energy Resource Management System (DERMS) deployment to communicate with devices including electric vehicle chargers (along with thermostats, water heaters, and solar inverters).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 405,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 406,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q090",
+      "category": "crawl_html",
+      "question_type": "multi_document_synthesis",
+      "question": "A customer wants to build separately metered EV charging stations under PG&E’s Electric Vehicle Power Ready program and is also evaluating PG&E’s business EV rates. What metering setup expectation is shared across these offerings, and what subscription-based pricing feature applies to the business EV rates?",
+      "reference_answer": "Both offerings emphasize separately metered EV charging: the EV Power Ready program is for customers building separately metered EV charging stations via a new, separate, dedicated service, and the business EV rates are designed for customers with separately metered EV charging at relevant locations. The business EV rates also include a customizable monthly subscription charge combined with a time-of-use rate.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 336,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 339,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q091",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "How do the OCPP and OpenADR certification programs each define what they test (i.e., what parts of a system are in-scope vs out-of-scope), and what common boundary-setting principle do they share?",
+      "reference_answer": "OCPP certification is managed by the Open Charge Alliance and is intended to ensure OCPP implementations conform to the OCPP specifications, using OCA-developed Test Procedures and Test Plans as the basis for testing. OpenADR certification tests the OpenADR 2.0 message-exchange interface between a VTN and a VEN, explicitly excluding intelligence or processes not related to the OpenADR 2.0 message exchange. Both programs set a boundary around protocol conformance/interoperability testing rather than evaluating broader, non-protocol system behavior.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 301,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 299,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q092",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Compare how the OpenADR 2.0 and EcoPort/CTA-2045 certification policies treat modularity: what they certify, what they explicitly do not certify, and how that affects vendors with larger systems.",
+      "reference_answer": "OpenADR 2.0 certification focuses on certifying VTN (server) and VEN (client) interfaces; if a system incorporates both, each function is tested separately though only one certification is needed, and non-OpenADR system intelligence/processes are not tested. EcoPort certification tests only the SGD–UCM socket interface parameters and does not evaluate functionality of the UCM or SGD beyond that interface; it also states the Alliance does not support subcomponent testing—only full EcoPort implementations can be certified (with products certified separately, though certification by similarity may be possible). Together, this means vendors must scope their submissions around interface-level conformance, but EcoPort is stricter about not certifying subcomponents, while OpenADR allows testing each interface role within a combined system.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 299,
+          "expected_version_id": 2
+        },
+        {
+          "document_id": 300,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q093",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Across OCPP and OpenADR 2.0 certification documents, what artifacts must a vendor provide to support certification, and what is the purpose of the PICS in each program?",
+      "reference_answer": "In OpenADR 2.0 certification, required certification documents include a filled Declaration of Conformity, a filled Protocol Implementation Conformance Statement (PICS), and a passing test report from an authorized test service provider (with additional optional items like a product picture and marketing text). In OCPP certification, the PICS is defined as a vendor-provided statement asserting which OCPP-specific requirements are met by the device, and it is used in connection with certification coverage for certain certificate profiles where supported features/profiles are stated in the PICS. In both programs, the PICS serves to declare supported requirements/features for the device under test, complementing the test evidence used for certification.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 299,
+          "expected_version_id": 2
+        },
+        {
+          "document_id": 301,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q094",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "If a utility wanted to incentivize bidirectional EV charging exports to support reliability, what two different barriers and corresponding programmatic needs are identified across the ORCHARD comments and the DR bridge-funding comments?",
+      "reference_answer": "The ORCHARD comments argue that bidirectional charging can provide incremental grid value beyond managed charging, but emphasize that upfront costs—especially purchasing, installing, and interconnecting grid-parallel (Rule 21-interconnected) bidirectional charging systems—are a major barrier, and note SCE proposed an $800 rebate tied to the Rule 21 interconnection application fee (with additional higher incentives for income-qualified customers). The DR bridge-funding comments identify a separate barrier: absent bridge funding, ELRP would sunset with no replacement program enabling EVs (including bidirectional charging systems) to provide grid services during emergencies, and they call for extending ELRP Group A.5 because it uniquely enables both managed charging and bidirectional charging for emergency grid needs.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 67,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 64,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q095",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Synthesize the rationale for dynamic export credits in SCE territory by combining (a) why exports matter beyond managed charging and (b) why a dynamic rate design should include export credits and how they should be priced.",
+      "reference_answer": "Exports matter beyond managed charging because managed charging’s load reduction is limited by what the customer would have charged in a period, while bidirectional exports can add energy to the grid during constrained periods and are not limited by an initial plan to charge, enabling deeper peak reductions and additional reliability/system benefits. In SCE’s dynamic rate proceeding, dynamic export credits are argued to be necessary so bidirectional EV charging systems (non-NEM/non-NBT exporters) have a compensated pathway; parties support export credits based on unscaled marginal costs, and the record notes SCE confirmed it can offer dynamic hourly export rates using its dynamic rate design methods with components such as unscaled distribution and generation capacity marginal cost rates and market price elements consistent with the cited decision framework.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 67,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 57,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q096",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "How do the DR bridge-funding opening comments and the Proposed Decision comments differ on the specific program design element of ELRP Group A.5 dispatch requirements, and what shared purpose do they both cite for supporting A.5?",
+      "reference_answer": "The DR bridge-funding opening comments argue ELRP (at minimum Group A.5) should be extended through the bridge years to avoid a gap and because Group A.5 uniquely enables both managed charging and bidirectional charging to support emergency grid needs. The Proposed Decision comments focus on a specific design change, arguing the Commission should retain the existing 30-hour annual minimum dispatch requirement for Group A.5 rather than reducing it (as proposed), because minimum dispatch hours provide revenue certainty that supports enrollment and operational learning for emerging VGI resources. Both documents share the purpose of preserving Group A.5 as a pathway for EV aggregations using managed and/or bidirectional charging to contribute to grid reliability while longer-term pathways are developed.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 64,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 52,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q097",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Using the dynamic-rate testimony and the dynamic-rate opening brief, explain why bidirectional EV exports are portrayed as both technically feasible and dependent on policy/rate design choices for customer participation.",
+      "reference_answer": "The testimony characterizes bidirectional exports as achievable, noting that sophisticated customers and automation service providers could provide exports responsive to near-real-time grid conditions via dynamic grid signals, and it argues success requires customer-centric design including fair and transparent export credits, reasonable payback for bidirectional system investments, and program/rate certainty. The opening brief adds that SCE can implement dynamic export credits and argues the dynamic rate for load management should include export credits priced on unscaled marginal costs, because without such a compensated export pathway bidirectional EV charging systems lack a durable route to provide grid services. Together, they portray exports as technically feasible but reliant on rate design (export credits, pricing approach, and certainty) to motivate participation and investment.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 72,
+          "expected_version_id": 2
+        },
+        {
+          "document_id": 57,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q098",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "What linkage is drawn between Rule 21 interconnection application fees and bidirectional EV charging adoption, and how is that linkage used differently in the ORCHARD comments versus the Joint VGI Parties Rule 21 fee comments?",
+      "reference_answer": "The ORCHARD comments describe SCE’s bidirectional incentive proposal as including an $800 rebate for bidirectional charging equipment based on the cost of the Rule 21 interconnection application fee, arguing the Draft Resolution’s rejection overlooks the need to enable grid-parallel use cases and that upfront interconnection-related costs are a barrier. The Joint VGI Parties’ Rule 21 fee comments frame the existing $800 non-NEM/NBT application fee itself as a substantial upfront barrier for small DERs including residential bidirectional EV charging, and propose lower interim differentiated fees for smaller residential projects until actual cost data are collected. Thus, ORCHARD uses the $800 fee as a justification for an incentive to offset costs, while the Rule 21 fee comments argue the fee structure should be reduced/differentiated to remove the barrier directly.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 67,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 434,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q099",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "How do the Flexible Service Connections reply comments and the dynamic rates opening brief each argue that compensation design affects customer behavior and the availability of grid benefits from DERs, particularly bidirectional EV charging?",
+      "reference_answer": "The Flexible Service Connections reply comments argue non-bridging flexible service connections require customers to invest in enabling technologies and potentially alter operations, so without incentives/compensation or a shared-savings mechanism customers (especially unconstrained customers) lack economic motivation to participate, risking loss of durable infrastructure-avoidance benefits for ratepayers; it also calls for clarifying export treatment for dynamic-rate participants including bidirectional EV customers to unlock greater flexibility. The dynamic rates opening brief similarly argues that absent export compensation pathways, bidirectional EV charging customers and providers will optimize systems for behind-the-meter or grid-disconnected uses rather than exporting when grid value is highest, and therefore advocates dynamic export credits based on unscaled marginal costs to align incentives with system needs. Both connect compensation design to whether customers choose grid-supportive behaviors that yield broader system benefits.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 54,
+          "expected_version_id": 1
+        },
+        {
+          "document_id": 57,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q100",
+      "category": "crawl_pdf",
+      "question_type": "multi_document_synthesis",
+      "question": "Across OpenADR 2.0 and EcoPort certification policies, what are the shared certification governance mechanisms around test facilities and test tools, and how do these requirements shape eligibility for certification?",
+      "reference_answer": "OpenADR 2.0 certification requires that devices be tested at an OpenADR Alliance authorized test facility using the OpenADR Alliance Test Tool to be eligible for certification (with a noted exception for certification by similarity), and it states the Alliance approves test service providers and that certification testing can only be executed using the Alliance test tool. EcoPort certification similarly requires testing at an OpenADR Alliance authorized test facility using the EcoPort Test Tool to be eligible (again with certification by similarity as the exception), and likewise notes approved test service providers and tool-based testing. In both policies, eligibility for certification is tied to using Alliance-authorized facilities and the official Alliance test tool, reinforcing consistent, interoperable conformance testing.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 299,
+          "expected_version_id": 2
+        },
+        {
+          "document_id": 300,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": false
+    }
+  ],
+  "multi_document_generation_model": "gpt-5.2"
+}

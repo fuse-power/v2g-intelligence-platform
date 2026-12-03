@@ -23,6 +23,17 @@ class DatabaseConnectionTests(unittest.TestCase):
         self.assertIs(actual_connection, expected_connection)
         connect.assert_called_once_with("Driver=Example")
 
+    def test_local_selection_uses_local_connection(self) -> None:
+        expected_connection = Mock()
+        with patch(
+            "src.database.connection.get_local_database_connection",
+            return_value=expected_connection,
+        ) as local_connect:
+            actual_connection = get_database_connection(local=True)
+
+        self.assertIs(actual_connection, expected_connection)
+        local_connect.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()

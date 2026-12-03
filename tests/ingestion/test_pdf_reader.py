@@ -145,6 +145,21 @@ class PdfReaderTests(unittest.TestCase):
         self.assertEqual(extracted.title, "Webpage report title")
         self.assertEqual(extracted.published_date, "2026-08-12")
 
+    @patch("src.ingestion.pdf_reader.extract_pdf_ocr_text")
+    @patch("src.ingestion.pdf_reader.PdfReader")
+    def test_appends_ocr_text_without_saving_images(
+        self, pdf_reader: Mock, extract_ocr_text: Mock
+    ) -> None:
+        pdf_reader.return_value = self.reader
+        extract_ocr_text.return_value = [
+            "[OCR text from PDF page 1]\nCapacity | Year\n50 MW | 2025"
+        ]
+
+        extracted = extract_pdf(self.pdf_path)
+
+        self.assertIn("Capacity | Year\n50 MW | 2025", extracted.content)
+        self.assertIn(FIRST_PAGE.strip(), extracted.content)
+
     @patch("src.ingestion.pdf_reader.PdfReader")
     def test_ingests_pdf_with_selected_endpoint(
         self, pdf_reader: Mock
@@ -236,7 +251,7 @@ class PdfReaderTests(unittest.TestCase):
             "SELECT CanonicalUrl, BlobStoragePath FROM Documents"
         ).fetchone()
         self.assertEqual(document[0], pdf_path.resolve().as_uri())
-        self.assertEqual(document[1], "pdfs/Manual-PDF-Upload/comments.pdf")
+        self.assertEqual(document[1], "pdfs/Manual-PDF-Upload/comments_v1.pdf")
         status = self.connection.execute(
             """
             SELECT LastFetchedAt, LastFetchIsSuccessful, LastFetchError
@@ -245,6 +260,56 @@ class PdfReaderTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNotNone(status[0])
         self.assertEqual(status[1:], (1, None))
+
+    @patch("src.ingestion.pdf_reader.extract_pdf")
+    @patch("src.ingestion.pdf_reader.upload_pdf_blobs")
+    def test_folder_uses_extracted_title_when_filename_changes(
+        self, upload: Mock, extract: Mock
+    ) -> None:
+        from src.ingestion.pdf_reader import ExtractedPdf, ingest_pdf_directory
+
+        extract.return_value = ExtractedPdf(
+            title="PDF title",
+            content=FIRST_PAGE.strip(),
+            published_date="2026-09-15",
+            effective_date="2026-07-01",
+        )
+        upload.side_effect = lambda files: {
+            path: f"pdfs/{name}" for path, name in files
+        }
+
+        self.assertEqual(
+            ingest_pdf_directory(
+                self._connection_factory,
+                endpoint_id=17,
+                pdf_directory=self.temp_directory.name,
+            ),
+            1,
+        )
+
+        renamed_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(renamed_directory.cleanup)
+        renamed_path = Path(renamed_directory.name, "renamed-file.pdf")
+        renamed_path.write_bytes(b"%PDF sample changed filename")
+        upload.reset_mock()
+
+        self.assertEqual(
+            ingest_pdf_directory(
+                self._connection_factory,
+                endpoint_id=17,
+                pdf_directory=renamed_directory.name,
+            ),
+            0,
+        )
+        upload.assert_not_called()
+        self.assertEqual(
+            self.connection.execute("SELECT COUNT(*) FROM Documents").fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute("SELECT COUNT(*) FROM DocumentVersions").fetchone()[0],
+            1,
+        )
 
 
 if __name__ == "__main__":
