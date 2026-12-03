@@ -1354,14 +1354,12 @@ def _stub_answer_with_inline_cites(
     corpus = "Azure VDocumentCurrent" if use_azure() else "local mock database"
     if n == 0:
         return (
-            f"Retrieval is not connected yet. No documents in the {corpus} "
-            "corpus matched your question and filters. Broaden jurisdiction "
-            "or clear the as-of filter, then try again."
+            f"No documents in the {corpus} matched your question and filters. "
+            "Broaden jurisdiction or clear the as-of filter, then try again."
         )
 
     lines: list[str] = [
-        "Retrieval is not connected yet. Until retrieval lands, here is a "
-        f"provisional reading of the {corpus} corpus for your question "
+        f"Local stub answer from the {corpus} "
         f"({n} source{'s' if n != 1 else ''}):"
     ]
     for src in sources:

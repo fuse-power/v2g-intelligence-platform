@@ -190,7 +190,7 @@ if chart_filter.get("document_type_label"):
 if chart_filter.get("search"):
     default_search = str(chart_filter["search"])
 
-# Short demo-ready labels; Azure list_jurisdictions often only has numeric ids.
+# Short display labels; Azure list_jurisdictions often only has numeric ids.
 def _juris_label(j: dict[str, Any]) -> str:
     jid = j.get("jurisdiction_id")
     short = label_for(jid, short=True)

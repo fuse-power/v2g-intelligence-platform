@@ -1637,7 +1637,7 @@ The read-only database was not found at:
 
 **Fix:** place the SQLite file at `src/database/data/v2g.sqlite3`, set
 `DATABASE_PATH`, or configure Azure SQL connection env vars.
-No passwords are stored in this kit.
+No passwords are stored in this repository.
         """
     )
     st.stop()

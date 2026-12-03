@@ -12,19 +12,25 @@
 
 ## Verdict
 
-**ERD diagram needs redraw: yes**
+**Midterm ERD outdated; live redraw done.** Canonical diagram is
+[`timelyrag-erd-live.mmd`](./timelyrag-erd-live.mmd) (PDF export alongside).
+Keep this audit as the drift checklist vs the midterm archive — do not treat
+[`archive/erd-schema-midterm.*`](./archive/) as current.
 
-Not logging-only. Live Azure has **structural** drift from the midterm TimelyRAG ERD (Documents key shape, in-DB vector column, classification/fetch columns) **plus** two Ask logging tables outside the midterm model.
+Live Azure has **structural** drift from the midterm TimelyRAG ERD (Documents
+key shape, in-DB vector column, classification/fetch columns) **plus** two Ask
+logging tables outside the midterm model. The table below is what the live
+Mermaid already reflects (or must keep reflecting on future edits).
 
-| Change class | Redraw? | What to add / fix on the diagram |
+| Change class | Live ERD status | What the live diagram covers |
 | --- | --- | --- |
-| Ask logging | Yes | `AskInteraction`, `QuestionLog` (side/appendix lane OK) |
-| Classification | Yes | `Tags.LabelType`; `DocumentVersions.ClassificationJson`; `SourceEndpoints.DefaultCategoryCodes` |
-| Embeddings | Yes | `Embeddings.Embedding` (`vector`) alongside `EmbeddingId` |
-| Documents topology | Yes | Drop direct `Documents→Sources` / `Documents→Jurisdictions` FKs; document identity via `EndpointId` → `SourceEndpoints` → `Sources` (matches live `VDocumentCurrent`) |
-| Endpoint ops | Yes (smaller) | `LastFetchedAt`, `LastFetchIsSuccessful`, `LastFetchError` |
-| Naming | Yes | Prefer live **PascalCase** `dbo.*` names (or dual-label snake ↔ Pascal) |
-| Column renames / nullability | Annotate | `Chunks.ChunkText`; `PublishedAt` nullable; `ContentType`/`IngestionMethod` check values |
+| Ask logging | Present | `AskInteraction`, `QuestionLog` (side lane, no FKs into docs) |
+| Classification | Present | `Tags.LabelType`; `DocumentVersions.ClassificationJson`; `SourceEndpoints.DefaultCategoryCodes` |
+| Embeddings | Present | `Embeddings.Embedding` (`vector`) alongside `EmbeddingId` |
+| Documents topology | Present | `EndpointId` only → `SourceEndpoints` → `Sources` (matches live `VDocumentCurrent`) |
+| Endpoint ops | Present | `LastFetchedAt`, `LastFetchIsSuccessful`, `LastFetchError` |
+| Naming | Present | Live **PascalCase** `dbo.*` names (see diagram vs SQL map) |
+| Column renames / nullability | Present / annotate | `Chunks.ChunkText`; `PublishedAt` nullable; check-value notes as needed |
 
 ---
 
