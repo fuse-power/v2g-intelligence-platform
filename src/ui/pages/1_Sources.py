@@ -411,7 +411,7 @@ with f2:
                 selection_mode="multi",
                 default=["All"],
                 key="sources_cat_pills",
-                help="Fuse starter site-type for the publisher — not Isaac content categories.",
+                help="Fuse starter site-type for the publisher — not content categories.",
             )
         else:
             cat_sel = st.multiselect(
@@ -419,7 +419,7 @@ with f2:
                 options=cat_opts,
                 default=[],
                 key="sources_cat_ms",
-                help="Fuse starter site-type for the publisher — not Isaac content categories.",
+                help="Fuse starter site-type for the publisher — not content categories.",
             )
     else:
         cat_sel = None
@@ -436,7 +436,7 @@ content_tag_codes: Optional[list[str]] = None
 
 if _cat_disp or _tag_disp:
     st.caption(
-        "Content category (Isaac) filters publishers that have at least one "
+        "Content category filters publishers that have at least one "
         "labeled document. Separate from Publisher category (site type)."
     )
     ic1, ic2 = st.columns(2)
@@ -444,7 +444,7 @@ if _cat_disp or _tag_disp:
         if _cat_disp:
             if hasattr(st, "pills"):
                 isaac_cat_sel = st.pills(
-                    "Content category (Isaac)",
+                    "Content category",
                     options=["All"] + _cat_disp,
                     selection_mode="multi",
                     default=["All"],
@@ -452,7 +452,7 @@ if _cat_disp or _tag_disp:
                 )
             else:
                 isaac_cat_sel = st.multiselect(
-                    "Content category (Isaac)",
+                    "Content category",
                     options=_cat_disp,
                     default=[],
                     key="sources_isaac_cat_ms",
@@ -568,7 +568,7 @@ if visible.empty:
     if isaac_source_codes is not None:
         st.info(
             "No publishers match these content labels yet. "
-            "Clear Content category (Isaac) / Content tags, or choose All."
+            "Clear Content category / Content tags, or choose All."
         )
     else:
         st.info("No sources match this search. Clear the filter to see all publishers.")

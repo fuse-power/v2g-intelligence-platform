@@ -703,16 +703,16 @@ with st.sidebar.expander("Ask scope", expanded=False):
     if _isaac_cat_disp:
         if hasattr(st, "pills"):
             st.pills(
-                "Content category (Isaac)",
+                "Content category",
                 options=["All"] + _isaac_cat_disp,
                 selection_mode="multi",
                 default=["All"],
                 key="ask_isaac_cats",
-                help="Prefer citations labeled with these Isaac content categories when present.",
+                help="Prefer citations labeled with these content categories when present.",
             )
         else:
             st.multiselect(
-                "Content category (Isaac)",
+                "Content category",
                 options=_isaac_cat_disp,
                 default=[],
                 key="ask_isaac_cats",
@@ -725,7 +725,7 @@ with st.sidebar.expander("Ask scope", expanded=False):
                 selection_mode="multi",
                 default=["All"],
                 key="ask_isaac_tags",
-                help="Prefer citations labeled with these Isaac topic tags when present.",
+                help="Prefer citations labeled with these topic tags when present.",
             )
         else:
             st.multiselect(
@@ -736,7 +736,7 @@ with st.sidebar.expander("Ask scope", expanded=False):
             )
     if _isaac_cat_disp or _isaac_tag_disp:
         st.caption(
-            "Content category (Isaac) is separate from publisher site-type categories."
+            "Content category is separate from publisher site-type categories."
         )
     st.checkbox(
         "Suggest follow-ups",
@@ -781,7 +781,7 @@ with chip_cols[0]:
         chips.append(f"As-of: {st.session_state.ask_as_of.isoformat()}")
     if _ask_isaac_cats:
         chips.append(
-            "Content category (Isaac): "
+            "Content category: "
             + ", ".join(c.replace("_", " ").title() for c in _ask_isaac_cats)
         )
     if _ask_isaac_tags:
