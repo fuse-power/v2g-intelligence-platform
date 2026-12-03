@@ -121,7 +121,7 @@ There is no `current_version` column. The active edition is the version with `st
 
 ### `document_versions`
 
-Append-only text editions with retrieve stamps and validity windows. Semantically similar amendments stay distinguishable by time. Temporal reranking at query time is Task 4; this table holds the fields that reranking needs.
+Append-only text editions with retrieve stamps and validity windows. Semantically similar amendments stay distinguishable by time. Temporal reranking at query time lives in the retrieval layer; this table holds the fields that reranking needs.
 
 | Column | Reason |
 | --- | --- |
@@ -231,4 +231,4 @@ jurisdictions / source_categories / tags
 - **Tags** refine publishers (suggested) and editions (version tags) for filtered retrieval.
 - **Chunks** and **embeddings** turn a dated edition into retrieval units linked to the vector store.
 
-The schema supports reproducible answers with sources and dates. Semantic–temporal scoring at query time is implemented in the Task 4 retrieval layer that reads these rows.
+The schema supports reproducible answers with sources and dates. Semantic–temporal scoring at query time is implemented in the retrieval layer that reads these rows.

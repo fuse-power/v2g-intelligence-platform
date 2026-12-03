@@ -61,8 +61,8 @@ SourceCategories ┤── Sources ── SourceEndpoints ── Documents ─�
 
 | Object | Role |
 | --- | --- |
-| `AskInteraction` | Session/turn Q&A log (Frank UI helper) |
-| `QuestionLog` | Ask log with `RewrittenQuestion` (Sandeep path); dual-write with AskInteraction on `frank/demo-rag` |
+| `AskInteraction` | Session/turn Q&A log (Streamlit Ask helper / eval) |
+| `QuestionLog` | Ask log with `RewrittenQuestion` (RAG `ask()` path); dual-write with AskInteraction on current Ask UI |
 
 These two sit beside the TimelyRAG spine. Do not draw FK lines from them into Documents or Chunks.
 

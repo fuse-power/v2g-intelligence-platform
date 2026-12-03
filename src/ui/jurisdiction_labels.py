@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-# Short demo-ready labels (axis / map / legend).
+# Short display labels (axis / map / legend).
 # Canada is labeled excluding BC so Dashboard filters do not double-count BC docs.
 SHORT_NAMES = {
     1: "British Columbia",

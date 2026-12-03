@@ -1,10 +1,11 @@
-﻿"""Dual backend for Streamlit: Azure SQL (real) or local SQLite (demo).
+﻿"""Dual backend for Streamlit: Azure SQL or local SQLite.
 
-Prefer Azure when ``V2G_DB_BACKEND`` is azure/mssql, or when
+Prefer Azure when ``V2G_DB_BACKEND`` is azure/mssql/sqlserver, or when
 ``AZURE_SQL_CONNECTION_STRING`` / ``DATABASE_CONNECTION_STRING`` / server+db
-env vars are set (matches ``run-streamlit-azure.ps1``).
+env vars are set (matches ``run-streamlit-azure.ps1``). Otherwise open the
+local mock at ``DATABASE_PATH`` or ``src/database/data/v2g.sqlite3``.
 
-Current documents come from dbo.VDocumentCurrent (alias of v_document_current).
+Current documents come from ``dbo.VDocumentCurrent`` (SQLite: ``v_document_current``).
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ def current_doc_view() -> str:
 
 
 def _odbc_connection_env() -> str:
-    """Raw ODBC string from either Azure-specific or Frank's DATABASE_CONNECTION_STRING."""
+    """Raw ODBC string from AZURE_SQL_CONNECTION_STRING or DATABASE_CONNECTION_STRING."""
     return (
         os.environ.get("AZURE_SQL_CONNECTION_STRING", "").strip()
         or os.environ.get("DATABASE_CONNECTION_STRING", "").strip()
@@ -117,7 +118,8 @@ def connect() -> Iterator[Any]:
     if not path.is_file():
         raise FileNotFoundError(
             f"SQLite database not found at {path}. "
-            "Set DATABASE_PATH or configure Azure ("
+            "Set DATABASE_PATH, or configure Azure "
+            "(V2G_DB_BACKEND / DATABASE_CONNECTION_STRING)."
         )
     uri = path.as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True)

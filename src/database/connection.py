@@ -1,3 +1,10 @@
+"""Azure SQL / local SQL Server connection helpers for the store layer.
+
+Streamlit uses ``src/ui/connection.py`` (Azure or SQLite). This module is for
+ingestion/RAG scripts that read ``DATABASE_CONNECTION_STRING`` from ``.env``,
+or ``LOCAL_SQL_SERVER`` / ``LOCAL_SQL_DATABASE`` with ``--local-db``.
+"""
+
 from __future__ import annotations
 
 import os
