@@ -1,7 +1,7 @@
-"""Read-only helpers for the V2G Streamlit UI (local mock + Azure view).
+"""Read-only query helpers for the V2G Streamlit UI.
 
-Fetch/connect live in ``connection.py``. This module keeps the same public
-API as the SQLite ask-kit ``db.py`` so Dashboard / pages need no other edits.
+Connect/fetch live in ``connection.py``. Dashboard and pages call these
+helpers for KPIs, filters, documents, and Ask stub citations.
 
 When ``use_azure()`` is true, queries hit ``view_sql_name()`` (default
 ``dbo.VDocumentCurrent``) with PascalCase → snake_case ``AS`` aliases so UI
@@ -832,7 +832,7 @@ def _azure_classification_exists_clause(
 ) -> str:
     """EXISTS filter on ClassificationJson result arrays (categories or tags).
 
-    Soft-safe: callers only pass canonical Isaac codes from labels.json.
+    Soft-safe: callers only pass canonical codes from labels.json.
     """
     placeholders = ", ".join("?" for _ in values)
     params.extend(values)
@@ -863,7 +863,7 @@ def list_documents(
 ) -> list[dict[str, Any]]:
     """Documents with active version metadata from the current-doc view.
 
-    ``content_categories`` / ``content_tags`` are Isaac locked labels (any-match
+    ``content_categories`` / ``content_tags`` are locked labels (any-match
     within each list, AND across lists). Azure filters via ClassificationJson;
     local SQLite soft-ignores these filters (no ClassificationJson on mock).
     """
@@ -943,7 +943,7 @@ def list_documents(
             tuple(params),
         )
 
-    # Local mock has no ClassificationJson — soft-ignore Isaac filters.
+    # Local mock has no ClassificationJson — soft-ignore classification filters.
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     return fetch_all(
         f"""
@@ -981,9 +981,9 @@ def source_codes_for_content_labels(
     content_categories: Optional[list[str]] = None,
     content_tags: Optional[list[str]] = None,
 ) -> Optional[set[str]]:
-    """Source codes that have at least one current doc matching Isaac labels.
+    """Source codes that have at least one current doc matching locked labels.
 
-    Returns None when no Isaac filters are active (caller should not filter).
+    Returns None when no classification filters are active (caller should not filter).
     Returns empty set when filters are active but nothing matches (soft empty).
     """
     cats = [c for c in (content_categories or []) if c]
@@ -1089,7 +1089,7 @@ def get_document_detail(document_id: int) -> Optional[dict[str, Any]]:
 
 
 def get_document_tags(document_id: int, version: int) -> list[str]:
-    """Return Isaac topic tags for a document version when available.
+    """Return topic tags for a document version when available.
 
     Azure prefers ClassificationJson ``result.tags`` (canonical snake_case);
     falls back to ``DocumentVersionTags`` topic rows. Soft-fails to [].
@@ -1141,7 +1141,7 @@ def get_document_tags(document_id: int, version: int) -> list[str]:
 
 
 def get_document_content_categories(document_id: int, version: int) -> list[str]:
-    """Isaac content categories from ClassificationJson; soft-fail to []."""
+    """Content categories from ClassificationJson; soft-fail to []."""
     if not use_azure():
         return []
     row = _safe_one(

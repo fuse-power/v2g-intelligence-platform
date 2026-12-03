@@ -1,6 +1,6 @@
-"""Isaac classification vocabulary for Streamlit filters (config on disk).
+"""Locked classification vocabulary for Streamlit filters (config on disk).
 
-Loads the locked 10 categories + 14 tags from ``config/classification_v1/labels.json``.
+Loads the locked categories + tags from ``config/classification_v1/labels.json``.
 Soft-fails to empty lists when the file is missing or unreadable — never invents scores.
 """
 

@@ -77,7 +77,7 @@ No other `dbo` views. No dedicated blob-metadata table (path only on `Documents.
 | Embedding | `dbo.Embeddings` | Has live `vector` column `Embedding` (all 3185 rows populated) |
 | VDocumentCurrent | `dbo.VDocumentCurrent` | OK; not drawn as a box on midterm PNG |
 | AskInteraction | `dbo.AskInteraction` | Outside midterm ERD; UI/eval logging |
-| QuestionLog | `dbo.QuestionLog` | Outside midterm ERD; Sandeep Ask rewrite log |
+| QuestionLog | `dbo.QuestionLog` | Outside midterm ERD; Ask rewrite log (`RewrittenQuestion`) |
 
 ---
 
@@ -86,8 +86,8 @@ No other `dbo` views. No dedicated blob-metadata table (path only on `Documents.
 ### NEW in live DB (not on midterm ERD diagram)
 
 1. **`AskInteraction`** — session/turn Q&A log (`Id`, `SessionId`, `Turn`, `Question`, `Answer`, `Citations`, `Model`, `CreatedAt`). Created/used from `src/ui/ask_logging.py`.
-2. **`QuestionLog`** — Ask log with `RewrittenQuestion` (`Id`, `SessionId`, `Turn`, `Question`, `RewrittenQuestion`, `Answer`, `Citations`, `Model`, `CreatedAt`). From `src/rag/retrieval.py` / Sandeep path. Dual-write with AskInteraction on `frank/demo-rag`.
-3. **Classification extensions** (Isaac/codex reuse path applied live):
+2. **`QuestionLog`** — Ask log with `RewrittenQuestion` (`Id`, `SessionId`, `Turn`, `Question`, `RewrittenQuestion`, `Answer`, `Citations`, `Model`, `CreatedAt`). From `src/rag/retrieval.py`. Dual-write with AskInteraction on the current Ask UI path.
+3. **Classification extensions** (locked labels / ClassificationJson applied live):
    - `Tags.LabelType` (`topic`\|`category`)
    - `DocumentVersions.ClassificationJson` (JSON; **414** versions non-null)
    - `SourceEndpoints.DefaultCategoryCodes` (JSON array)
@@ -165,7 +165,7 @@ Live definition (semantic): current/active version per document, with `SourceId`
 
 | Table | Notable vs app DDL |
 | --- | --- |
-| `AskInteraction` | Matches Frank helper (bigint identity) |
+| `AskInteraction` | Matches Streamlit Ask logger (bigint identity) |
 | `QuestionLog` | Present with `RewrittenQuestion`; live `Id` is **int** (app helper often creates bigint) — minor |
 
 ---

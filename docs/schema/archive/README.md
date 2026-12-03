@@ -1,8 +1,11 @@
-# Midterm Schema v3 archive (historical)
+# Midterm Schema v3 archive (**legacy / historical**)
 
-**Not canonical.** These files describe the midterm TimelyRAG ERD / Schema v3 (snake_case, Documents FKs to Sources + Jurisdictions, no Ask logging tables, no in-DB vector column).
+**Not canonical.** These files describe the midterm TimelyRAG ERD / Schema v3
+(snake_case, Documents FKs to Sources + Jurisdictions, no Ask logging tables,
+no in-DB vector column).
 
-**Live Azure + Mermaid ERD:** parent folder [`../`](../) — start at [`../README.md`](../README.md) and [`../overview.md`](../overview.md).
+**Live Azure + Mermaid ERD:** parent folder [`../`](../) — start at
+[`../README.md`](../README.md) and [`../overview.md`](../overview.md).
 
 | File | Origin |
 | --- | --- |
@@ -12,3 +15,5 @@
 | `schema-v3-rationale.md` | Midterm design reasons |
 
 Keep for slides / migration notes. Do not use as the production schema description.
+Partner handover: [`../../HANDOVER.md`](../../HANDOVER.md).
+

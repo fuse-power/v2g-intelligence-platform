@@ -1,8 +1,8 @@
 """Shared Fuse teal/slate chrome for the V2G Streamlit UI.
 
-Step 2 design tokens (approved Step 1). Colours / type / charts are named
-constants. CSS covers only what Streamlit 1.4x config.toml cannot (hero,
-cites, chips, chat, ask-example scoping). No db/RAG logic changes.
+Colours, type, and chart tokens are named constants. CSS covers only what
+Streamlit 1.4x ``config.toml`` cannot (hero, cites, chips, chat, ask-example
+scoping). Also bridges ``st.secrets`` into ``os.environ`` for Cloud/Render.
 """
 
 from __future__ import annotations

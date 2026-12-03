@@ -23,7 +23,7 @@ Non-Docker local/tooling: `.python-version` pins **3.12.x**.
 If `v2g-streamlit` was created as a **native Python** service:
 
 1. Open [Render Dashboard](https://dashboard.render.com) → service **v2g-streamlit**.
-2. Confirm branch is **`frank/demo-rag`** (or Amin’s deploy branch) under **Settings → Build & Deploy → Branch**.
+2. Confirm branch is **`dev`** (or the team's current deploy branch) under **Settings → Build & Deploy → Branch**.
 3. **Settings → Build & Deploy**:
    - Change **Runtime** / environment to **Docker** (wording may be “Docker” vs “Python”).
    - **Dockerfile Path:** `Dockerfile` (or `./Dockerfile`).

@@ -1,3 +1,5 @@
+"""Ask page — questions, cited answers, match caption, and chat history."""
+
 from __future__ import annotations
 
 import json
@@ -489,8 +491,8 @@ def _run_ask(question: str) -> None:
     if as_of:
         st.session_state["_ask_toast_as_of"] = True
     _save_chat()
-    # Dual-write: ask() already wrote dbo.QuestionLog (Sandeep, with RewrittenQuestion).
-    # AskInteraction keeps Frank's local SQLite/JSONL fallbacks for demos offline Azure.
+    # Dual-write: ask() already wrote dbo.QuestionLog (with RewrittenQuestion).
+    # AskInteraction keeps local SQLite/JSONL fallbacks when Azure is offline.
     log_ask_interaction(
         session_id=str(st.session_state.get("chat_id") or ""),
         turn=_qa_turn_number(),

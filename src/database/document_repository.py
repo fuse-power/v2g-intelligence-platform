@@ -1,3 +1,9 @@
+"""Document read/write helpers over an Azure SQL (or local SQL Server) connection.
+
+Used by ingestion (RSS / PDF) to plan versions, insert documents, and persist
+editions. Not used by the Streamlit UI read path (``src/ui/db.py``).
+"""
+
 from __future__ import annotations
 
 import hashlib
