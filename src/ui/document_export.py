@@ -1,8 +1,10 @@
 """Build a ZIP of document files for Admin download-all on Documents.
 
 Resolves ``blob_storage_path`` values to bytes from a local path when present,
-or from Azure Blob Storage when configured. Missing or unreadable files are
-skipped (soft-fail) so the page never surfaces connection secrets.
+or from Azure Blob Storage when configured. When blob bytes are unavailable,
+falls back to a safe ``canonical_url`` file download (direct PDFs / file URLs).
+Missing or unreadable files are skipped (soft-fail) so the page never surfaces
+connection secrets.
 """
 
 from __future__ import annotations
@@ -17,9 +19,37 @@ from typing import Any, Iterable, Optional
 from urllib.parse import unquote, urlparse
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULT_CONTAINER = "pdfs"
+# Live Azure SQL paths use container ``manual-documents/<folder>/<file>``.
+_DEFAULT_CONTAINER = "manual-documents"
 _MOCK_PREFIXES = ("mock://", "file://")
 _UNSAFE_NAME = re.compile(r"[^\w.\-]+", re.UNICODE)
+_SAFE_FILE_EXTENSIONS = {
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".ppt",
+    ".pptx",
+    ".xls",
+    ".xlsx",
+    ".txt",
+    ".csv",
+    ".zip",
+}
+_SAFE_CONTENT_TYPES = {
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/zip",
+    "application/octet-stream",
+    "text/plain",
+    "text/csv",
+}
+_MAX_URL_BYTES = 50 * 1024 * 1024  # 50 MiB soft cap per file
+_URL_TIMEOUT_SEC = 30
 
 
 @dataclass(frozen=True)
@@ -119,12 +149,25 @@ def _parse_blob_ref(storage_path: str) -> tuple[str, str]:
     return default_container, normalized
 
 
+def _azure_connection_string() -> str:
+    """Resolve Azure Blob connection string from known env names."""
+    for key in (
+        "AZURE_STORAGE_CONNECTION_STRING",
+        "AZURE_STORAGE_CONN_STRING",
+        "AZURE_BLOB_CONNECTION_STRING",
+    ):
+        value = os.getenv(key, "").strip()
+        if value:
+            return value
+    return ""
+
+
 def _download_azure_blob(storage_path: str) -> Optional[bytes]:
-    """Fetch blob bytes when AZURE_STORAGE_CONNECTION_STRING is set.
+    """Fetch blob bytes when an Azure storage connection string is set.
 
     Returns None on any failure (soft-fail). Never includes secret values.
     """
-    connection_string = os.getenv("AZURE_STORAGE_CONNECTION_STRING", "").strip()
+    connection_string = _azure_connection_string()
     if not connection_string:
         return None
     try:
@@ -151,28 +194,126 @@ def _download_azure_blob(storage_path: str) -> Optional[bytes]:
                 pass
 
 
+def _url_has_safe_extension(url: str) -> bool:
+    path = unquote(urlparse(url).path).lower()
+    _, ext = os.path.splitext(path)
+    return ext in _SAFE_FILE_EXTENSIONS
+
+
+def _content_type_base(header: str) -> str:
+    return (header or "").split(";", 1)[0].strip().lower()
+
+
+def _is_safe_file_payload(url: str, content_type: str) -> bool:
+    """Allow direct file URLs / file content-types; reject HTML pages."""
+    ctype = _content_type_base(content_type)
+    if ctype.startswith("text/html") or ctype in {
+        "application/xhtml+xml",
+        "text/xml",
+        "application/xml",
+    }:
+        return False
+    if _url_has_safe_extension(url):
+        # File-like URL: accept empty/unknown type or known binary types.
+        return (
+            not ctype
+            or ctype in _SAFE_CONTENT_TYPES
+            or ctype.startswith("application/")
+        )
+    # No file extension: only accept explicit document MIME types.
+    return ctype in (_SAFE_CONTENT_TYPES - {"application/octet-stream"})
+
+
+def _download_canonical_url(url: Optional[str]) -> Optional[bytes]:
+    """Fetch bytes from a public CanonicalUrl when it looks like a real file.
+
+    Soft-fails on HTML pages, oversized bodies, timeouts, and network errors.
+    """
+    if url is None:
+        return None
+    text = str(url).strip()
+    if not text or text.lower() in {"none", "null", "—", "-"}:
+        return None
+    if not text.startswith(("http://", "https://")):
+        return None
+
+    try:
+        import requests
+    except ImportError:
+        return None
+
+    try:
+        response = requests.get(
+            text,
+            timeout=_URL_TIMEOUT_SEC,
+            stream=True,
+            allow_redirects=True,
+            headers={"User-Agent": "V2G-Intelligence-Platform/document-export"},
+        )
+        if response.status_code >= 400:
+            response.close()
+            return None
+
+        content_type = response.headers.get("Content-Type", "")
+        final_url = str(getattr(response, "url", text) or text)
+        if not (
+            _is_safe_file_payload(text, content_type)
+            or _is_safe_file_payload(final_url, content_type)
+        ):
+            response.close()
+            return None
+
+        chunks: list[bytes] = []
+        total = 0
+        for chunk in response.iter_content(chunk_size=64 * 1024):
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > _MAX_URL_BYTES:
+                response.close()
+                return None
+            chunks.append(chunk)
+        response.close()
+        data = b"".join(chunks)
+        if not data:
+            return None
+        # Reject HTML mistaken as a binary payload.
+        head = data[:200].lstrip().lower()
+        if head.startswith((b"<!doctype html", b"<html", b"<head")):
+            return None
+        return data
+    except Exception:
+        return None
+
+
 def resolve_document_bytes(
     storage_path: Optional[str],
     *,
     project_root: Optional[Path] = None,
+    canonical_url: Optional[str] = None,
 ) -> Optional[bytes]:
-    """Load file bytes for a document storage path, or None when unavailable."""
-    if storage_path is None:
-        return None
-    text = str(storage_path).strip()
-    if not text or text.lower() in {"none", "null", "—", "-"}:
-        return None
-
+    """Load file bytes for a document storage path / safe URL, or None."""
     root = project_root or _PROJECT_ROOT
 
-    local = _read_local_file(text, root)
-    if local is not None:
-        return local
+    if storage_path is not None:
+        text = str(storage_path).strip()
+        if text and text.lower() not in {"none", "null", "—", "-"}:
+            local = _read_local_file(text, root)
+            if local is not None:
+                return local
 
-    if text.lower().startswith("mock://"):
-        return None
+            if not text.lower().startswith("mock://"):
+                azure = _download_azure_blob(text)
+                if azure is not None:
+                    return azure
 
-    return _download_azure_blob(text)
+            # Blob path itself may be an https URL to the file.
+            if text.startswith(("http://", "https://")):
+                via_path = _download_canonical_url(text)
+                if via_path is not None:
+                    return via_path
+
+    return _download_canonical_url(canonical_url)
 
 
 def build_documents_zip(
@@ -183,8 +324,9 @@ def build_documents_zip(
 ) -> DocumentZipResult:
     """Pack available files for the given document rows into a ZIP.
 
-    Rows without a readable Blob / local file are skipped. The ZIP may be empty
-    when every path is missing — callers should surface a clear message.
+    Rows without a readable Blob / local file / safe CanonicalUrl are skipped.
+    The ZIP may be empty when every path is missing — callers should surface a
+    clear soft-empty message.
     """
     root = project_root or _PROJECT_ROOT
     buffer = io.BytesIO()
@@ -195,17 +337,22 @@ def build_documents_zip(
     with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         for row in rows:
             storage = row.get("blob_storage_path")
+            canonical = row.get("canonical_url")
             data = resolve_document_bytes(
                 None if storage is None else str(storage),
                 project_root=root,
+                canonical_url=None if canonical is None else str(canonical),
             )
             if data is None:
                 skipped += 1
                 continue
+            name_source = str(
+                storage or canonical or "document.bin"
+            )
             arcname = _safe_arcname(
                 row.get("document_id"),
                 row.get("title") or row.get("doc_code"),
-                str(storage or "document.bin"),
+                name_source,
             )
             if arcname in used_names:
                 stem, ext = os.path.splitext(arcname)

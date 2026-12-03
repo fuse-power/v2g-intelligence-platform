@@ -128,7 +128,7 @@ class DocumentExportTests(unittest.TestCase):
                     "os.environ",
                     {
                         "AZURE_STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true",
-                        "AZURE_BLOB_CONTAINER_NAME": "pdfs",
+                        "AZURE_BLOB_CONTAINER_NAME": "manual-documents",
                     },
                     clear=False,
                 ),
@@ -138,14 +138,99 @@ class DocumentExportTests(unittest.TestCase):
                 ),
             ):
                 data = resolve_document_bytes(
-                    "pdfs/remote.pdf", project_root=root
+                    "manual-documents/remote.pdf", project_root=root
                 )
 
             self.assertEqual(data, b"%PDF-azure")
             service.get_blob_client.assert_called_once_with(
-                container="pdfs", blob="remote.pdf"
+                container="manual-documents", blob="remote.pdf"
             )
             service.close.assert_called_once()
+
+    def test_resolve_falls_back_to_canonical_pdf_url(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            response = Mock()
+            response.status_code = 200
+            response.headers = {"Content-Type": "application/pdf"}
+            response.url = (
+                "https://www.vgicouncil.org/s/example-filing.pdf"
+            )
+            response.iter_content.return_value = [b"%PDF-canonical"]
+            response.close = Mock()
+
+            # No Azure connection string → fall back to CanonicalUrl PDF.
+            clean_env = {
+                k: v
+                for k, v in __import__("os").environ.items()
+                if not k.startswith("AZURE_")
+            }
+            with (
+                patch.dict("os.environ", clean_env, clear=True),
+                patch("requests.get", return_value=response) as get_mock,
+            ):
+                data = resolve_document_bytes(
+                    "manual-documents/missing-on-disk.pdf",
+                    project_root=root,
+                    canonical_url=(
+                        "https://www.vgicouncil.org/s/example-filing.pdf"
+                    ),
+                )
+
+            self.assertEqual(data, b"%PDF-canonical")
+            get_mock.assert_called_once()
+
+    def test_resolve_skips_html_canonical_url(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            response = Mock()
+            response.status_code = 200
+            response.headers = {"Content-Type": "text/html; charset=utf-8"}
+            response.url = "https://news.gov.bc.ca/releases/example"
+            response.iter_content.return_value = [
+                b"<!DOCTYPE html><html><body>news</body></html>"
+            ]
+            response.close = Mock()
+
+            with patch("requests.get", return_value=response):
+                data = resolve_document_bytes(
+                    None,
+                    project_root=root,
+                    canonical_url="https://news.gov.bc.ca/releases/example",
+                )
+            self.assertIsNone(data)
+
+    def test_build_zip_uses_canonical_url_when_blob_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            response = Mock()
+            response.status_code = 200
+            response.headers = {"Content-Type": "application/pdf"}
+            response.url = "https://example.org/docs/a.pdf"
+            response.iter_content.return_value = [b"%PDF-from-url"]
+            response.close = Mock()
+
+            rows = [
+                {
+                    "document_id": 52,
+                    "title": "VGIC Filing",
+                    "blob_storage_path": (
+                        "manual-documents/Vehicle-Grid/filing.pdf"
+                    ),
+                    "canonical_url": "https://example.org/docs/a.pdf",
+                }
+            ]
+            with (
+                patch.dict("os.environ", {}, clear=True),
+                patch("requests.get", return_value=response),
+            ):
+                result = build_documents_zip(rows, project_root=root)
+
+            self.assertEqual(result.included, 1)
+            self.assertEqual(result.skipped, 0)
+            self.assertTrue(result.ready)
+            with zipfile.ZipFile(io.BytesIO(result.zip_bytes)) as zf:
+                self.assertEqual(zf.read(zf.namelist()[0]), b"%PDF-from-url")
 
 
 if __name__ == "__main__":
