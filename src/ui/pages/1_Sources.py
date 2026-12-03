@@ -87,151 +87,247 @@ def _jurisdiction_options() -> list[tuple[str, int]]:
     return sorted(((label, jid) for jid, label in by_id.items()), key=lambda t: t[0])
 
 
-def _render_add_source_form() -> None:
-    """Collect a publisher + endpoint; insert when the corpus is writable."""
+_MAX_ENDPOINTS = 8
+
+
+def _endpoint_row_count() -> int:
+    raw = st.session_state.get("sources_add_ep_count", 1)
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        n = 1
+    return max(1, min(_MAX_ENDPOINTS, n))
+
+
+def _open_add_source_dialog() -> None:
+    """Reset row state and keep the Add source dialog open across reruns."""
+    st.session_state["sources_add_ep_count"] = 1
+    st.session_state["sources_add_dialog_open"] = True
+
+
+@st.dialog("Add source")
+def _add_source_dialog() -> None:
+    """Modal form: one Source, one or more nested Endpoints."""
     import db as _db
 
     writable = _db.db_writable()
-    success = st.session_state.get("sources_add_success")
-
-    with st.expander("Add source", expanded=bool(success) or not writable):
-        st.caption(
-            "Register a publisher (Source), then its primary discovery Endpoint "
-            "under that source. Required Source fields are Organization, "
-            "Jurisdiction, and Discovery URL."
+    st.caption(
+        "Register a publisher (Source), then one or more ingest Endpoints "
+        "under that source. Required Source fields are Organization, "
+        "Jurisdiction, and Discovery URL."
+    )
+    if not writable:
+        st.info(
+            "This corpus connection is read-only. You can still fill the form "
+            "to validate inputs; saving requires the writable Azure database."
         )
-        if not writable:
-            st.info(
-                "This corpus connection is read-only. You can still fill the form "
-                "to validate inputs; saving requires the writable Azure database."
-            )
 
-        if success:
-            st.success(
-                success.get("message")
-                or "Source saved. Open the discovery URL to confirm the publisher site."
-            )
-            open_url = success.get("discovery_url")
-            if open_url:
-                if hasattr(st, "link_button"):
-                    st.link_button("Open source", open_url, type="primary")
-                else:
-                    st.markdown(f"[Open source]({open_url})")
-            if st.button("Add another source", key="sources_add_another"):
-                st.session_state.pop("sources_add_success", None)
-                st.rerun()
-            return
+    n_endpoints = _endpoint_row_count()
+    ctrl_a, ctrl_b, ctrl_c = st.columns([1.1, 1.1, 2])
+    with ctrl_a:
+        if st.button(
+            "Add endpoint",
+            key="sources_add_ep_plus",
+            disabled=n_endpoints >= _MAX_ENDPOINTS,
+            use_container_width=True,
+        ):
+            st.session_state["sources_add_ep_count"] = n_endpoints + 1
+            st.rerun()
+    with ctrl_b:
+        if st.button(
+            "Remove endpoint",
+            key="sources_add_ep_minus",
+            disabled=n_endpoints <= 1,
+            use_container_width=True,
+        ):
+            st.session_state["sources_add_ep_count"] = n_endpoints - 1
+            st.rerun()
+    with ctrl_c:
+        st.caption(f"{n_endpoints} endpoint row(s) under this Source.")
 
-        juris_opts = _jurisdiction_options()
-        label_to_id = {label: jid for label, jid in juris_opts}
-        labels = [label for label, _ in juris_opts] or ["—"]
+    juris_opts = _jurisdiction_options()
+    label_to_id = {label: jid for label, jid in juris_opts}
+    labels = [label for label, _ in juris_opts] or ["—"]
 
-        with st.form("add_source_form", clear_on_submit=False):
-            # Parent: Source
-            st.markdown("##### Source")
-            st.caption("Publisher record saved to Sources.")
-            organization = st.text_input(
-                "Organization",
-                placeholder="Publisher or agency name",
-            )
-            jurisdiction_label = st.selectbox(
-                "Jurisdiction",
-                options=labels,
-                index=0,
-            )
-            discovery_url = st.text_input(
-                "Discovery URL",
-                placeholder="https://…",
-                help="Landing or discovery page for this publisher (required).",
-            )
+    with st.form("add_source_form", clear_on_submit=False):
+        # Parent: Source
+        st.markdown("##### Source")
+        st.caption("Publisher record saved to Sources.")
+        organization = st.text_input(
+            "Organization",
+            placeholder="Publisher or agency name",
+        )
+        jurisdiction_label = st.selectbox(
+            "Jurisdiction",
+            options=labels,
+            index=0,
+        )
+        discovery_url = st.text_input(
+            "Discovery URL",
+            placeholder="https://…",
+            help="Landing or discovery page for this publisher (required).",
+        )
 
-            # Child: Endpoint nested under Source (indented / bordered when available)
-            _gutter, ep_col = st.columns([0.06, 0.94])
-            with ep_col:
+        # Children: Endpoint rows nested under Source
+        _gutter, ep_col = st.columns([0.06, 0.94])
+        with ep_col:
+            st.markdown("###### Endpoints (under this Source)")
+            st.caption(
+                "Each row is a child ingest endpoint saved with the publisher. "
+                "Add as many as you need before submitting."
+            )
+            endpoint_rows: list[dict[str, str]] = []
+            for i in range(n_endpoints):
                 try:
                     ep_box = st.container(border=True)
                 except TypeError:
                     ep_box = st.container()
                 with ep_box:
-                    st.markdown("###### Endpoint (under this Source)")
-                    st.caption(
-                        "Child of the Source above — primary ingest endpoint "
-                        "saved with the publisher."
-                    )
-                    endpoint_name = st.text_input(
+                    st.markdown(f"**Endpoint {i + 1}**")
+                    ep_name = st.text_input(
                         "Endpoint name (optional)",
-                        placeholder="Defaults to Organization — discovery",
-                        help="Label for the endpoint that hangs off this source.",
+                        key=f"sources_add_ep_name_{i}",
+                        placeholder=(
+                            "Defaults to Organization — discovery"
+                            if i == 0
+                            else f"Defaults to Organization — endpoint {i + 1}"
+                        ),
+                        help="Label for this endpoint under the source.",
                     )
                     fetch_type = st.selectbox(
                         "Fetch type",
                         options=list(_FETCH_TYPES),
                         index=1,
+                        key=f"sources_add_ep_fetch_{i}",
                         help="How this endpoint should be ingested.",
                     )
+                    endpoint_rows.append(
+                        {
+                            "name": (ep_name or "").strip(),
+                            "fetch_type": str(fetch_type or "").strip(),
+                        }
+                    )
 
-            submitted = st.form_submit_button(
-                "Add source",
-                type="primary",
-                use_container_width=True,
-            )
-
-        if not submitted:
-            return
-
-        jid: Optional[int] = label_to_id.get(jurisdiction_label)
-        if jid is None and juris_opts:
-            jid = juris_opts[0][1]
-
-        # Client-side validation before touching the database.
-        errors: list[str] = []
-        if not (organization or "").strip():
-            errors.append("Organization is required.")
-        if jid is None:
-            errors.append("Jurisdiction is required.")
-        if not (discovery_url or "").strip():
-            errors.append("Discovery URL is required.")
-        elif not _looks_like_url(discovery_url):
-            errors.append("Discovery URL must be a valid http:// or https:// link.")
-        if fetch_type not in _FETCH_TYPES:
-            errors.append("Choose a fetch type: RSS, HTML, PDF, or Manual.")
-
-        if errors:
-            for msg in errors:
-                st.error(msg)
-            return
-
-        result = _db.insert_source_with_endpoint(
-            organization=organization.strip(),
-            jurisdiction_id=int(jid),
-            discovery_url=discovery_url.strip(),
-            fetch_type=fetch_type,
-            endpoint_name=(endpoint_name or "").strip() or None,
+        submitted = st.form_submit_button(
+            "Save source",
+            type="primary",
+            use_container_width=True,
         )
 
-        if result.get("ok"):
-            code = result.get("source_code") or "—"
-            st.session_state["sources_add_success"] = {
-                "message": (
-                    f"Saved **{organization.strip()}** "
-                    f"(code {code}) with an active discovery endpoint."
-                ),
-                "discovery_url": result.get("discovery_url") or discovery_url.strip(),
+    if not submitted:
+        return
+
+    jid: Optional[int] = label_to_id.get(jurisdiction_label)
+    if jid is None and juris_opts:
+        jid = juris_opts[0][1]
+
+    errors: list[str] = []
+    if not (organization or "").strip():
+        errors.append("Organization is required.")
+    if jid is None:
+        errors.append("Jurisdiction is required.")
+    if not (discovery_url or "").strip():
+        errors.append("Discovery URL is required.")
+    elif not _looks_like_url(discovery_url):
+        errors.append("Discovery URL must be a valid http:// or https:// link.")
+    if not endpoint_rows:
+        errors.append("Add at least one endpoint.")
+    for i, row in enumerate(endpoint_rows):
+        if row["fetch_type"] not in _FETCH_TYPES:
+            errors.append(
+                f"Endpoint {i + 1}: choose a fetch type — RSS, HTML, PDF, or Manual."
+            )
+
+    if errors:
+        for msg in errors:
+            st.error(msg)
+        return
+
+    result = _db.insert_source_with_endpoints(
+        organization=organization.strip(),
+        jurisdiction_id=int(jid),
+        discovery_url=discovery_url.strip(),
+        endpoints=[
+            {
+                "name": row["name"] or None,
+                "fetch_type": row["fetch_type"],
             }
-            try:
-                cached_list_sources.clear()
-            except Exception:  # noqa: BLE001
-                pass
-            st.rerun()
+            for row in endpoint_rows
+        ],
+    )
 
-        err = result.get("error") or "Could not save this source."
-        if not result.get("writable"):
-            st.warning(err)
-        else:
-            st.error(err)
+    if result.get("ok"):
+        code = result.get("source_code") or "—"
+        ep_count = int(result.get("endpoint_count") or len(endpoint_rows))
+        ep_label = "endpoint" if ep_count == 1 else "endpoints"
+        st.session_state["sources_add_success"] = {
+            "message": (
+                f"Saved **{organization.strip()}** "
+                f"(code {code}) with {ep_count} active {ep_label}."
+            ),
+            "discovery_url": result.get("discovery_url") or discovery_url.strip(),
+        }
+        st.session_state.pop("sources_add_dialog_open", None)
+        try:
+            cached_list_sources.clear()
+        except Exception:  # noqa: BLE001
+            pass
+        st.rerun()
+        return
+
+    err = result.get("error") or "Could not save this source."
+    if not result.get("writable"):
+        st.warning(err)
+    else:
+        st.error(err)
 
 
-_render_add_source_form()
+def _render_add_source_controls() -> None:
+    """Page-level Add source button, success banner, and dialog opener."""
+    success = st.session_state.get("sources_add_success")
+    if success:
+        st.success(
+            success.get("message")
+            or "Source saved. Open the discovery URL to confirm the publisher site."
+        )
+        open_url = success.get("discovery_url")
+        b1, b2 = st.columns([1, 1])
+        with b1:
+            if open_url:
+                if hasattr(st, "link_button"):
+                    st.link_button(
+                        "Open source",
+                        open_url,
+                        type="primary",
+                        use_container_width=True,
+                    )
+                else:
+                    st.markdown(f"[Open source]({open_url})")
+        with b2:
+            if st.button(
+                "Add another source",
+                key="sources_add_another",
+                use_container_width=True,
+            ):
+                st.session_state.pop("sources_add_success", None)
+                _open_add_source_dialog()
+
+    top = st.columns([1, 3])
+    with top[0]:
+        if st.button(
+            "Add source",
+            key="sources_open_add_dialog",
+            type="primary",
+            use_container_width=True,
+        ):
+            st.session_state.pop("sources_add_success", None)
+            _open_add_source_dialog()
+
+    if st.session_state.get("sources_add_dialog_open"):
+        _add_source_dialog()
+
+
+_render_add_source_controls()
 
 try:
     with st.spinner("Loading sources…"):

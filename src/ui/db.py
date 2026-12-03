@@ -47,6 +47,7 @@ __all__ = [
     "get_kpis",
     "get_kpis_filtered",
     "insert_source_with_endpoint",
+    "insert_source_with_endpoints",
     "list_document_types",
     "list_documents",
     "list_jurisdictions",
@@ -611,30 +612,30 @@ def _allocate_source_code(existing: list[str], jurisdiction_id: int) -> str:
     return f"UI-{uuid.uuid4().hex[:8].upper()}"
 
 
-def insert_source_with_endpoint(
+def insert_source_with_endpoints(
     *,
     organization: str,
     jurisdiction_id: int,
     discovery_url: str,
-    fetch_type: str,
-    endpoint_name: Optional[str] = None,
+    endpoints: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Insert dbo.Sources + dbo.SourceEndpoints (Azure). Soft-fails when read-only.
+    """Insert dbo.Sources then one or more dbo.SourceEndpoints (Azure).
 
-    Returns a result dict:
-      ok, writable, source_id, endpoint_id, source_code, discovery_url, error
-    Never raises for expected read-only / permission failures.
+    ``endpoints`` items use keys ``fetch_type`` (required) and optional ``name``.
+    Soft-fails when read-only. Returns:
+      ok, writable, source_id, endpoint_id, endpoint_ids, endpoint_count,
+      source_code, discovery_url, error
     """
     org = (organization or "").strip()
     url = (discovery_url or "").strip()
-    fetch_label = (fetch_type or "").strip()
-    ep_name = (endpoint_name or "").strip()
 
     result: dict[str, Any] = {
         "ok": False,
         "writable": db_writable(),
         "source_id": None,
         "endpoint_id": None,
+        "endpoint_ids": [],
+        "endpoint_count": 0,
         "source_code": None,
         "discovery_url": url or None,
         "error": None,
@@ -658,14 +659,28 @@ def insert_source_with_endpoint(
         result["error"] = "Discovery URL must start with http:// or https://."
         return result
 
-    mapped = _FETCH_TYPE_MAP.get(fetch_label)
-    if not mapped:
-        result["error"] = "Choose a fetch type: RSS, HTML, PDF, or Manual."
+    if not endpoints:
+        result["error"] = "Add at least one endpoint (name + fetch type)."
         return result
-    ingestion_method, content_type = mapped
 
-    if not ep_name:
-        ep_name = f"{org} — discovery"
+    prepared: list[tuple[str, str, str]] = []
+    for idx, raw in enumerate(endpoints):
+        fetch_label = str((raw or {}).get("fetch_type") or "").strip()
+        mapped = _FETCH_TYPE_MAP.get(fetch_label)
+        if not mapped:
+            result["error"] = (
+                f"Endpoint {idx + 1}: choose a fetch type — RSS, HTML, PDF, or Manual."
+            )
+            return result
+        ingestion_method, content_type = mapped
+        ep_name = str((raw or {}).get("name") or "").strip()
+        if not ep_name:
+            ep_name = (
+                f"{org} — discovery"
+                if idx == 0
+                else f"{org} — endpoint {idx + 1}"
+            )
+        prepared.append((ep_name, ingestion_method, content_type))
 
     if not db_writable():
         result["error"] = (
@@ -729,57 +744,82 @@ def insert_source_with_endpoint(
                 result["error"] = "Source insert did not return an id."
                 return result
 
-            cur.execute(
-                """
-                INSERT INTO dbo.SourceEndpoints (
-                    SourceId,
-                    EndpointName,
-                    Url,
-                    IngestionMethod,
-                    ContentType,
-                    IsActive
+            endpoint_ids: list[int] = []
+            for ep_name, ingestion_method, content_type in prepared:
+                cur.execute(
+                    """
+                    INSERT INTO dbo.SourceEndpoints (
+                        SourceId,
+                        EndpointName,
+                        Url,
+                        IngestionMethod,
+                        ContentType,
+                        IsActive
+                    )
+                    OUTPUT INSERTED.EndpointId
+                    VALUES (?, ?, ?, ?, ?, 1)
+                    """,
+                    (
+                        source_id,
+                        ep_name[:512],
+                        url[:2048],
+                        ingestion_method,
+                        content_type,
+                    ),
                 )
-                OUTPUT INSERTED.EndpointId
-                VALUES (?, ?, ?, ?, ?, 1)
-                """,
-                (
-                    source_id,
-                    ep_name[:512],
-                    url[:2048],
-                    ingestion_method,
-                    content_type,
-                ),
-            )
-            row = cur.fetchone()
-            endpoint_id = int(row[0]) if row else None
-            try:
-                while cur.nextset():
-                    pass
-            except Exception:  # noqa: BLE001
-                pass
-            if endpoint_id is None:
-                cur.execute("SELECT CAST(SCOPE_IDENTITY() AS INT)")
                 row = cur.fetchone()
                 endpoint_id = int(row[0]) if row else None
-            if endpoint_id is None:
                 try:
-                    conn.rollback()
+                    while cur.nextset():
+                        pass
                 except Exception:  # noqa: BLE001
                     pass
-                result["error"] = "Endpoint insert did not return an id."
-                return result
+                if endpoint_id is None:
+                    cur.execute("SELECT CAST(SCOPE_IDENTITY() AS INT)")
+                    row = cur.fetchone()
+                    endpoint_id = int(row[0]) if row else None
+                if endpoint_id is None:
+                    try:
+                        conn.rollback()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    result["error"] = "Endpoint insert did not return an id."
+                    return result
+                endpoint_ids.append(endpoint_id)
 
             conn.commit()
 
         result["ok"] = True
         result["source_id"] = source_id
-        result["endpoint_id"] = endpoint_id
+        result["endpoint_id"] = endpoint_ids[0] if endpoint_ids else None
+        result["endpoint_ids"] = endpoint_ids
+        result["endpoint_count"] = len(endpoint_ids)
         result["source_code"] = source_code
         result["discovery_url"] = url
         return result
     except Exception as exc:  # noqa: BLE001 — soft-fail for UI
         result["error"] = _sanitize_user_error(exc)
         return result
+
+
+def insert_source_with_endpoint(
+    *,
+    organization: str,
+    jurisdiction_id: int,
+    discovery_url: str,
+    fetch_type: str,
+    endpoint_name: Optional[str] = None,
+) -> dict[str, Any]:
+    """Insert dbo.Sources + one dbo.SourceEndpoints row (Azure). Soft-fails when read-only.
+
+    Thin wrapper over :func:`insert_source_with_endpoints` for single-endpoint callers.
+    """
+    return insert_source_with_endpoints(
+        organization=organization,
+        jurisdiction_id=jurisdiction_id,
+        discovery_url=discovery_url,
+        endpoints=[{"fetch_type": fetch_type, "name": endpoint_name}],
+    )
 
 
 def list_documents(

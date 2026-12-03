@@ -227,15 +227,14 @@ def build_documents_zip(
 
 
 def success_message(result: DocumentZipResult) -> str:
-    """Supervisor-facing summary after a successful ZIP build."""
+    """Supervisor-facing summary after a ZIP build (soft empty state; no failure dump)."""
     if result.included <= 0:
         if result.skipped:
             return (
-                f"No files were available to download. "
-                f"{result.skipped} document(s) had a missing or unreadable file."
+                "No stored files are available for download in this filter set yet."
             )
         return "No documents in the current filter set."
     base = f"ZIP ready with {result.included} file(s)."
     if result.skipped:
-        return f"{base} Skipped {result.skipped} document(s) with missing files."
+        return f"{base} Some matching documents do not have stored files yet."
     return base
