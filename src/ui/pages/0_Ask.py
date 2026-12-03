@@ -549,7 +549,12 @@ def _render_transcript() -> None:
                         if len(doc_types) == 1
                         else "Matched document types"
                     )
-                    st.caption(f"{label}: {'; '.join(doc_types)}")
+                    # Quiet Inter caption under the answer (left-aligned; not a banner).
+                    st.markdown(
+                        f'<p class="v2g-answer-match">{escape(label)}: '
+                        f'{escape("; ".join(doc_types))}</p>',
+                        unsafe_allow_html=True,
+                    )
                 sources = msg.get("sources") or []
                 by_n = {str(s.get("cite_n")): s for s in sources if s.get("cite_n") is not None}
                 cite_nums = sorted(
