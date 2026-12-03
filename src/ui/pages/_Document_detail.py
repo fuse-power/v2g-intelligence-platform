@@ -1,4 +1,4 @@
-"""Document detail — supervisor-facing metadata and active text (hidden from nav)."""
+"""Document detail — metadata and active text (hidden from nav)."""
 
 from __future__ import annotations
 

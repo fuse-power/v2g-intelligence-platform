@@ -17,7 +17,7 @@ _ALL = "All"
 
 
 def _title_code(code: str) -> str:
-    """POLICY_LEGISLATION / v2g_bidirectional → readable supervisor-facing label."""
+    """POLICY_LEGISLATION / v2g_bidirectional → readable display label."""
     return str(code).replace("_", " ").strip().title()
 
 
