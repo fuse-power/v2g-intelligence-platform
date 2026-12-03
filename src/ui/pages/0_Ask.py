@@ -26,11 +26,19 @@ from ask_format import (  # noqa: E402
     source_url,
 )
 from ask_logging import log_ask_interaction  # noqa: E402
+from classification_labels import (  # noqa: E402
+    active_multi as _isaac_active_multi,
+    category_options as _isaac_category_options,
+    codes_from_display as _isaac_codes_from_display,
+    display_labels as _isaac_display_labels,
+    display_map as _isaac_display_map,
+    tag_options as _isaac_tag_options,
+)
 from jurisdiction_labels import label_for  # noqa: E402
 from rag.conversation import HISTORY_TURN_LIMIT, clear_conversation_state  # noqa: E402
 from rag.retrieval import ANSWER_MODEL, ask as rag_ask  # noqa: E402
 from theme import bootstrap, page_header, render_db_error  # noqa: E402
-from ui_cache import cached_list_jurisdictions  # noqa: E402
+from ui_cache import cached_list_documents, cached_list_jurisdictions  # noqa: E402
 
 CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
 CHAT_DIR.mkdir(parents=True, exist_ok=True)
@@ -178,6 +186,59 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
             }
         )
     return mapped
+
+
+def _isaac_selected_codes() -> tuple[Optional[list[str]], Optional[list[str]]]:
+    """Canonical Isaac category/tag codes from Ask scope session widgets."""
+    cat_map = _isaac_display_map(_isaac_category_options())
+    tag_map = _isaac_display_map(_isaac_tag_options())
+    cats = _isaac_codes_from_display(
+        _isaac_active_multi(st.session_state.get("ask_isaac_cats")),
+        cat_map,
+    )
+    tags = _isaac_codes_from_display(
+        _isaac_active_multi(st.session_state.get("ask_isaac_tags")),
+        tag_map,
+    )
+    return cats, tags
+
+
+def _soft_filter_sources_by_isaac(
+    sources: list[dict[str, Any]],
+    *,
+    content_categories: Optional[list[str]],
+    content_tags: Optional[list[str]],
+) -> list[dict[str, Any]]:
+    """Prefer citations whose documents carry matching ClassificationJson labels.
+
+    Soft-fail: if filters are empty, labeling lookup fails, or filtering would
+    drop every citation, return the original list unchanged.
+    """
+    if not content_categories and not content_tags:
+        return sources
+    if not sources:
+        return sources
+    try:
+        labeled = cached_list_documents(
+            content_categories=tuple(content_categories) if content_categories else None,
+            content_tags=tuple(content_tags) if content_tags else None,
+        )
+    except Exception:  # noqa: BLE001
+        return sources
+    if not labeled:
+        # Corpus has no matching labels for this selection — keep answer sources.
+        return sources
+    allowed = {int(r["document_id"]) for r in labeled if r.get("document_id") is not None}
+    kept: list[dict[str, Any]] = []
+    for src in sources:
+        raw_id = src.get("document_id")
+        try:
+            doc_id = int(raw_id) if raw_id not in (None, "") else None
+        except (TypeError, ValueError):
+            doc_id = None
+        if doc_id is None or doc_id in allowed:
+            kept.append(src)
+    return kept if kept else sources
 
 
 def _prior_history() -> list[dict[str, str]]:
@@ -382,6 +443,12 @@ def _run_ask(question: str) -> None:
             if not isinstance(meta, dict):
                 meta = {"rewritten": meta, "followups": []}
             answer_text, mapped = _postprocess_answer(question, answer_text, rag_sources)
+            isaac_cats, isaac_tags = _isaac_selected_codes()
+            mapped = _soft_filter_sources_by_isaac(
+                mapped,
+                content_categories=isaac_cats,
+                content_tags=isaac_tags,
+            )
             status.update(label="Answer ready", state="complete")
     except Exception as exc:  # noqa: BLE001
         render_db_error(exc)
@@ -623,6 +690,9 @@ if _prev_juris and _prev_juris not in juris_options:
         st.session_state.ask_juris = (
             _mapped if _mapped in juris_options else "All"
         )
+_isaac_cat_disp = _isaac_display_labels(_isaac_category_options())
+_isaac_tag_disp = _isaac_display_labels(_isaac_tag_options())
+
 with st.sidebar.expander("Ask scope", expanded=False):
     st.selectbox(
         "Jurisdiction",
@@ -630,6 +700,44 @@ with st.sidebar.expander("Ask scope", expanded=False):
         key="ask_juris",
         help="Limits Ask scope when the retriever supports jurisdiction filters.",
     )
+    if _isaac_cat_disp:
+        if hasattr(st, "pills"):
+            st.pills(
+                "Content category (Isaac)",
+                options=["All"] + _isaac_cat_disp,
+                selection_mode="multi",
+                default=["All"],
+                key="ask_isaac_cats",
+                help="Prefer citations labeled with these Isaac content categories when present.",
+            )
+        else:
+            st.multiselect(
+                "Content category (Isaac)",
+                options=_isaac_cat_disp,
+                default=[],
+                key="ask_isaac_cats",
+            )
+    if _isaac_tag_disp:
+        if hasattr(st, "pills"):
+            st.pills(
+                "Content tags",
+                options=["All"] + _isaac_tag_disp,
+                selection_mode="multi",
+                default=["All"],
+                key="ask_isaac_tags",
+                help="Prefer citations labeled with these Isaac topic tags when present.",
+            )
+        else:
+            st.multiselect(
+                "Content tags",
+                options=_isaac_tag_disp,
+                default=[],
+                key="ask_isaac_tags",
+            )
+    if _isaac_cat_disp or _isaac_tag_disp:
+        st.caption(
+            "Content category (Isaac) is separate from publisher site-type categories."
+        )
     st.checkbox(
         "Suggest follow-ups",
         key="ask_suggest_followups",
@@ -662,6 +770,7 @@ if st.session_state.pop("_ask_toast_as_of", None):
     )
 
 # Removable active-filter chips
+_ask_isaac_cats, _ask_isaac_tags = _isaac_selected_codes()
 chip_cols = st.columns([6, 1])
 with chip_cols[0]:
     chips: list[str] = []
@@ -670,6 +779,16 @@ with chip_cols[0]:
         chips.append(f"Jurisdiction: {juris_val}")
     if st.session_state.get("ask_as_of"):
         chips.append(f"As-of: {st.session_state.ask_as_of.isoformat()}")
+    if _ask_isaac_cats:
+        chips.append(
+            "Content category (Isaac): "
+            + ", ".join(c.replace("_", " ").title() for c in _ask_isaac_cats)
+        )
+    if _ask_isaac_tags:
+        chips.append(
+            "Content tags: "
+            + ", ".join(t.replace("_", " ").title() for t in _ask_isaac_tags)
+        )
     if chips:
         st.caption("Active filters")
         c_row = st.columns(len(chips))
@@ -680,13 +799,18 @@ with chip_cols[0]:
                     unsafe_allow_html=True,
                 )
 with chip_cols[1]:
-    if (st.session_state.get("ask_juris") not in (None, "All")) or st.session_state.get(
-        "ask_as_of"
+    if (
+        (st.session_state.get("ask_juris") not in (None, "All"))
+        or st.session_state.get("ask_as_of")
+        or _ask_isaac_cats
+        or _ask_isaac_tags
     ):
         if st.button("Clear filters", use_container_width=True):
             st.session_state.ask_juris = "All"
             st.session_state.ask_as_of = None
             st.session_state.ask_use_as_of = False
+            st.session_state.ask_isaac_cats = ["All"]
+            st.session_state.ask_isaac_tags = ["All"]
             st.rerun()
 
 # Chat + optional source side panel (split layout — chat stays visible)

@@ -8,9 +8,21 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
+from classification_labels import (
+    active_multi as _isaac_active_multi,
+    category_options as _isaac_category_options,
+    codes_from_display as _isaac_codes_from_display,
+    display_labels as _isaac_display_labels,
+    display_map as _isaac_display_map,
+    tag_options as _isaac_tag_options,
+)
 from jurisdiction_labels import SHORT_NAMES, code_for, label_for
 from theme import bootstrap, page_header, render_db_error
-from ui_cache import cached_list_jurisdictions, cached_list_sources
+from ui_cache import (
+    cached_list_jurisdictions,
+    cached_list_sources,
+    cached_source_codes_for_content_labels,
+)
 
 bootstrap("V2G Intelligence — Sources", watermark_position="bottom right")
 page_header(
@@ -394,21 +406,92 @@ with f2:
     if cat_opts:
         if hasattr(st, "pills"):
             cat_sel = st.pills(
-                "Category",
+                "Publisher category (site type)",
                 options=["All"] + cat_opts,
                 selection_mode="multi",
                 default=["All"],
                 key="sources_cat_pills",
+                help="Fuse starter site-type for the publisher — not Isaac content categories.",
             )
         else:
             cat_sel = st.multiselect(
-                "Category",
+                "Publisher category (site type)",
                 options=cat_opts,
                 default=[],
                 key="sources_cat_ms",
+                help="Fuse starter site-type for the publisher — not Isaac content categories.",
             )
     else:
         cat_sel = None
+
+# Isaac content labels (config on disk) — distinct from publisher site-type.
+_isaac_cats = _isaac_category_options()
+_isaac_tags = _isaac_tag_options()
+_cat_disp_map = _isaac_display_map(_isaac_cats)
+_tag_disp_map = _isaac_display_map(_isaac_tags)
+_cat_disp = _isaac_display_labels(_isaac_cats)
+_tag_disp = _isaac_display_labels(_isaac_tags)
+content_cat_codes: Optional[list[str]] = None
+content_tag_codes: Optional[list[str]] = None
+
+if _cat_disp or _tag_disp:
+    st.caption(
+        "Content category (Isaac) filters publishers that have at least one "
+        "labeled document. Separate from Publisher category (site type)."
+    )
+    ic1, ic2 = st.columns(2)
+    with ic1:
+        if _cat_disp:
+            if hasattr(st, "pills"):
+                isaac_cat_sel = st.pills(
+                    "Content category (Isaac)",
+                    options=["All"] + _cat_disp,
+                    selection_mode="multi",
+                    default=["All"],
+                    key="sources_isaac_cat_pills",
+                )
+            else:
+                isaac_cat_sel = st.multiselect(
+                    "Content category (Isaac)",
+                    options=_cat_disp,
+                    default=[],
+                    key="sources_isaac_cat_ms",
+                )
+            content_cat_codes = _isaac_codes_from_display(
+                _isaac_active_multi(isaac_cat_sel),
+                _cat_disp_map,
+            )
+    with ic2:
+        if _tag_disp:
+            if hasattr(st, "pills"):
+                isaac_tag_sel = st.pills(
+                    "Content tags",
+                    options=["All"] + _tag_disp,
+                    selection_mode="multi",
+                    default=["All"],
+                    key="sources_isaac_tag_pills",
+                )
+            else:
+                isaac_tag_sel = st.multiselect(
+                    "Content tags",
+                    options=_tag_disp,
+                    default=[],
+                    key="sources_isaac_tag_ms",
+                )
+            content_tag_codes = _isaac_codes_from_display(
+                _isaac_active_multi(isaac_tag_sel),
+                _tag_disp_map,
+            )
+
+isaac_source_codes: Optional[frozenset[str]] = None
+if content_cat_codes or content_tag_codes:
+    try:
+        isaac_source_codes = cached_source_codes_for_content_labels(
+            content_categories=tuple(content_cat_codes) if content_cat_codes else None,
+            content_tags=tuple(content_tag_codes) if content_tag_codes else None,
+        )
+    except Exception:  # noqa: BLE001 — soft-fail Isaac filter
+        isaac_source_codes = frozenset()
 
 
 def _active_multi(sel: Any, all_opts: list[str]) -> set[str] | None:
@@ -439,6 +522,9 @@ for r in rows:
         continue
     if cat_filter and cat not in cat_filter:
         continue
+    code = r.get("source_code")
+    if isaac_source_codes is not None and str(code or "") not in isaac_source_codes:
+        continue
     org = r.get("organization") or r.get("publisher") or "—"
     discovery = r.get("discovery_url")
     if discovery in (None, "") or str(discovery).strip() in _EMPTY_MARKERS:
@@ -456,7 +542,7 @@ for r in rows:
         "Endpoints": r.get("active_endpoints"),
         "MVP": bool(r.get("selected_for_mvp")),
     }
-    row_out["Category"] = cat
+    row_out["Publisher category"] = cat
     row_out["Rank"] = rank_disp
     # Always keep Discovery URL when present so LinkColumn can show Open.
     row_out["Discovery URL"] = discovery
@@ -479,7 +565,13 @@ if search.strip():
         handoff_codes = handoff_codes[mask]
 
 if visible.empty:
-    st.info("No sources match this search. Clear the filter to see all publishers.")
+    if isaac_source_codes is not None:
+        st.info(
+            "No publishers match these content labels yet. "
+            "Clear Content category (Isaac) / Content tags, or choose All."
+        )
+    else:
+        st.info("No sources match this search. Clear the filter to see all publishers.")
 else:
     st.caption(f"{len(visible)} source(s)")
     col_config: dict[str, Any] = {

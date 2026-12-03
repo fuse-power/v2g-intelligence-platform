@@ -66,6 +66,8 @@ def cached_list_documents(
     document_type: Optional[str] = None,
     search: Optional[str] = None,
     time_sensitive_only: bool = False,
+    content_categories: Optional[tuple[str, ...]] = None,
+    content_tags: Optional[tuple[str, ...]] = None,
 ) -> list[dict[str, Any]]:
     return _db.list_documents(
         source_code=source_code,
@@ -73,7 +75,23 @@ def cached_list_documents(
         document_type=document_type,
         search=search,
         time_sensitive_only=time_sensitive_only,
+        content_categories=list(content_categories) if content_categories else None,
+        content_tags=list(content_tags) if content_tags else None,
     )
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def cached_source_codes_for_content_labels(
+    content_categories: Optional[tuple[str, ...]] = None,
+    content_tags: Optional[tuple[str, ...]] = None,
+) -> Optional[frozenset[str]]:
+    codes = _db.source_codes_for_content_labels(
+        content_categories=list(content_categories) if content_categories else None,
+        content_tags=list(content_tags) if content_tags else None,
+    )
+    if codes is None:
+        return None
+    return frozenset(codes)
 
 
 @st.cache_data(ttl=60, show_spinner=False)
