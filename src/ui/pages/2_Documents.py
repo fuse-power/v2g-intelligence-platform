@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Optional
 
 import pandas as pd
 import streamlit as st
 
+from document_export import build_documents_zip, success_message
 from jurisdiction_labels import CODES, code_for, label_for
 from theme import bootstrap, format_display_date, page_header, render_db_error
 from ui_cache import (
@@ -401,3 +403,57 @@ elif qp_doc_id is not None:
     st.caption("That document is not in the current filter set. Clear filters or pick another row.")
 else:
     st.caption("Select a table row, then choose **View details**.")
+
+# --- Admin: one-click ZIP of the current filtered document files ---
+_zip_fp = (
+    source_code,
+    jurisdiction_id,
+    document_type,
+    (search or "").strip(),
+    bool(ts_only),
+    tuple(doc_ids),
+)
+_prev_fp = st.session_state.get("docs_zip_filter_fp")
+if _prev_fp != _zip_fp:
+    st.session_state.pop("docs_zip_bundle", None)
+    st.session_state["docs_zip_filter_fp"] = _zip_fp
+
+with st.expander("Admin", expanded=False):
+    st.caption(
+        "Download stored files for the documents matching the filters above. "
+        "Missing Blob or local files are skipped and counted in the result."
+    )
+    if st.button(
+        "Download all documents",
+        key="docs_download_all_build",
+        use_container_width=True,
+    ):
+        try:
+            with st.spinner("Building ZIP of document files…"):
+                bundle = build_documents_zip(
+                    rows,
+                    file_name=f"v2g-documents-{date.today().isoformat()}.zip",
+                )
+            st.session_state["docs_zip_bundle"] = bundle
+        except Exception:  # noqa: BLE001 — soft-fail; never leak secrets
+            st.session_state.pop("docs_zip_bundle", None)
+            st.error(
+                "Could not build the documents ZIP. Confirm storage access "
+                "and try again, or narrow the filters."
+            )
+
+    bundle = st.session_state.get("docs_zip_bundle")
+    if bundle is not None:
+        if bundle.ready:
+            st.success(success_message(bundle))
+            st.download_button(
+                "Save ZIP to your computer",
+                data=bundle.zip_bytes,
+                file_name=bundle.file_name,
+                mime="application/zip",
+                key="docs_download_all_save",
+                type="primary",
+                use_container_width=True,
+            )
+        else:
+            st.warning(success_message(bundle))
