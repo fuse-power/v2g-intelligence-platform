@@ -42,6 +42,7 @@ __all__ = [
     "docs_missing_published_at_by_source",
     "docs_time_sensitive_split",
     "docs_validity_windows",
+    "get_document_content_categories",
     "get_document_detail",
     "get_document_tags",
     "get_kpis",
@@ -58,6 +59,7 @@ __all__ = [
     "recent_document_activity",
     "recent_document_activity_filtered",
     "retrieve_or_stub",
+    "source_codes_for_content_labels",
     "sources_by_category",
     "sources_without_documents",
     "use_azure",
@@ -822,14 +824,49 @@ def insert_source_with_endpoint(
     )
 
 
+def _azure_classification_exists_clause(
+    *,
+    json_path: str,
+    values: list[str],
+    params: list[Any],
+) -> str:
+    """EXISTS filter on ClassificationJson result arrays (categories or tags).
+
+    Soft-safe: callers only pass canonical Isaac codes from labels.json.
+    """
+    placeholders = ", ".join("?" for _ in values)
+    params.extend(values)
+    return f"""
+        EXISTS (
+            SELECT 1
+            FROM dbo.DocumentVersions v
+            CROSS APPLY OPENJSON(
+                JSON_QUERY(v.ClassificationJson, '{json_path}')
+            ) WITH (label NVARCHAR(200) '$') j
+            WHERE v.DocumentId = c.document_id
+              AND v.Version = c.current_version
+              AND v.ClassificationJson IS NOT NULL
+              AND ISJSON(CAST(v.ClassificationJson AS NVARCHAR(MAX))) = 1
+              AND j.label IN ({placeholders})
+        )
+    """
+
+
 def list_documents(
     source_code: Optional[str] = None,
     jurisdiction_id: Optional[int] = None,
     document_type: Optional[str] = None,
     search: Optional[str] = None,
     time_sensitive_only: bool = False,
+    content_categories: Optional[list[str]] = None,
+    content_tags: Optional[list[str]] = None,
 ) -> list[dict[str, Any]]:
-    """Documents with active version metadata from the current-doc view."""
+    """Documents with active version metadata from the current-doc view.
+
+    ``content_categories`` / ``content_tags`` are Isaac locked labels (any-match
+    within each list, AND across lists). Azure filters via ClassificationJson;
+    local SQLite soft-ignores these filters (no ClassificationJson on mock).
+    """
     clauses: list[str] = []
     params: list[Any] = []
 
@@ -853,10 +890,29 @@ def list_documents(
         )
         params.extend([q, q, q, q, q])
 
-    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    cats = [c for c in (content_categories or []) if c]
+    tags = [t for t in (content_tags or []) if t]
+
     v_from = _from_current("c")
 
     if use_azure():
+        if cats:
+            clauses.append(
+                _azure_classification_exists_clause(
+                    json_path="$.result.categories",
+                    values=cats,
+                    params=params,
+                )
+            )
+        if tags:
+            clauses.append(
+                _azure_classification_exists_clause(
+                    json_path="$.result.tags",
+                    values=tags,
+                    params=params,
+                )
+            )
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         return _safe_all(
             f"""
             SELECT
@@ -887,6 +943,8 @@ def list_documents(
             tuple(params),
         )
 
+    # Local mock has no ClassificationJson — soft-ignore Isaac filters.
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     return fetch_all(
         f"""
         SELECT
@@ -917,6 +975,30 @@ def list_documents(
         """,
         tuple(params),
     )
+
+
+def source_codes_for_content_labels(
+    content_categories: Optional[list[str]] = None,
+    content_tags: Optional[list[str]] = None,
+) -> Optional[set[str]]:
+    """Source codes that have at least one current doc matching Isaac labels.
+
+    Returns None when no Isaac filters are active (caller should not filter).
+    Returns empty set when filters are active but nothing matches (soft empty).
+    """
+    cats = [c for c in (content_categories or []) if c]
+    tags = [t for t in (content_tags or []) if t]
+    if not cats and not tags:
+        return None
+    if not use_azure():
+        # Mock: no ClassificationJson — soft-fail to empty match set.
+        return set()
+    rows = list_documents(content_categories=cats or None, content_tags=tags or None)
+    return {
+        str(r["source_code"])
+        for r in rows
+        if r.get("source_code") not in (None, "")
+    }
 
 
 def get_document_detail(document_id: int) -> Optional[dict[str, Any]]:
@@ -1007,8 +1089,44 @@ def get_document_detail(document_id: int) -> Optional[dict[str, Any]]:
 
 
 def get_document_tags(document_id: int, version: int) -> list[str]:
+    """Return Isaac topic tags for a document version when available.
+
+    Azure prefers ClassificationJson ``result.tags`` (canonical snake_case);
+    falls back to ``DocumentVersionTags`` topic rows. Soft-fails to [].
+    """
     if use_azure():
-        return []
+        row = _safe_one(
+            """
+            SELECT CAST(ClassificationJson AS NVARCHAR(MAX)) AS classification_json
+            FROM dbo.DocumentVersions
+            WHERE DocumentId = ? AND Version = ?
+            """,
+            (int(document_id), int(version)),
+        )
+        if row and row.get("classification_json"):
+            try:
+                import json as _json
+
+                envelope = _json.loads(row["classification_json"])
+                result = envelope.get("result") if isinstance(envelope, dict) else None
+                tags = result.get("tags") if isinstance(result, dict) else None
+                if isinstance(tags, list):
+                    return [str(t) for t in tags if t]
+            except Exception:  # noqa: BLE001
+                pass
+        rows = _safe_all(
+            """
+            SELECT t.Tag AS tag
+            FROM dbo.DocumentVersionTags dvt
+            JOIN dbo.Tags t ON t.TagId = dvt.TagId
+            WHERE dvt.DocumentId = ? AND dvt.Version = ?
+              AND t.LabelType = 'topic'
+            ORDER BY t.Tag
+            """,
+            (int(document_id), int(version)),
+        )
+        return [str(r["tag"]) for r in rows if r.get("tag")]
+
     rows = _safe_all(
         """
         SELECT t.tag
@@ -1020,6 +1138,33 @@ def get_document_tags(document_id: int, version: int) -> list[str]:
         (int(document_id), int(version)),
     )
     return [r["tag"] for r in rows]
+
+
+def get_document_content_categories(document_id: int, version: int) -> list[str]:
+    """Isaac content categories from ClassificationJson; soft-fail to []."""
+    if not use_azure():
+        return []
+    row = _safe_one(
+        """
+        SELECT CAST(ClassificationJson AS NVARCHAR(MAX)) AS classification_json
+        FROM dbo.DocumentVersions
+        WHERE DocumentId = ? AND Version = ?
+        """,
+        (int(document_id), int(version)),
+    )
+    if not row or not row.get("classification_json"):
+        return []
+    try:
+        import json as _json
+
+        envelope = _json.loads(row["classification_json"])
+        result = envelope.get("result") if isinstance(envelope, dict) else None
+        cats = result.get("categories") if isinstance(result, dict) else None
+        if isinstance(cats, list):
+            return [str(c) for c in cats if c]
+    except Exception:  # noqa: BLE001
+        return []
+    return []
 
 
 # ---------------------------------------------------------------------------

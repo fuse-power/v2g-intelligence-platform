@@ -8,6 +8,14 @@ from typing import Any, Optional
 import pandas as pd
 import streamlit as st
 
+from classification_labels import (
+    active_multi as _isaac_active_multi,
+    category_options as _isaac_category_options,
+    codes_from_display as _isaac_codes_from_display,
+    display_labels as _isaac_display_labels,
+    display_map as _isaac_display_map,
+    tag_options as _isaac_tag_options,
+)
 from document_export import build_documents_zip, success_message
 from jurisdiction_labels import CODES, code_for, label_for
 from theme import bootstrap, format_display_date, page_header, render_db_error
@@ -104,6 +112,24 @@ def _details_dialog(document_id: int, title: str) -> None:
         f"**Valid from:** {format_display_date(detail.get('valid_from'))}  \n"
         f"**Valid to:** {format_display_date(detail.get('valid_to'), empty='Current')}"
     )
+
+    # Isaac labels when ClassificationJson is present (no invented scores).
+    try:
+        import db as _db
+
+        ver = detail.get("current_version")
+        if ver is not None:
+            isaac_cats = _db.get_document_content_categories(int(document_id), int(ver))
+            isaac_tags = _db.get_document_tags(int(document_id), int(ver))
+            if isaac_cats or isaac_tags:
+                cat_txt = ", ".join(_title_type(c) for c in isaac_cats) if isaac_cats else "—"
+                tag_txt = ", ".join(_title_type(t) for t in isaac_tags) if isaac_tags else "—"
+                st.markdown(
+                    f"**Content category (Isaac):** {cat_txt}  \n"
+                    f"**Content tags:** {tag_txt}"
+                )
+    except Exception:  # noqa: BLE001 — soft-fail detail enrichment
+        pass
 
     url = detail.get("canonical_url") or ""
     if url:
@@ -276,6 +302,68 @@ search = st.text_input(
     placeholder="Title, publisher, or keywords…",
 )
 
+# Isaac locked taxonomy (config on disk) — distinct from Document type / site-type.
+_isaac_cats = _isaac_category_options()
+_isaac_tags = _isaac_tag_options()
+_cat_disp_map = _isaac_display_map(_isaac_cats)
+_tag_disp_map = _isaac_display_map(_isaac_tags)
+_cat_disp = _isaac_display_labels(_isaac_cats)
+_tag_disp = _isaac_display_labels(_isaac_tags)
+
+content_cat_codes: Optional[list[str]] = None
+content_tag_codes: Optional[list[str]] = None
+
+if _cat_disp or _tag_disp:
+    st.caption(
+        "Content category (Isaac) and Content tags come from the locked "
+        "classification vocabulary. They are separate from Document type."
+    )
+    ic1, ic2 = st.columns(2)
+    with ic1:
+        if _cat_disp:
+            if hasattr(st, "pills"):
+                cat_pill_sel = st.pills(
+                    "Content category (Isaac)",
+                    options=[_ALL] + _cat_disp,
+                    selection_mode="multi",
+                    default=[_ALL],
+                    key="docs_isaac_cat_pills",
+                    help="Filter by Isaac document content categories when labels exist in the corpus.",
+                )
+            else:
+                cat_pill_sel = st.multiselect(
+                    "Content category (Isaac)",
+                    options=_cat_disp,
+                    default=[],
+                    key="docs_isaac_cat_ms",
+                )
+            content_cat_codes = _isaac_codes_from_display(
+                _isaac_active_multi(cat_pill_sel),
+                _cat_disp_map,
+            )
+    with ic2:
+        if _tag_disp:
+            if hasattr(st, "pills"):
+                tag_pill_sel = st.pills(
+                    "Content tags",
+                    options=[_ALL] + _tag_disp,
+                    selection_mode="multi",
+                    default=[_ALL],
+                    key="docs_isaac_tag_pills",
+                    help="Filter by Isaac topic tags when labels exist in the corpus.",
+                )
+            else:
+                tag_pill_sel = st.multiselect(
+                    "Content tags",
+                    options=_tag_disp,
+                    default=[],
+                    key="docs_isaac_tag_ms",
+                )
+            content_tag_codes = _isaac_codes_from_display(
+                _isaac_active_multi(tag_pill_sel),
+                _tag_disp_map,
+            )
+
 _sync_query_params(
     source=source_sel,
     juris=juris_sel,
@@ -309,14 +397,22 @@ try:
             document_type=document_type,
             search=search or None,
             time_sensitive_only=ts_only,
+            content_categories=tuple(content_cat_codes) if content_cat_codes else None,
+            content_tags=tuple(content_tag_codes) if content_tag_codes else None,
         )
 except Exception as exc:  # noqa: BLE001
     render_db_error(exc)
 
 if not rows:
-    st.info(
-        "No documents match these filters. Try Source / Jurisdiction / Document type = All."
-    )
+    if content_cat_codes or content_tag_codes:
+        st.info(
+            "No documents match these content labels yet. "
+            "Clear Content category (Isaac) / Content tags, or choose All."
+        )
+    else:
+        st.info(
+            "No documents match these filters. Try Source / Jurisdiction / Document type = All."
+        )
     st.stop()
 
 display = [
