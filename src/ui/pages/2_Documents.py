@@ -530,6 +530,7 @@ if _prev_fp != _zip_fp:
 with st.expander("Admin", expanded=False):
     st.caption(
         "Download stored files for the documents matching the filters above. "
+        "Uses Azure Blob when configured, otherwise direct file links when safe. "
         "Documents without a stored file are skipped quietly."
     )
     if st.button(

@@ -15,3 +15,9 @@ services:
         sync: false
       - key: V2G_DB_BACKEND
         value: azure
+      # Documents Admin ZIP download (Blob paths like manual-documents/...).
+      # Set the connection string in the Render dashboard; container defaults match live Azure SQL.
+      - key: AZURE_STORAGE_CONNECTION_STRING
+        sync: false
+      - key: AZURE_BLOB_CONTAINER_NAME
+        value: manual-documents

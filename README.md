@@ -106,8 +106,9 @@ print(f"Stored {new_versions} new RSS document versions")
 Azure Blob Storage. It creates the configured container when it does not yet
 exist and overwrites blobs with matching names, so repeated runs are safe.
 Set `AZURE_STORAGE_CONNECTION_STRING` in `.env`; optionally set
-`AZURE_BLOB_CONTAINER_NAME` (defaults to `pdfs`). Install dependencies from
-`requirements.txt` before running:
+`AZURE_BLOB_CONTAINER_NAME` (defaults to `manual-documents`, matching live
+`v2g-knowledge` blob paths). On Render, set the same env vars for Documents
+Admin ZIP download. Install dependencies from `requirements.txt` before running:
 
 ```powershell
 python -m src.ingestion.pdf_blob_uploader
