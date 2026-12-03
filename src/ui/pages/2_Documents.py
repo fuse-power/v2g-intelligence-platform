@@ -125,7 +125,7 @@ def _details_dialog(document_id: int, title: str) -> None:
                 cat_txt = ", ".join(_title_type(c) for c in isaac_cats) if isaac_cats else "—"
                 tag_txt = ", ".join(_title_type(t) for t in isaac_tags) if isaac_tags else "—"
                 st.markdown(
-                    f"**Content category (Isaac):** {cat_txt}  \n"
+                    f"**Content category:** {cat_txt}  \n"
                     f"**Content tags:** {tag_txt}"
                 )
     except Exception:  # noqa: BLE001 — soft-fail detail enrichment
@@ -315,7 +315,7 @@ content_tag_codes: Optional[list[str]] = None
 
 if _cat_disp or _tag_disp:
     st.caption(
-        "Content category (Isaac) and Content tags come from the locked "
+        "Content category and Content tags come from the locked "
         "classification vocabulary. They are separate from Document type."
     )
     ic1, ic2 = st.columns(2)
@@ -323,16 +323,16 @@ if _cat_disp or _tag_disp:
         if _cat_disp:
             if hasattr(st, "pills"):
                 cat_pill_sel = st.pills(
-                    "Content category (Isaac)",
+                    "Content category",
                     options=[_ALL] + _cat_disp,
                     selection_mode="multi",
                     default=[_ALL],
                     key="docs_isaac_cat_pills",
-                    help="Filter by Isaac document content categories when labels exist in the corpus.",
+                    help="Filter by document content categories when labels exist in the corpus.",
                 )
             else:
                 cat_pill_sel = st.multiselect(
-                    "Content category (Isaac)",
+                    "Content category",
                     options=_cat_disp,
                     default=[],
                     key="docs_isaac_cat_ms",
@@ -350,7 +350,7 @@ if _cat_disp or _tag_disp:
                     selection_mode="multi",
                     default=[_ALL],
                     key="docs_isaac_tag_pills",
-                    help="Filter by Isaac topic tags when labels exist in the corpus.",
+                    help="Filter by topic tags when labels exist in the corpus.",
                 )
             else:
                 tag_pill_sel = st.multiselect(
@@ -407,7 +407,7 @@ if not rows:
     if content_cat_codes or content_tag_codes:
         st.info(
             "No documents match these content labels yet. "
-            "Clear Content category (Isaac) / Content tags, or choose All."
+            "Clear Content category / Content tags, or choose All."
         )
     else:
         st.info(
