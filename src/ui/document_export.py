@@ -231,7 +231,7 @@ def success_message(result: DocumentZipResult) -> str:
     if result.included <= 0:
         if result.skipped:
             return (
-                "No stored files are available for download in this filter set yet."
+                "No stored files are ready to download for this filter set yet."
             )
         return "No documents in the current filter set."
     base = f"ZIP ready with {result.included} file(s)."

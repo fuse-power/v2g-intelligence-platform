@@ -424,7 +424,7 @@ with f2:
     else:
         cat_sel = None
 
-# Isaac content labels (config on disk) — distinct from publisher site-type.
+# Content labels (config on disk) — distinct from publisher site-type.
 _isaac_cats = _isaac_category_options()
 _isaac_tags = _isaac_tag_options()
 _cat_disp_map = _isaac_display_map(_isaac_cats)
@@ -490,7 +490,7 @@ if content_cat_codes or content_tag_codes:
             content_categories=tuple(content_cat_codes) if content_cat_codes else None,
             content_tags=tuple(content_tag_codes) if content_tag_codes else None,
         )
-    except Exception:  # noqa: BLE001 — soft-fail Isaac filter
+    except Exception:  # noqa: BLE001 — soft-fail content-label filter
         isaac_source_codes = frozenset()
 
 

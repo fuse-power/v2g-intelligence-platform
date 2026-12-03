@@ -620,6 +620,28 @@ def inject_css() -> None:
             font-size: var(--v2g-size-dataframe);
           }}
 
+          /* Dataframe horizontal scrollbar sits under cells (not over the last row).
+             Glide otherwise paints the bar across the bottom readable row. */
+          [data-testid="stDataFrame"] {{
+            margin-bottom: 0.35rem;
+          }}
+          [data-testid="stDataFrame"] [data-testid="stDataFrameResizable"] {{
+            box-sizing: border-box !important;
+            padding-bottom: 18px !important;
+          }}
+          [data-testid="stDataFrame"] > div {{
+            box-sizing: border-box !important;
+            padding-bottom: 4px !important;
+          }}
+          /* Soft info empty states — teal wash, never harsh warning yellow. */
+          [data-testid="stAlert"][kind="info"],
+          .stAlert[data-baseweb="notification"][kind="info"],
+          div[data-testid="stNotification"][kind="info"] {{
+            background: rgba(15, 118, 110, 0.08) !important;
+            border-color: rgba(15, 118, 110, 0.28) !important;
+            color: var(--v2g-text) !important;
+          }}
+
           /* —— Sidebar chrome: Inter for nav/labels; serif brand only —— */
           section[data-testid="stSidebar"] {{
             font-family: var(--v2g-font-body) !important;

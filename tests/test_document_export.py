@@ -109,7 +109,7 @@ class DocumentExportTests(unittest.TestCase):
             self.assertEqual(result.included, 0)
             self.assertEqual(result.skipped, 1)
             message = success_message(result)
-            self.assertIn("No stored files are available", message)
+            self.assertIn("No stored files are ready to download", message)
             self.assertNotIn("had a missing", message)
             self.assertNotIn("417", message)
 
