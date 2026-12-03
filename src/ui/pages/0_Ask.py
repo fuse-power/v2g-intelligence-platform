@@ -189,7 +189,7 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _isaac_selected_codes() -> tuple[Optional[list[str]], Optional[list[str]]]:
-    """Canonical Isaac category/tag codes from Ask scope session widgets."""
+    """Canonical content category/tag codes from Ask scope session widgets."""
     cat_map = _isaac_display_map(_isaac_category_options())
     tag_map = _isaac_display_map(_isaac_tag_options())
     cats = _isaac_codes_from_display(

@@ -113,17 +113,21 @@ def _details_dialog(document_id: int, title: str) -> None:
         f"**Valid to:** {format_display_date(detail.get('valid_to'), empty='Current')}"
     )
 
-    # Isaac labels when ClassificationJson is present (no invented scores).
+    # Content labels when ClassificationJson is present (no invented scores).
     try:
         import db as _db
 
         ver = detail.get("current_version")
         if ver is not None:
-            isaac_cats = _db.get_document_content_categories(int(document_id), int(ver))
-            isaac_tags = _db.get_document_tags(int(document_id), int(ver))
-            if isaac_cats or isaac_tags:
-                cat_txt = ", ".join(_title_type(c) for c in isaac_cats) if isaac_cats else "—"
-                tag_txt = ", ".join(_title_type(t) for t in isaac_tags) if isaac_tags else "—"
+            content_cats = _db.get_document_content_categories(int(document_id), int(ver))
+            content_tags = _db.get_document_tags(int(document_id), int(ver))
+            if content_cats or content_tags:
+                cat_txt = (
+                    ", ".join(_title_type(c) for c in content_cats) if content_cats else "—"
+                )
+                tag_txt = (
+                    ", ".join(_title_type(t) for t in content_tags) if content_tags else "—"
+                )
                 st.markdown(
                     f"**Content category:** {cat_txt}  \n"
                     f"**Content tags:** {tag_txt}"
@@ -302,13 +306,13 @@ search = st.text_input(
     placeholder="Title, publisher, or keywords…",
 )
 
-# Isaac locked taxonomy (config on disk) — distinct from Document type / site-type.
-_isaac_cats = _isaac_category_options()
-_isaac_tags = _isaac_tag_options()
-_cat_disp_map = _isaac_display_map(_isaac_cats)
-_tag_disp_map = _isaac_display_map(_isaac_tags)
-_cat_disp = _isaac_display_labels(_isaac_cats)
-_tag_disp = _isaac_display_labels(_isaac_tags)
+# Locked classification vocabulary (config on disk) — distinct from Document type.
+_content_cats = _isaac_category_options()
+_content_tags = _isaac_tag_options()
+_cat_disp_map = _isaac_display_map(_content_cats)
+_tag_disp_map = _isaac_display_map(_content_tags)
+_cat_disp = _isaac_display_labels(_content_cats)
+_tag_disp = _isaac_display_labels(_content_tags)
 
 content_cat_codes: Optional[list[str]] = None
 content_tag_codes: Optional[list[str]] = None
@@ -431,8 +435,17 @@ display = [
 df = pd.DataFrame(display)
 st.caption(f"{len(df)} document(s)")
 
+# Height reserves room for the horizontal scrollbar under the last readable row.
+_header_px = 38
+_row_px = 35
+_hscroll_px = 20
+_pad_px = 10
+_visible_rows = min(max(len(df), 1), 12)
+_table_height = _header_px + (_visible_rows * _row_px) + _hscroll_px + _pad_px
+
 event = st.dataframe(
     df,
+    height=_table_height,
     use_container_width=True,
     hide_index=True,
     on_select="rerun",
@@ -552,5 +565,9 @@ with st.expander("Admin", expanded=False):
                 use_container_width=True,
             )
         else:
-            # Soft empty state — not a yellow Admin failure banner.
+            # Soft empty state — info only; never a yellow warning/trace banner.
             st.info(success_message(bundle))
+            st.caption(
+                "Rows above can still be opened for detail. Stored files may "
+                "arrive later for this filter set."
+            )
