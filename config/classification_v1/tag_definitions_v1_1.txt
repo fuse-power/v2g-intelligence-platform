@@ -1,0 +1,20 @@
+Draft tag definitions v1.1 — pending team review. Use these for queries and documents.
+Select tags for substantive topics, not isolated keyword matches. A query asking about a topic may qualify even when it asks whether that topic is supported. For documents, account for negation and distinguish proposed capabilities from established facts. Do not infer tags solely from inherited categories.
+
+v2g_bidirectional: EV batteries supplying power to a grid, home, building, or other load. Ordinary one-way charging alone does not qualify.
+managed_smart_charging: Controlling EV charging time or power to meet grid or customer objectives; includes VGI as specified by the project. Ordinary charger availability alone does not qualify.
+fleet: Coordinated groups of vehicles, including school buses and commercial EV fleets. Preserve the project's commercial EV rate query example; otherwise do not infer fleet use from any EV mention.
+charging_infrastructure: Installation, deployment, expansion, or operation of EV chargers, stations, or depots.
+interoperability: Compatibility or coordinated communication between vehicles, chargers, networks, or software; includes certification intended to establish such compatibility.
+iso_15118_plug_and_charge: ISO 15118 or Plug & Charge capabilities, implementation, or certification.
+ocpp: Open Charge Point Protocol versions, capabilities, implementation, or certification.
+openadr: Open Automated Demand Response protocol capabilities, implementation, or certification.
+demand_response: Programs or mechanisms that change electricity consumption in response to grid signals, events, or incentives.
+der_flexibility: Distributed energy resources or aggregated flexible loads participating in grid services or electricity markets.
+grid_interconnection: Technical or regulatory requirements for connecting energy resources to the electricity grid; general grid investment alone does not qualify.
+pilot_demonstration: Substantive discussion of a trial, demonstration, or pilot program, including its operation, extension, or results; exclude passing mentions.
+commercialization_innovation: Commercial deployment, scaling, technology development, or innovation-support activity; novelty alone does not establish the tag.
+data_forecasts: Datasets, quantitative forecasts, projections, or outlooks as a substantive topic; isolated numbers or dates alone do not qualify.
+
+Use category definitions independently from tags. Funding mentioned in a proceeding does not automatically mean FUNDING_INCENTIVES: assess whether the content substantively covers financial support of the types in that category definition. Categories may overlap.
+Give a specific one-sentence rationale linking labels to the supplied content. Where inherited categories are retained without textual support, distinguish that inheritance from content-based additions. Never claim to have read beyond the supplied excerpt. Do not copy a generic rationale from an example.

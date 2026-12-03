@@ -1,0 +1,31 @@
+{
+  "version": "v1-draft",
+  "categories": [
+    "POLICY_LEGISLATION",
+    "REGULATORY_PROCEEDINGS",
+    "TARIFFS_RATES",
+    "FUNDING_INCENTIVES",
+    "PROCUREMENT",
+    "UTILITY_PROGRAMS",
+    "STANDARDS_PROTOCOLS",
+    "MARKET_GRID_OPERATIONS",
+    "RESEARCH_REPORTS",
+    "NEWS_UPDATES"
+  ],
+  "tags": [
+    "v2g_bidirectional",
+    "managed_smart_charging",
+    "fleet",
+    "charging_infrastructure",
+    "interoperability",
+    "iso_15118_plug_and_charge",
+    "ocpp",
+    "openadr",
+    "demand_response",
+    "der_flexibility",
+    "grid_interconnection",
+    "pilot_demonstration",
+    "commercialization_innovation",
+    "data_forecasts"
+  ]
+}
