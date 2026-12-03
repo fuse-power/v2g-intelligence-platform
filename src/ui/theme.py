@@ -105,17 +105,30 @@ SIZE_TITLE_HERO = SIZE_HERO
 SIZE_TABLE = SIZE_DATAFRAME
 SIZE_CITE = SIZE_CHIP
 
-# Inter = professional chatbot / UI body (must be loaded via config.toml + @import).
-# Source Serif 4 for headings; IBM Plex Mono for cites/code.
+# Inter = UI / body / chat. Source Serif 4 = Ask page title (+ brand marks).
+# JetBrains Mono = citation markers / code.
 FONT_DISPLAY = '"Source Serif 4", "Iowan Old Style", Georgia, serif'
 FONT_BODY = '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif'
 FONT_CHAT = FONT_BODY
-FONT_MONO = '"IBM Plex Mono", "Cascadia Mono", Menlo, Consolas, monospace'
+FONT_MONO = '"JetBrains Mono", "IBM Plex Mono", "Cascadia Mono", Menlo, Consolas, monospace'
 FONT_GOOGLE_IMPORT = (
     "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700"
     "&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700"
+    "&family=JetBrains+Mono:wght@400;500;700"
     "&family=IBM+Plex+Mono:wght@400;500;700&display=swap"
 )
+
+# Layout / radius / spacing tokens (Ask reading column + chrome)
+ASK_COLUMN_MAX = "760px"
+ASK_ANSWER_MEASURE = "68ch"
+RADIUS_SM = "6px"
+RADIUS_MD = "10px"
+RADIUS_LG = "14px"
+SPACE_1 = "0.25rem"
+SPACE_2 = "0.5rem"
+SPACE_3 = "0.75rem"
+SPACE_4 = "1rem"
+TEAL_50 = "#F0FDFA"
 
 _UI_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _UI_DIR / "assets"
@@ -514,20 +527,26 @@ def inject_css() -> None:
           /* Webfonts from Google Fonts CDN (must load or UI falls back to Times) */
           @import url('{FONT_GOOGLE_IMPORT}');
 
-          /* Force Inter everywhere so Streamlit chrome never falls back to Times/Arial */
+          /* Inter everywhere for UI/body; Source Serif reserved for Ask title + brand marks */
           html, body, .stApp, button, input, textarea, select,
           [data-testid="stMarkdownContainer"],
           [data-testid="stWidgetLabel"],
           [role="tab"],
           [data-baseweb="tab"],
-          .stCaption, .stText, label {{
+          .stCaption, .stText, label,
+          h1, h2, h3, h4, h5, h6 {{
             font-family: {FONT_BODY} !important;
           }}
-          h1, h2, h3, h4, .v2g-page-title, .v2g-hero-title {{
+          .v2g-ask-title,
+          .v2g-page-title,
+          .v2g-hero-brand,
+          .v2g-sidebar-brand,
+          .v2g-logo-fallback,
+          .v2g-logo-fallback-inline {{
             font-family: {FONT_DISPLAY} !important;
             letter-spacing: -0.01em;
           }}
-          code, pre, kbd, [data-testid="stMetricValue"] {{
+          code, pre, kbd, [data-testid="stMetricValue"], .v2g-cite {{
             font-family: {FONT_MONO} !important;
           }}
 
@@ -540,6 +559,7 @@ def inject_css() -> None:
             --v2g-primary: {PRIMARY};
             --v2g-fuse-blue: {PRIMARY};
             --v2g-teal: {TEAL};
+            --v2g-teal-50: {TEAL_50};
             --v2g-primary-bright: {PRIMARY_BRIGHT};
             --v2g-primary-soft: {PRIMARY_SOFT};
             --v2g-font-chat: {FONT_CHAT};
@@ -572,6 +592,15 @@ def inject_css() -> None:
             --v2g-size-sidebar: {SIZE_SIDEBAR};
             --v2g-size-sidebar-caption: {SIZE_SIDEBAR_CAPTION};
             --v2g-expired-opacity: {EXPIRED_OPACITY};
+            --v2g-ask-column-max: {ASK_COLUMN_MAX};
+            --v2g-ask-answer-measure: {ASK_ANSWER_MEASURE};
+            --v2g-radius-sm: {RADIUS_SM};
+            --v2g-radius-md: {RADIUS_MD};
+            --v2g-radius-lg: {RADIUS_LG};
+            --v2g-space-1: {SPACE_1};
+            --v2g-space-2: {SPACE_2};
+            --v2g-space-3: {SPACE_3};
+            --v2g-space-4: {SPACE_4};
           }}
 
           /* Let tall pages (Home/Ask/tables) scroll fully on laptop viewports.
@@ -1095,7 +1124,8 @@ def inject_css() -> None:
             font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important;
           }}
           .v2g-answer {{
-            max-width: 68ch;
+            max-width: var(--v2g-ask-answer-measure);
+            width: 100%;
             color: var(--v2g-text);
             font-size: 1rem;
             line-height: 1.6;
@@ -1142,7 +1172,7 @@ def inject_css() -> None:
           }}
           /* Quiet classification caption under the answer (reference: same face, muted). */
           .v2g-answer-match {{
-            max-width: 68ch;
+            max-width: var(--v2g-ask-answer-measure);
             margin: 0.15rem 0 0.85rem 0;
             padding: 0;
             color: {SLATE_700};
@@ -1170,19 +1200,37 @@ def inject_css() -> None:
             opacity: var(--v2g-expired-opacity);
             border-left: 3px solid {WARNING};
           }}
+          /* Superscript-style citation chips — JetBrains Mono */
           .v2g-cite {{
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 1.6rem;
-            height: 1.6rem;
-            margin-right: 0.45rem;
-            border-radius: 4px;
+            min-width: 1.1rem;
+            height: 1.1rem;
+            padding: 0 0.28rem;
+            margin: 0 0.12rem 0 0.08rem;
+            border-radius: var(--v2g-radius-sm);
+            background: rgba(15, 118, 110, 0.12);
+            color: var(--v2g-cite);
+            border: 1px solid rgba(15, 118, 110, 0.28);
+            font-family: var(--v2g-font-mono) !important;
+            font-weight: 600;
+            font-size: 0.68em;
+            line-height: 1;
+            vertical-align: super;
+            position: relative;
+            top: -0.15em;
+          }}
+          .v2g-source-row .v2g-cite {{
+            vertical-align: middle;
+            top: 0;
+            font-size: 0.75rem;
+            min-width: 1.35rem;
+            height: 1.35rem;
+            margin-right: 0.4rem;
             background: var(--v2g-cite);
             color: var(--v2g-text-on-primary);
-            font-family: var(--v2g-font-mono);
-            font-weight: 700;
-            font-size: var(--v2g-size-chip);
+            border-color: var(--v2g-cite);
           }}
           .v2g-date {{
             color: {DATE_CHIP};
@@ -1287,7 +1335,7 @@ def inject_css() -> None:
             margin: 0.5rem 0 1rem;
           }}
 
-          /* Ask chat — Inter only (never Source Serif / Times). Semi-opaque bubbles over watermark. */
+          /* Ask chat — Inter body; JetBrains Mono cites. Calm research bubbles. */
           [data-testid="stChatMessage"],
           [data-testid="stChatMessage"] *,
           [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
@@ -1308,17 +1356,26 @@ def inject_css() -> None:
             font-family: var(--v2g-font-mono) !important;
           }}
           [data-testid="stChatMessage"] {{
-            background: rgba(255, 255, 255, 0.96) !important;
+            background: rgba(255, 255, 255, 0.98) !important;
             border: 1px solid var(--v2g-border) !important;
-            border-radius: 14px !important;
+            border-radius: var(--v2g-radius-lg) !important;
             padding: 14px 18px !important;
             margin: 0.55rem 0 !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
             backdrop-filter: blur(2px);
             -webkit-backdrop-filter: blur(2px);
+            max-width: var(--v2g-ask-column-max);
           }}
+          /* User bubble — teal-50 wash, right-leaning */
           [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
-            background: rgba(241, 245, 249, 0.97) !important;
+            background: {TEAL_50} !important;
+            border-color: rgba(15, 118, 110, 0.22) !important;
+            margin-left: auto !important;
+            margin-right: 0 !important;
+          }}
+          /* Assistant — light surface */
+          [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {{
+            background: rgba(255, 255, 255, 0.98) !important;
             border-color: var(--v2g-border) !important;
           }}
           [data-testid="stChatMessage"] p,
@@ -1359,11 +1416,11 @@ def inject_css() -> None:
           [data-testid="stChatInput"] {{
             border-top: 1px solid var(--v2g-border) !important;
             padding-top: 0.75rem !important;
-            border-radius: 14px !important;
+            border-radius: var(--v2g-radius-lg) !important;
             box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
           }}
           [data-testid="stChatInput"] textarea {{
-            border-radius: 14px !important;
+            border-radius: var(--v2g-radius-lg) !important;
             border: 1px solid #CBD5E1 !important;
             background: var(--v2g-surface) !important;
             font-size: 15.5px !important;
@@ -1371,6 +1428,15 @@ def inject_css() -> None:
           }}
           [data-testid="stChatInput"] textarea::placeholder {{
             color: #94A3B8 !important;
+          }}
+
+          @media (prefers-reduced-motion: reduce) {{
+            *, *::before, *::after {{
+              animation-duration: 0.01ms !important;
+              animation-iteration-count: 1 !important;
+              transition-duration: 0.01ms !important;
+              scroll-behavior: auto !important;
+            }}
           }}
 
           @media (max-width: 768px) {{
@@ -1394,6 +1460,134 @@ def inject_css() -> None:
           }}
         </style>
         """,
+        unsafe_allow_html=True,
+    )
+
+
+def inject_ask_css() -> None:
+    """Ask-only layout: centered ~760px column, pinned composer, quiet toolbar."""
+    st.markdown(
+        f"""
+        <style>
+          /* Centered reading column — stop narrow inner squeeze */
+          section.main .block-container {{
+            max-width: var(--v2g-ask-column-max) !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            padding-left: 1.25rem !important;
+            padding-right: 1.25rem !important;
+          }}
+          .v2g-ask-title {{
+            font-family: var(--v2g-font-display) !important;
+            font-size: 2rem !important;
+            font-weight: 650 !important;
+            letter-spacing: -0.02em;
+            color: var(--v2g-text) !important;
+            margin: 0.1rem 0 0.35rem 0 !important;
+            line-height: 1.2 !important;
+          }}
+          .v2g-ask-sub {{
+            font-family: var(--v2g-font-body) !important;
+            font-size: 1rem;
+            color: var(--v2g-text-muted);
+            max-width: 58ch;
+            margin: 0 0 1rem 0;
+            line-height: 1.5;
+          }}
+          /* Quiet icon toolbar under answers */
+          [class*="st-key-ask_fb_up_"] button,
+          [class*="st-key-ask_fb_down_"] button,
+          [class*="st-key-ask_copy_"] button {{
+            min-height: 2rem !important;
+            height: 2rem !important;
+            width: 2.25rem !important;
+            min-width: 2.25rem !important;
+            padding: 0 !important;
+            border-radius: var(--v2g-radius-sm) !important;
+            border: 1px solid var(--v2g-border) !important;
+            background: transparent !important;
+            color: var(--v2g-text-muted) !important;
+            font-size: 0.85rem !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+            line-height: 1 !important;
+          }}
+          [class*="st-key-ask_fb_up_"] button:hover,
+          [class*="st-key-ask_fb_down_"] button:hover,
+          [class*="st-key-ask_copy_"] button:hover {{
+            border-color: rgba(15, 118, 110, 0.35) !important;
+            color: var(--v2g-teal) !important;
+            background: rgba(15, 118, 110, 0.06) !important;
+          }}
+          [class*="st-key-ask_fb_up_"] button[kind="primary"],
+          [class*="st-key-ask_fb_down_"] button[kind="primary"],
+          [class*="st-key-ask_fb_up_"] button[data-testid="baseButton-primary"],
+          [class*="st-key-ask_fb_down_"] button[data-testid="baseButton-primary"] {{
+            background: rgba(15, 118, 110, 0.12) !important;
+            border-color: rgba(15, 118, 110, 0.4) !important;
+            color: var(--v2g-teal) !important;
+          }}
+          /* Suggested / empty chips */
+          .v2g-ask-examples {{
+            border-style: solid !important;
+            border-color: var(--v2g-border) !important;
+            background: rgba(255, 255, 255, 0.72) !important;
+            border-radius: var(--v2g-radius-md) !important;
+            padding: {SPACE_3} {SPACE_4} !important;
+          }}
+          [class*="st-key-ask_ex_"] button,
+          [class*="st-key-ask_follow_"] button {{
+            border-radius: var(--v2g-radius-md) !important;
+            font-size: 0.875rem !important;
+            font-weight: 500 !important;
+            border: 1px solid var(--v2g-border) !important;
+            background: var(--v2g-surface) !important;
+            color: var(--v2g-text) !important;
+            min-height: 2.1rem !important;
+          }}
+          [class*="st-key-ask_ex_"] button:hover,
+          [class*="st-key-ask_follow_"] button:hover {{
+            border-color: rgba(15, 118, 110, 0.4) !important;
+            color: var(--v2g-teal) !important;
+          }}
+          /* Pin composer to bottom of viewport */
+          [data-testid="stBottom"],
+          [data-testid="stChatInput"] {{
+            position: sticky !important;
+            bottom: 0 !important;
+            z-index: 80 !important;
+            background: linear-gradient(
+              180deg,
+              rgba(248, 250, 252, 0) 0%,
+              {BG} 28%,
+              {BG} 100%
+            ) !important;
+            padding-bottom: 0.65rem !important;
+            max-width: var(--v2g-ask-column-max);
+            margin-left: auto;
+            margin-right: auto;
+          }}
+          [data-testid="stChatInput"] {{
+            box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.04) !important;
+          }}
+          /* When side panel open, allow wider shell */
+          section.main:has(.v2g-ask-side-panel) .block-container {{
+            max-width: 1100px !important;
+          }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def ask_page_header(subtitle: str) -> None:
+    """Ask title in Source Serif 4; supporting line in Inter."""
+    from html import escape
+
+    _brand_eyebrow()
+    st.markdown(
+        f'<h1 class="v2g-ask-title">Ask</h1>'
+        f'<p class="v2g-ask-sub">{escape(subtitle)}</p>',
         unsafe_allow_html=True,
     )
 

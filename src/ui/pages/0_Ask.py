@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import uuid
@@ -37,13 +38,43 @@ from classification_labels import (  # noqa: E402
 from jurisdiction_labels import label_for  # noqa: E402
 from rag.conversation import HISTORY_TURN_LIMIT, clear_conversation_state  # noqa: E402
 from rag.retrieval import ANSWER_MODEL, ask as rag_ask  # noqa: E402
-from theme import bootstrap, page_header, render_db_error  # noqa: E402
+from theme import (  # noqa: E402
+    ask_page_header,
+    bootstrap,
+    inject_ask_css,
+    render_db_error,
+)
 from ui_cache import cached_list_documents, cached_list_jurisdictions  # noqa: E402
 
 CHAT_DIR = _ROOT / "src" / "ui" / "data" / "chats"
 CHAT_DIR.mkdir(parents=True, exist_ok=True)
 # Configurable last-N turns into the model (default 10; env V2G_ASK_HISTORY_TURNS).
 HISTORY_TURNS = HISTORY_TURN_LIMIT
+
+
+def _ask_debug_enabled() -> bool:
+    """Admin/debug only — show classifier match line when env/query/session says so."""
+    env = (os.getenv("V2G_ASK_DEBUG") or os.getenv("V2G_ASK_ADMIN") or "").strip().lower()
+    if env in {"1", "true", "yes", "on"}:
+        return True
+    if st.session_state.get("ask_debug") or st.session_state.get("ask_admin"):
+        return True
+    try:
+        qp = st.query_params
+        raw = qp.get("debug") if hasattr(qp, "get") else None
+        if isinstance(raw, (list, tuple)):
+            raw = raw[0] if raw else None
+        if str(raw or "").strip().lower() in {"1", "true", "yes", "on"}:
+            return True
+        admin = qp.get("admin") if hasattr(qp, "get") else None
+        if isinstance(admin, (list, tuple)):
+            admin = admin[0] if admin else None
+        if str(admin or "").strip().lower() in {"1", "true", "yes", "on"}:
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
 
 # Session keys before bootstrap so watermark can differ empty vs chatting.
 if "ask_messages" not in st.session_state:
@@ -55,8 +86,8 @@ bootstrap(
     watermark_opacity=0.22,
     watermark_badge=True,
 )
-page_header(
-    "Ask",
+inject_ask_css()
+ask_page_header(
     "Ask questions about V2G policy, standards, and funding. Your conversation stays in this session.",
 )
 
@@ -363,7 +394,8 @@ def _render_sources(sources: list[dict[str, Any]], *, msg_idx: int) -> None:
     active = st.session_state.get("ask_side_source") or {}
     active_n = active.get("cite_n")
     active_msg = st.session_state.get("ask_side_msg_idx")
-    with st.expander(f"Sources ({n})", expanded=bool(n)):
+    # Default collapsed — answer stays primary; open when reviewing citations.
+    with st.expander(f"Sources ({n})", expanded=False):
         if not sources:
             st.caption("No cited sources for this reply.")
             return
@@ -538,71 +570,56 @@ def _render_transcript() -> None:
                     f'<div class="v2g-answer">{_answer_markdown(content)}</div>',
                     unsafe_allow_html=True,
                 )
-                doc_types = [
-                    str(label).strip()
-                    for label in (msg.get("document_types") or [])
-                    if str(label).strip()
-                ]
-                if doc_types:
-                    label = (
-                        "Matched document type"
-                        if len(doc_types) == 1
-                        else "Matched document types"
-                    )
-                    # Quiet Inter caption under the answer (left-aligned; not a banner).
-                    st.markdown(
-                        f'<p class="v2g-answer-match">{escape(label)}: '
-                        f'{escape("; ".join(doc_types))}</p>',
-                        unsafe_allow_html=True,
-                    )
+                # Classifier match line is admin/debug only (hide from end users).
+                if _ask_debug_enabled():
+                    doc_types = [
+                        str(label).strip()
+                        for label in (msg.get("document_types") or [])
+                        if str(label).strip()
+                    ]
+                    if doc_types:
+                        label = (
+                            "Matched document type"
+                            if len(doc_types) == 1
+                            else "Matched document types"
+                        )
+                        st.markdown(
+                            f'<p class="v2g-answer-match">{escape(label)}: '
+                            f'{escape("; ".join(doc_types))}</p>',
+                            unsafe_allow_html=True,
+                        )
                 sources = msg.get("sources") or []
-                by_n = {str(s.get("cite_n")): s for s in sources if s.get("cite_n") is not None}
-                cite_nums = sorted(
-                    {m.group(1) for m in re.finditer(r"\[(\d+)\]", content)},
-                    key=lambda x: int(x),
-                )
-                if cite_nums:
-                    bcols = st.columns(min(len(cite_nums), 8))
-                    for i, num in enumerate(cite_nums):
-                        with bcols[i % len(bcols)]:
-                            if st.button(f"[{num}]", key=f"inline_cite_{idx}_{num}"):
-                                src = by_n.get(num) or {
-                                    "cite_n": num,
-                                    "title": f"Citation [{num}]",
-                                    "excerpt": "",
-                                }
-                                _open_side_panel(src, msg_idx=idx)
-                                st.rerun()
-                # Text labels only — Material icon glyphs often render as raw names.
+                # Quiet icon toolbar — thumbs + copy (no full-width Helpful row;
+                # no duplicate [1][2][3] boxes — open cites from Sources).
                 fb_key = f"ask_fb_{idx}"
                 fb_val = st.session_state.get(fb_key)
-                a1, a2, a3 = st.columns([1, 1, 1])
-                with a1:
+                t_up, t_down, t_copy, _t_sp = st.columns([1, 1, 1, 18], gap="small")
+                with t_up:
                     if st.button(
-                        "Helpful" if fb_val != "up" else "Helpful ✓",
+                        "▲" if fb_val != "up" else "▲✓",
                         key=f"ask_fb_up_{idx}",
-                        use_container_width=True,
+                        help="Helpful",
                         type="primary" if fb_val == "up" else "secondary",
                     ):
                         st.session_state[fb_key] = "up"
                         st.rerun()
-                with a2:
+                with t_down:
                     if st.button(
-                        "Not helpful" if fb_val != "down" else "Not helpful ✓",
+                        "▼" if fb_val != "down" else "▼✓",
                         key=f"ask_fb_down_{idx}",
-                        use_container_width=True,
+                        help="Not helpful",
                         type="primary" if fb_val == "down" else "secondary",
                     ):
                         st.session_state[fb_key] = "down"
                         st.rerun()
-                with a3:
+                with t_copy:
                     st.download_button(
-                        "Copy",
+                        "⎘",
                         data=content,
                         file_name=f"v2g-answer-{idx + 1}.txt",
                         mime="text/plain",
                         key=f"ask_copy_{idx}",
-                        use_container_width=True,
+                        help="Download answer text",
                     )
                 _render_sources(sources, msg_idx=idx)
                 # Suggested follow-ups → ask_pending_q (same path as example chips)
