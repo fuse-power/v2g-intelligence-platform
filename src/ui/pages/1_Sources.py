@@ -9,12 +9,12 @@ import pandas as pd
 import streamlit as st
 
 from classification_labels import (
-    active_multi as _isaac_active_multi,
-    category_options as _isaac_category_options,
-    codes_from_display as _isaac_codes_from_display,
-    display_labels as _isaac_display_labels,
-    display_map as _isaac_display_map,
-    tag_options as _isaac_tag_options,
+    active_multi as _content_active_multi,
+    category_options as _content_category_options,
+    codes_from_display as _content_codes_from_display,
+    display_labels as _content_display_labels,
+    display_map as _content_display_map,
+    tag_options as _content_tag_options,
 )
 from jurisdiction_labels import SHORT_NAMES, code_for, label_for
 from theme import bootstrap, page_header, render_db_error
@@ -396,12 +396,12 @@ else:
     )
 
 # Content labels (config on disk) — filter publishers with ≥1 labeled document.
-_isaac_cats = _isaac_category_options()
-_isaac_tags = _isaac_tag_options()
-_cat_disp_map = _isaac_display_map(_isaac_cats)
-_tag_disp_map = _isaac_display_map(_isaac_tags)
-_cat_disp = _isaac_display_labels(_isaac_cats)
-_tag_disp = _isaac_display_labels(_isaac_tags)
+_content_cats = _content_category_options()
+_content_tags = _content_tag_options()
+_cat_disp_map = _content_display_map(_content_cats)
+_tag_disp_map = _content_display_map(_content_tags)
+_cat_disp = _content_display_labels(_content_cats)
+_tag_disp = _content_display_labels(_content_tags)
 content_cat_codes: Optional[list[str]] = None
 content_tag_codes: Optional[list[str]] = None
 
@@ -414,55 +414,55 @@ if _cat_disp or _tag_disp:
     with ic1:
         if _cat_disp:
             if hasattr(st, "pills"):
-                isaac_cat_sel = st.pills(
+                content_cat_sel = st.pills(
                     "Content category",
                     options=["All"] + _cat_disp,
                     selection_mode="multi",
                     default=["All"],
-                    key="sources_isaac_cat_pills",
+                    key="sources_content_cat_pills",
                 )
             else:
-                isaac_cat_sel = st.multiselect(
+                content_cat_sel = st.multiselect(
                     "Content category",
                     options=_cat_disp,
                     default=[],
-                    key="sources_isaac_cat_ms",
+                    key="sources_content_cat_ms",
                 )
-            content_cat_codes = _isaac_codes_from_display(
-                _isaac_active_multi(isaac_cat_sel),
+            content_cat_codes = _content_codes_from_display(
+                _content_active_multi(content_cat_sel),
                 _cat_disp_map,
             )
     with ic2:
         if _tag_disp:
             if hasattr(st, "pills"):
-                isaac_tag_sel = st.pills(
+                content_tag_sel = st.pills(
                     "Content tags",
                     options=["All"] + _tag_disp,
                     selection_mode="multi",
                     default=["All"],
-                    key="sources_isaac_tag_pills",
+                    key="sources_content_tag_pills",
                 )
             else:
-                isaac_tag_sel = st.multiselect(
+                content_tag_sel = st.multiselect(
                     "Content tags",
                     options=_tag_disp,
                     default=[],
-                    key="sources_isaac_tag_ms",
+                    key="sources_content_tag_ms",
                 )
-            content_tag_codes = _isaac_codes_from_display(
-                _isaac_active_multi(isaac_tag_sel),
+            content_tag_codes = _content_codes_from_display(
+                _content_active_multi(content_tag_sel),
                 _tag_disp_map,
             )
 
-isaac_source_codes: Optional[frozenset[str]] = None
+content_source_codes: Optional[frozenset[str]] = None
 if content_cat_codes or content_tag_codes:
     try:
-        isaac_source_codes = cached_source_codes_for_content_labels(
+        content_source_codes = cached_source_codes_for_content_labels(
             content_categories=tuple(content_cat_codes) if content_cat_codes else None,
             content_tags=tuple(content_tag_codes) if content_tag_codes else None,
         )
     except Exception:  # noqa: BLE001 — soft-fail content-label filter
-        isaac_source_codes = frozenset()
+        content_source_codes = frozenset()
 
 
 def _active_multi(sel: Any, all_opts: list[str]) -> set[str] | None:
@@ -491,7 +491,7 @@ for r in rows:
     if juris_filter and juris not in juris_filter:
         continue
     code = r.get("source_code")
-    if isaac_source_codes is not None and str(code or "") not in isaac_source_codes:
+    if content_source_codes is not None and str(code or "") not in content_source_codes:
         continue
     org = r.get("organization") or r.get("publisher") or "—"
     discovery = r.get("discovery_url")
@@ -533,7 +533,7 @@ if search.strip():
         handoff_codes = handoff_codes[mask]
 
 if visible.empty:
-    if isaac_source_codes is not None:
+    if content_source_codes is not None:
         st.info(
             "No publishers match these content labels yet. "
             "Clear Content category / Content tags, or choose All."

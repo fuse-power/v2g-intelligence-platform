@@ -9,12 +9,12 @@ import pandas as pd
 import streamlit as st
 
 from classification_labels import (
-    active_multi as _isaac_active_multi,
-    category_options as _isaac_category_options,
-    codes_from_display as _isaac_codes_from_display,
-    display_labels as _isaac_display_labels,
-    display_map as _isaac_display_map,
-    tag_options as _isaac_tag_options,
+    active_multi as _content_active_multi,
+    category_options as _content_category_options,
+    codes_from_display as _content_codes_from_display,
+    display_labels as _content_display_labels,
+    display_map as _content_display_map,
+    tag_options as _content_tag_options,
 )
 from document_export import build_documents_zip, success_message
 from jurisdiction_labels import CODES, code_for, label_for
@@ -307,12 +307,12 @@ search = st.text_input(
 )
 
 # Locked classification vocabulary (config on disk) — distinct from Document type.
-_content_cats = _isaac_category_options()
-_content_tags = _isaac_tag_options()
-_cat_disp_map = _isaac_display_map(_content_cats)
-_tag_disp_map = _isaac_display_map(_content_tags)
-_cat_disp = _isaac_display_labels(_content_cats)
-_tag_disp = _isaac_display_labels(_content_tags)
+_content_cats = _content_category_options()
+_content_tags = _content_tag_options()
+_cat_disp_map = _content_display_map(_content_cats)
+_tag_disp_map = _content_display_map(_content_tags)
+_cat_disp = _content_display_labels(_content_cats)
+_tag_disp = _content_display_labels(_content_tags)
 
 content_cat_codes: Optional[list[str]] = None
 content_tag_codes: Optional[list[str]] = None
@@ -331,7 +331,7 @@ if _cat_disp or _tag_disp:
                     options=[_ALL] + _cat_disp,
                     selection_mode="multi",
                     default=[_ALL],
-                    key="docs_isaac_cat_pills",
+                    key="docs_content_cat_pills",
                     help="Filter by document content categories when labels exist in the corpus.",
                 )
             else:
@@ -339,10 +339,10 @@ if _cat_disp or _tag_disp:
                     "Content category",
                     options=_cat_disp,
                     default=[],
-                    key="docs_isaac_cat_ms",
+                    key="docs_content_cat_ms",
                 )
-            content_cat_codes = _isaac_codes_from_display(
-                _isaac_active_multi(cat_pill_sel),
+            content_cat_codes = _content_codes_from_display(
+                _content_active_multi(cat_pill_sel),
                 _cat_disp_map,
             )
     with ic2:
@@ -353,7 +353,7 @@ if _cat_disp or _tag_disp:
                     options=[_ALL] + _tag_disp,
                     selection_mode="multi",
                     default=[_ALL],
-                    key="docs_isaac_tag_pills",
+                    key="docs_content_tag_pills",
                     help="Filter by topic tags when labels exist in the corpus.",
                 )
             else:
@@ -361,10 +361,10 @@ if _cat_disp or _tag_disp:
                     "Content tags",
                     options=_tag_disp,
                     default=[],
-                    key="docs_isaac_tag_ms",
+                    key="docs_content_tag_ms",
                 )
-            content_tag_codes = _isaac_codes_from_display(
-                _isaac_active_multi(tag_pill_sel),
+            content_tag_codes = _content_codes_from_display(
+                _content_active_multi(tag_pill_sel),
                 _tag_disp_map,
             )
 
