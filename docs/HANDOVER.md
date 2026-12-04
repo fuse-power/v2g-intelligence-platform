@@ -91,11 +91,11 @@ UI details: [`src/ui/README.md`](../src/ui/README.md).
 | `src/database/data/v2g.sqlite3` | Offline mock; shape ≠ live Azure |
 | Older `ddl-v2-*` (if seen on old branches) | **Retired** |
 
-## Decision flags (no silent renames)
+## Decision flags (classification key rename)
 
-Internal Streamlit widget keys / aliases still use `_isaac_*` / `ask_isaac_*`
-prefixes for locked classification filters. Renaming would touch session-state
-keys and is **out of scope** unless Frank/partners choose a rename pass.
+Streamlit widget / session keys for locked content-classification filters use
+neutral `_content_*` / `ask_content_*` prefixes (formerly `_isaac_*` /
+`ask_isaac_*`). Do **not** reintroduce teammate names in UI keys.
 
 ## Related
 

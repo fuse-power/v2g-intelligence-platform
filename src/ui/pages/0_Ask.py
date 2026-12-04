@@ -29,12 +29,12 @@ from ask_format import (  # noqa: E402
 )
 from ask_logging import log_ask_interaction  # noqa: E402
 from classification_labels import (  # noqa: E402
-    active_multi as _isaac_active_multi,
-    category_options as _isaac_category_options,
-    codes_from_display as _isaac_codes_from_display,
-    display_labels as _isaac_display_labels,
-    display_map as _isaac_display_map,
-    tag_options as _isaac_tag_options,
+    active_multi as _content_active_multi,
+    category_options as _content_category_options,
+    codes_from_display as _content_codes_from_display,
+    display_labels as _content_display_labels,
+    display_map as _content_display_map,
+    tag_options as _content_tag_options,
 )
 from jurisdiction_labels import label_for  # noqa: E402
 from rag.conversation import HISTORY_TURN_LIMIT, clear_conversation_state  # noqa: E402
@@ -196,22 +196,22 @@ def _map_rag_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return mapped
 
 
-def _isaac_selected_codes() -> tuple[Optional[list[str]], Optional[list[str]]]:
+def _content_selected_codes() -> tuple[Optional[list[str]], Optional[list[str]]]:
     """Canonical content category/tag codes from Ask scope session widgets."""
-    cat_map = _isaac_display_map(_isaac_category_options())
-    tag_map = _isaac_display_map(_isaac_tag_options())
-    cats = _isaac_codes_from_display(
-        _isaac_active_multi(st.session_state.get("ask_isaac_cats")),
+    cat_map = _content_display_map(_content_category_options())
+    tag_map = _content_display_map(_content_tag_options())
+    cats = _content_codes_from_display(
+        _content_active_multi(st.session_state.get("ask_content_cats")),
         cat_map,
     )
-    tags = _isaac_codes_from_display(
-        _isaac_active_multi(st.session_state.get("ask_isaac_tags")),
+    tags = _content_codes_from_display(
+        _content_active_multi(st.session_state.get("ask_content_tags")),
         tag_map,
     )
     return cats, tags
 
 
-def _soft_filter_sources_by_isaac(
+def _soft_filter_sources_by_content(
     sources: list[dict[str, Any]],
     *,
     content_categories: Optional[list[str]],
@@ -452,11 +452,11 @@ def _run_ask(question: str) -> None:
             if not isinstance(meta, dict):
                 meta = {"rewritten": meta, "followups": []}
             answer_text, mapped = _postprocess_answer(question, answer_text, rag_sources)
-            isaac_cats, isaac_tags = _isaac_selected_codes()
-            mapped = _soft_filter_sources_by_isaac(
+            content_cats, content_tags = _content_selected_codes()
+            mapped = _soft_filter_sources_by_content(
                 mapped,
-                content_categories=isaac_cats,
-                content_tags=isaac_tags,
+                content_categories=content_cats,
+                content_tags=content_tags,
             )
             status.update(label="Answer ready", state="complete")
     except Exception as exc:  # noqa: BLE001
@@ -706,8 +706,8 @@ if _prev_juris and _prev_juris not in juris_options:
         st.session_state.ask_juris = (
             _mapped if _mapped in juris_options else "All"
         )
-_isaac_cat_disp = _isaac_display_labels(_isaac_category_options())
-_isaac_tag_disp = _isaac_display_labels(_isaac_tag_options())
+_content_cat_disp = _content_display_labels(_content_category_options())
+_content_tag_disp = _content_display_labels(_content_tag_options())
 
 with st.sidebar.expander("Ask scope", expanded=False):
     st.selectbox(
@@ -716,41 +716,41 @@ with st.sidebar.expander("Ask scope", expanded=False):
         key="ask_juris",
         help="Limits Ask scope when the retriever supports jurisdiction filters.",
     )
-    if _isaac_cat_disp:
+    if _content_cat_disp:
         if hasattr(st, "pills"):
             st.pills(
                 "Content category",
-                options=["All"] + _isaac_cat_disp,
+                options=["All"] + _content_cat_disp,
                 selection_mode="multi",
                 default=["All"],
-                key="ask_isaac_cats",
+                key="ask_content_cats",
                 help="Prefer citations labeled with these content categories when present.",
             )
         else:
             st.multiselect(
                 "Content category",
-                options=_isaac_cat_disp,
+                options=_content_cat_disp,
                 default=[],
-                key="ask_isaac_cats",
+                key="ask_content_cats",
             )
-    if _isaac_tag_disp:
+    if _content_tag_disp:
         if hasattr(st, "pills"):
             st.pills(
                 "Content tags",
-                options=["All"] + _isaac_tag_disp,
+                options=["All"] + _content_tag_disp,
                 selection_mode="multi",
                 default=["All"],
-                key="ask_isaac_tags",
+                key="ask_content_tags",
                 help="Prefer citations labeled with these topic tags when present.",
             )
         else:
             st.multiselect(
                 "Content tags",
-                options=_isaac_tag_disp,
+                options=_content_tag_disp,
                 default=[],
-                key="ask_isaac_tags",
+                key="ask_content_tags",
             )
-    if _isaac_cat_disp or _isaac_tag_disp:
+    if _content_cat_disp or _content_tag_disp:
         st.caption(
             "Content category is separate from publisher site-type categories."
         )
@@ -786,7 +786,7 @@ if st.session_state.pop("_ask_toast_as_of", None):
     )
 
 # Removable active-filter chips
-_ask_isaac_cats, _ask_isaac_tags = _isaac_selected_codes()
+_ask_content_cats, _ask_content_tags = _content_selected_codes()
 chip_cols = st.columns([6, 1])
 with chip_cols[0]:
     chips: list[str] = []
@@ -795,15 +795,15 @@ with chip_cols[0]:
         chips.append(f"Jurisdiction: {juris_val}")
     if st.session_state.get("ask_as_of"):
         chips.append(f"As-of: {st.session_state.ask_as_of.isoformat()}")
-    if _ask_isaac_cats:
+    if _ask_content_cats:
         chips.append(
             "Content category: "
-            + ", ".join(c.replace("_", " ").title() for c in _ask_isaac_cats)
+            + ", ".join(c.replace("_", " ").title() for c in _ask_content_cats)
         )
-    if _ask_isaac_tags:
+    if _ask_content_tags:
         chips.append(
             "Content tags: "
-            + ", ".join(t.replace("_", " ").title() for t in _ask_isaac_tags)
+            + ", ".join(t.replace("_", " ").title() for t in _ask_content_tags)
         )
     if chips:
         st.caption("Active filters")
@@ -818,15 +818,15 @@ with chip_cols[1]:
     if (
         (st.session_state.get("ask_juris") not in (None, "All"))
         or st.session_state.get("ask_as_of")
-        or _ask_isaac_cats
-        or _ask_isaac_tags
+        or _ask_content_cats
+        or _ask_content_tags
     ):
         if st.button("Clear filters", use_container_width=True):
             st.session_state.ask_juris = "All"
             st.session_state.ask_as_of = None
             st.session_state.ask_use_as_of = False
-            st.session_state.ask_isaac_cats = ["All"]
-            st.session_state.ask_isaac_tags = ["All"]
+            st.session_state.ask_content_cats = ["All"]
+            st.session_state.ask_content_tags = ["All"]
             st.rerun()
 
 # Chat + optional source side panel (split layout — chat stays visible)
