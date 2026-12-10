@@ -1252,7 +1252,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q082",
@@ -1271,7 +1271,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q083",
@@ -1290,7 +1290,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q084",
@@ -1309,7 +1309,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q085",
@@ -1328,7 +1328,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q086",
@@ -1347,7 +1347,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q087",
@@ -1366,7 +1366,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q088",
@@ -1385,7 +1385,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q089",
@@ -1404,7 +1404,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q090",
@@ -1423,7 +1423,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q091",
@@ -1442,7 +1442,7 @@
           "expected_version_id": 2
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q092",
@@ -1461,7 +1461,7 @@
           "expected_version_id": 2
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q093",
@@ -1480,7 +1480,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q094",
@@ -1499,7 +1499,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q095",
@@ -1518,7 +1518,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q096",
@@ -1537,7 +1537,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q097",
@@ -1556,7 +1556,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q098",
@@ -1575,7 +1575,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q099",
@@ -1594,7 +1594,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q100",
@@ -1613,7 +1613,7 @@
           "expected_version_id": 2
         }
       ],
-      "verified": false
+      "verified": true
     }
   ],
   "multi_document_generation_model": "gpt-5.2"
