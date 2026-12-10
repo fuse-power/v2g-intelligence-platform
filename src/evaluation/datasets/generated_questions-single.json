@@ -1,0 +1,856 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-29T22:57:58.303320+00:00",
+  "generation_model": "gpt-5.2",
+  "review_status": "pending_review",
+  "verified": false,
+  "review_notice": "LLM-generated draft only. Review and verify every question and all expected documents before evaluation.",
+  "questions": [
+    {
+      "question_id": "Q001",
+      "category": "rss",
+      "question": "As of 2026-06-23, by what year is electricity demand in Canada expected to double?",
+      "reference_answer": "By 2050.",
+      "requested_date": "2026-06-23",
+      "relevant_documents": [
+        {
+          "document_id": 214,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q002",
+      "category": "rss",
+      "question": "What amount of federal financial support and investments was included in the announced package to expand clean electricity generation and transmission in Labrador?",
+      "reference_answer": "Up to $10 billion.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 260,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q003",
+      "category": "rss",
+      "question": "What did Minister Jill McKnight tour in Burnaby to highlight safety, environmental and marine protection, and operational excellence for Canadian energy exports?",
+      "reference_answer": "The Westridge Marine Terminal.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 284,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q004",
+      "category": "rss",
+      "question": "What percentage of Canada’s bilateral merchandise trade comes from G20 countries?",
+      "reference_answer": "Over 90 percent.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 281,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q005",
+      "category": "rss",
+      "question": "What is the Canadian Digital Core Library (CDCL) described as being created to facilitate access to?",
+      "reference_answer": "Digitized drill core data from across the country.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 223,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q006",
+      "category": "manual_pdf",
+      "question": "what does the acronym \"DCFC\" stand for in the Standard Review Projects Report?",
+      "reference_answer": "Direct current fast charger.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 430,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q007",
+      "category": "manual_pdf",
+      "question": "what are the estimated costs for grid upgrades to support electrification by 2030, 2035, and 2040?",
+      "reference_answer": "$5 billion by 2030, $14 billion by 2035, and $25 billion by 2040.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 414,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q008",
+      "category": "manual_pdf",
+      "question": "In PG&E’s \"Draft Electrification Impact Study Part 2,\" what is stated as Key Finding 2 regarding distribution electrification investments through 2040?",
+      "reference_answer": "Electrification requires between $23 billion and $31 billion of distribution electrification investments through 2040.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 428,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q009",
+      "category": "manual_pdf",
+      "question": "In \"The State of Managed Charging in 2024:\" which three organizations are acknowledged as teaming partners who made the report possible?",
+      "reference_answer": "EnergyHub, WeaveGrid, and Toyota Motor North America.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 429,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q010",
+      "category": "manual_pdf",
+      "question": "When was the \"Final Report of the California Joint Agencies Vehicle-Grid Integration Working Group\" issued?",
+      "reference_answer": "June 30, 2020.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 424,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q011",
+      "category": "crawl_html",
+      "question": "Which two electric vehicle rate plans are listed for residential customers?",
+      "reference_answer": "Home Charging EV2-A and Electric Vehicle Rate Plan EV-B.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 339,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q012",
+      "category": "crawl_html",
+      "question": "Who was the speaker for the introduction at the International OpenADR Symposium in 2019, and where was the event held?",
+      "reference_answer": "Rolf Bienert was the speaker for the introduction at the 2019 International OpenADR Symposium, held in San Francisco, California.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 405,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q013",
+      "category": "crawl_html",
+      "question": "What is the status of Task 38 (Marine Applications (e-ships))?",
+      "reference_answer": "Ongoing.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 380,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q014",
+      "category": "crawl_html",
+      "question": "According to the EV Fleet program page, what is the per vehicle incentive cap for transit buses and Class 8 vehicles?",
+      "reference_answer": "$9,000 per vehicle.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 337,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q015",
+      "category": "crawl_html",
+      "question": "What does the liaison agreement say the Matter smart home protocol handles?",
+      "reference_answer": "In-home communication between appliances and an energy gateway.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 406,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q016",
+      "category": "crawl_pdf",
+      "question": "As of 2026-11-06, what does the testimony state is the purpose of Zach Woogen’s testimony regarding Southern California Edison’s proposal?",
+      "reference_answer": "To respond to SCE’s proposal for a dynamic rate compliant with the CEC Load Management Standards, detailing EV customers’ potential for grid support and options for SCE to enhance its proposal to unlock EV grid value.",
+      "requested_date": "2026-11-06",
+      "relevant_documents": [
+        {
+          "document_id": 72,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q017",
+      "category": "crawl_pdf",
+      "question": "In the OpenADR 2.0 Certification Policy, what are the minimum supported security level and minimum supported transport protocol listed under required information for certification?",
+      "reference_answer": "Minimum Standard security; minimum Simple HTTP transport protocol.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 299,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q018",
+      "category": "crawl_pdf",
+      "question": "In the EcoPort / CTA-2045 Certification Policy, which appliance type is identified as the first required to have an SGD interface?",
+      "reference_answer": "Heat pump water heaters (HPWH).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 300,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q019",
+      "category": "crawl_pdf",
+      "question": "According to the comments on the CEC bidirectional charging roadmap, what interconnection application fee do the three large investor-owned utilities impose to apply to interconnect bidirectional EV charging systems?",
+      "reference_answer": "$800.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 58,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q020",
+      "category": "crawl_pdf",
+      "question": "In VGIC’s response to PG&E Advice Letter 7822-E, how many customers did the EV Charge Manager Program enroll, and what percentage of transformers at risk of exceeding 100% capacity saw peak load lowered due to optimization?",
+      "reference_answer": "Approximately 6,500 customers; 89% of transformers at risk.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 70,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": true
+    },
+    {
+      "question_id": "Q021",
+      "category": "rss",
+      "question": "As of 2026-05-19, which part of the country is highlighted in connection with the planned mine redevelopment?",
+      "reference_answer": "Canada’s North.",
+      "requested_date": "2026-05-19",
+      "relevant_documents": [
+        {
+          "document_id": 185,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q022",
+      "category": "rss",
+      "question": "What qualities should the country's power supply have to benefit both residents and businesses?",
+      "reference_answer": "A reliable, affordable and clean electricity system.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 288,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q023",
+      "category": "rss",
+      "question": "Who did Canada’s Minister of Energy and Natural Resources meet with in the UAE discussions described?",
+      "reference_answer": "H.E. Sultan Ahmed Al Jaber, UAE Minister of Industry and Technology and CEO of ADNOC.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 85,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q024",
+      "category": "rss",
+      "question": "From what dates did Corey Hogan travel to China for the APEC Energy Ministers’ Meeting trip mentioned?",
+      "reference_answer": "September 8 to 11, 2026.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 278,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q025",
+      "category": "rss",
+      "question": "What agreement is referenced as representing the largest clean energy investment in North American history?",
+      "reference_answer": "The new Churchill Falls agreement.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 292,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q026",
+      "category": "rss",
+      "question": "What area of cooperation did the Canadian and Polish ministers discuss as part of the Canada–Poland Strategic Partnership?",
+      "reference_answer": "Cooperation on nuclear and clean energy.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 100,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q027",
+      "category": "rss",
+      "question": "Where is the McIlvenna Bay copper-zinc mine located?",
+      "reference_answer": "In Saskatchewan’s Flin Flon Greenstone Belt.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 270,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q028",
+      "category": "rss",
+      "question": "Where is the Major Projects Office headquartered, according to the keynote address excerpt?",
+      "reference_answer": "Calgary.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 99,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q029",
+      "category": "rss",
+      "question": "Approximately how many electric vehicles per year could the Delta, British Columbia lithium refining facility produce enough battery-grade lithium for?",
+      "reference_answer": "Approximately 25,000 electric vehicles per year.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 156,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q030",
+      "category": "rss",
+      "question": "Which three provincial premiers signed the Memorandum of Understanding to advance Maritime Regional Electricity Co-operation and System Integration?",
+      "reference_answer": "The Premiers of New Brunswick, Nova Scotia and Prince Edward Island.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 249,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q031",
+      "category": "manual_pdf",
+      "question": "Which automakers supplied the vehicles used for the power-flow research?",
+      "reference_answer": "Fiat Chrysler Automobiles and Honda Motor.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 418,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q032",
+      "category": "manual_pdf",
+      "question": "What is the deliverable number listed for the technical report?",
+      "reference_answer": "3002014771.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 415,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q033",
+      "category": "manual_pdf",
+      "question": "According to the report, what peak load reduction and annual avoidable electric system cost savings are shown for 2050 from load management tools?",
+      "reference_answer": "13.8 GW and $4.8 bn/yr saved.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 421,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q034",
+      "category": "manual_pdf",
+      "question": "What decision (D.) number is cited as requiring submission of Southern California Edison’s Electrification Impacts Study Part 2 draft report?",
+      "reference_answer": "D.24-10-030.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 416,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q035",
+      "category": "manual_pdf",
+      "question": "In the table comparing current conditions to 2040, what is the stated number of electric vehicles in 2040?",
+      "reference_answer": "6.4 million.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 427,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q036",
+      "category": "manual_pdf",
+      "question": "What date did the Commission’s Executive Director set as the new deadline for utilities to file a draft Study?",
+      "reference_answer": "October 31, 2025.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 417,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q037",
+      "category": "manual_pdf",
+      "question": "Under the stated favorable conditions, what is the maximum profit per vehicle per year that V2G can yield, and what is the break-even time mentioned for charger and installation costs?",
+      "reference_answer": "Up to $1,181 per vehicle per year with a 4.5 year break-even time.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 413,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q038",
+      "category": "manual_pdf",
+      "question": "What are the maximum values reported for the monetary value of smart charging and for vehicle-to-grid, each expressed per vehicle-year?",
+      "reference_answer": "$87 per vehicle-year (smart charging) and $2,850 per vehicle-year (vehicle-to-grid).",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 412,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q039",
+      "category": "manual_pdf",
+      "question": "In the systemwide analysis for SCE, what annual cost to the utility per EV is shown for unmanaged charging?",
+      "reference_answer": "$984 per EV per year.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 433,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q040",
+      "category": "manual_pdf",
+      "question": "By 2045, what percentage of feeders in California are found to need capacity upgrades, and what total upgrade capacity is reported?",
+      "reference_answer": "67% of feeders and 25 GW of upgrades.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 426,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q041",
+      "category": "crawl_html",
+      "question": "Could someone living in a standalone home receive support for the charging-station installation?",
+      "reference_answer": "No. Single-family residences are not eligible.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 336,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q042",
+      "category": "crawl_html",
+      "question": "What is the name of the Deputy Minister to the Premier who is also Cabinet Secretary and Head of the Public Service?",
+      "reference_answer": "Shannon Salter.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 330,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q043",
+      "category": "crawl_html",
+      "question": "On what date was the global liaison agreement between DLMS UA and the OpenADR Alliance announced?",
+      "reference_answer": "April 14, 2026.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 407,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q044",
+      "category": "crawl_html",
+      "question": "Which CSA Group report is described as covering highlights from the 2023/2024 fiscal year?",
+      "reference_answer": "CSA Group’s Annual Report.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 346,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q045",
+      "category": "crawl_html",
+      "question": "Which car manufacturing plant closure in early 2025 is described as affecting around 3,000 employees in Belgium?",
+      "reference_answer": "The Audi Brussels plant.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 382,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q046",
+      "category": "crawl_html",
+      "question": "Which clean vehicle incentive change is said to have happened after September 30, 2025 in the United States?",
+      "reference_answer": "Clean vehicle tax credits expired after September 30, 2025.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 399,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q047",
+      "category": "crawl_html",
+      "question": "What is the stated purpose of the Climate Solutions Council?",
+      "reference_answer": "To provide strategic advice to government on climate action and clean economic growth.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 323,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q048",
+      "category": "crawl_html",
+      "question": "How many years of networking and software fees will PG&E pay for eligible sites in the Multifamily Housing and Small Business EV Charger Program?",
+      "reference_answer": "Two years.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 340,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q049",
+      "category": "crawl_html",
+      "question": "In February 2026, what amount is listed for the 5-year EV Affordability Program under Canada’s Auto Strategy?",
+      "reference_answer": "CAD 2.3 billion.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 383,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q050",
+      "category": "crawl_html",
+      "question": "As of December 2025, how many charging points in Germany are listed in the Bundesnetzagentur’s recorded inventory?",
+      "reference_answer": "188,340 charging points.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 389,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q051",
+      "category": "crawl_pdf",
+      "question": "As of 2026-11-06, when flexible energy use is maximized, by how much might the grid's busiest period of demand decline?",
+      "reference_answer": "193 MW",
+      "requested_date": "2026-11-06",
+      "relevant_documents": [
+        {
+          "document_id": 69,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": false,
+      "question_style": "context_light"
+    },
+    {
+      "question_id": "Q052",
+      "category": "crawl_pdf",
+      "question": "What is the name of the metric proposed to convert V2X energy discharged into an equivalent distance-based measure for battery durability and warranty accounting?",
+      "reference_answer": "Virtual miles",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 56,
+          "expected_version_id": 2
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q053",
+      "category": "crawl_pdf",
+      "question": "According to the certification procedure, which OCPP versions does this 3.x.x certification procedure describe certification for?",
+      "reference_answer": "OCPP 1.6 and OCPP 2.0.1",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 301,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q054",
+      "category": "crawl_pdf",
+      "question": "What rebate amount does SCE’s bidirectional charging equipment incentive proposal include, and what cost basis is stated for that amount?",
+      "reference_answer": "An $800 rebate, based on the cost of the Rule 21 interconnection application fee.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 67,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q055",
+      "category": "crawl_pdf",
+      "question": "What two bridge years does VGIC say Commission Staff proposes to allow for demand response bridge funding?",
+      "reference_answer": "2028 and 2029",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 64,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q056",
+      "category": "crawl_pdf",
+      "question": "In the proposed interim fee table, what fee is recommended for Group A residential projects less than or equal to 15 kW?",
+      "reference_answer": "$200",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 434,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q057",
+      "category": "crawl_pdf",
+      "question": "What application deficiency rate does SDG&E report for approved non-NEM/NBT projects (2024–2025) in the reply comments?",
+      "reference_answer": "91.4%",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 53,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q058",
+      "category": "crawl_pdf",
+      "question": "Which three contingency reliability resources/programs does VGIC cite as being at risk of being lost over the next several years?",
+      "reference_answer": "Potential sunset of DSGS; sunset of once-through-cooling plants in California’s Strategic Reliability Reserve; and potential DSGS sunset in IOU territory.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 61,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q059",
+      "category": "crawl_pdf",
+      "question": "What statewide distribution system upgrade cost figure (by 2035) is cited as a potential ratepayer exposure in the flexible service connections reply comments?",
+      "reference_answer": "Up to $50 billion",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 54,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    },
+    {
+      "question_id": "Q060",
+      "category": "crawl_pdf",
+      "question": "What two modifications does VGIC recommend to the Proposed Decision regarding ELRP Group A.5?",
+      "reference_answer": "Retain the 30-hour annual minimum dispatch requirement for Group A.5; and direct utilities to address Group A.5 submetering barriers via the Tier 3 advice letter process.",
+      "requested_date": null,
+      "relevant_documents": [
+        {
+          "document_id": 52,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    }
+  ],
+  "multi_document_generation_model": "gpt-5.2"
+}

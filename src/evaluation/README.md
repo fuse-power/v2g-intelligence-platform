@@ -190,6 +190,32 @@ RAGAS answer and context metrics are only populated when
 `--answer-evaluator ragas` is selected; they are not silently approximated by
 the deterministic metrics.
 
+## Follow-up evaluation
+
+Follow-up cases use a separate dataset and runner; the standard evaluation
+runner and `approved.json` are unchanged. Each case contains the prior
+`conversation_history`, a `follow_up_question`, an
+`expected_standalone_question` for reviewer comparison, and the same expected
+answer/source fields used by the standard evaluation dataset. The follow-up
+runner rewrites the question using the conversation helper, then passes that
+standalone question through the existing retrieval, answer, citation, and
+optional RAGAS evaluation.
+
+The new dataset at `src/evaluation/datasets/followup_questions.json` is a draft
+and must be reviewed before it is treated as ground truth. Run it with:
+
+```powershell
+python -m src.evaluation.run_followup `
+  --dataset src/evaluation/datasets/followup_questions.json `
+  --output-dir data/evaluation-results/followups
+```
+
+The runner writes separate `followup_evaluation_results_*.json` and CSV files.
+It requires the dataset and each case to be marked `verified: true`, unless
+`--allow-unreviewed` is used for an explicit smoke test. `--skip-answers`,
+`--answer-evaluator ragas`, and `--local-db` behave like their standard-runner
+counterparts.
+
 ## Synthetic version fixtures
 
 `fixtures/synthetic_v2g_policy_v1.md` through `_v3.md` are fictional documents

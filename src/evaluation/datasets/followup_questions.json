@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "review_status": "pending_review",
+  "verified": false,
+  "review_notice": "Draft follow-up case based on Q001. Review the conversation, expected rewrite, answer, and sources before evaluation.",
+  "questions": [
+    {
+      "question_id": "FQ001",
+      "source_question_id": "Q001",
+      "category": "rss",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "As of 2026-06-23, by what year is electricity demand in Canada expected to double?"
+        },
+        {
+          "role": "assistant",
+          "content": "By 2050. [1]"
+        }
+      ],
+      "follow_up_question": "When is that expected to happen?",
+      "expected_standalone_question": "As of 2026-06-23, by what year is electricity demand in Canada expected to double?",
+      "reference_answer": "By 2050.",
+      "requested_date": "2026-06-23",
+      "expected_response_type": "answer",
+      "relevant_documents": [
+        {
+          "document_id": 214,
+          "expected_version_id": 1
+        }
+      ],
+      "verified": false
+    }
+  ]
+}
