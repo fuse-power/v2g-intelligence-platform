@@ -610,7 +610,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q044",
@@ -624,7 +624,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q045",
@@ -638,7 +638,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q046",
@@ -666,7 +666,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q048",
@@ -680,7 +680,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q049",
@@ -694,7 +694,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q050",
@@ -708,7 +708,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q051",
@@ -722,7 +722,7 @@
           "expected_version_id": 2
         }
       ],
-      "verified": false,
+      "verified": true,
       "question_style": "context_light"
     },
     {
@@ -737,7 +737,7 @@
           "expected_version_id": 2
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q053",
@@ -765,7 +765,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q055",
@@ -779,7 +779,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q056",
@@ -793,7 +793,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q057",
@@ -807,7 +807,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q058",
@@ -821,7 +821,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q059",
@@ -849,7 +849,7 @@
           "expected_version_id": 1
         }
       ],
-      "verified": false
+      "verified": true
     },
     {
       "question_id": "Q061",
