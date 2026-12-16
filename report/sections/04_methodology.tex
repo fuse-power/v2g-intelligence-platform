@@ -5,27 +5,13 @@
 The Capstone poster Architecture panel frames five stages:
 Sources $\rightarrow$ Ingestion $\rightarrow$ Azure SQL + Azure Blob $\rightarrow$ Classification + RAG $\rightarrow$ Dashboard / Document Review / Ask UI
 (deployed with Docker on Render; \texttt{README.md}, \texttt{render.yaml}).
-Figure~\ref{fig:architecture} mirrors that poster flow with grounded module names.
+Figure~\ref{fig:architecture} is the detailed architecture diagram supplied for this report (Sources $\rightarrow$ Ingestion $\rightarrow$ Storage $\rightarrow$ Analysis \& AI $\rightarrow$ Access).
 Streamlit may fall back to a midterm-shaped SQLite mock for browse demos; ingestion and RAG scripts use Azure SQL (or local SQL Server) via \texttt{src/database/connection.py} and do not write through the UI mock~\cite{lewis2020rag}.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  font=\footnotesize,
-  box/.style={draw, rounded corners=2pt, align=center, inner sep=3.5pt, minimum height=1.15cm, text width=2.15cm},
-  arr/.style={-{Latex}, thick}
-]
-\node[box, fill=black!5] (src) {1 Sources\\RSS / HTML / PDF};
-\node[box, right=0.35cm of src] (ing) {2 Ingestion\\Feed / Crawl / PDF};
-\node[box, right=0.35cm of ing] (store) {3 Storage\\Azure SQL + Blob};
-\node[box, right=0.35cm of store] (ai) {4 Analysis\\Classify + RAG};
-\node[box, right=0.35cm of ai] (ui) {5 Access\\Dash / Ask};
-\draw[arr] (src) -- (ing);
-\draw[arr] (ing) -- (store);
-\draw[arr] (store) -- (ai);
-\draw[arr] (ai) -- (ui);
-\end{tikzpicture}
-\caption{Poster-aligned system architecture (Sources $\rightarrow$ Ingestion $\rightarrow$ Azure SQL+Blob $\rightarrow$ Classification+RAG $\rightarrow$ Dashboard/Ask). Components map to \texttt{src/ingestion}, Azure SQL/Blob, \texttt{src/classification}, \texttt{src/rag}, and \texttt{src/ui}.}
+\includegraphics[width=\linewidth]{architecture-pipeline.jpg}
+\caption{System architecture: Sources $\rightarrow$ Ingestion $\rightarrow$ Storage (Azure SQL + Blob) $\rightarrow$ Analysis \& AI (Classification + RAG) $\rightarrow$ Access (Dashboard / Document Review / Ask). Grounded components map to \texttt{src/ingestion}, Azure SQL/Blob, \texttt{src/classification}, \texttt{src/rag}, and \texttt{src/ui}.}
 \label{fig:architecture}
 \end{figure}
 
