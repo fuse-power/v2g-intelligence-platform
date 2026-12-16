@@ -1,78 +1,76 @@
 \section{Methodology}
 \label{sec:method}
 
-Methodology below is rebuilt from repository code on \texttt{origin/dev} (notably \texttt{src/rag/retrieval.py}, \texttt{src/rag/chunking.py}, \texttt{src/embeddings/embeddings.py}, \texttt{src/ingestion/}, \texttt{src/classification/}, \texttt{src/ui/}) and the live schema docs---not from Capstone poster artwork.
-
-\subsection{System architecture}
-The implemented pipeline is:
-approved sources $\rightarrow$ endpoint-specific ingestion $\rightarrow$ Azure SQL catalogue (+ Blob for PDF binaries) $\rightarrow$ chunk/embed $\rightarrow$ question classify + vector search + temporal rerank $\rightarrow$ cited \texttt{gpt-4o-mini} answer $\rightarrow$ Streamlit Dashboard / Ask.
-Figure~\ref{fig:architecture} summarises that code path; Figure~\ref{fig:erd} is the audited live ERD export.
+The subsections below follow the team's technical narrative for crawl, classification, chunking/embedding, retrieval, and answer generation.
+Claims are checked against \texttt{origin/dev} (\texttt{src/ingestion/}, \texttt{src/classification/}, \texttt{src/rag/}, \texttt{src/embeddings/}); red NEED markers appear only where code or artefacts clearly disagree or are missing.
+Figure~\ref{fig:erd} is the live schema ERD used for the catalogue spine.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  font=\scriptsize,
-  box/.style={draw, align=center, inner sep=3pt, minimum height=1.05cm, text width=2.05cm},
-  arr/.style={-{Latex}, thick}
-]
-\node[box] (src) {Sources +\\SourceEndpoints};
-\node[box, right=0.3cm of src] (ing) {Ingestion\\feed/crawl/PDF};
-\node[box, right=0.3cm of ing] (sql) {Azure SQL\\versions+vector};
-\node[box, right=0.3cm of sql] (ce) {Chunk 500/100\\embed 1536-d};
-\node[box, below=0.55cm of ce] (ask) {classify\_question\\search top-50};
-\node[box, left=0.3cm of ask] (rr) {rerank $w$\\keep 5};
-\node[box, left=0.3cm of rr] (gen) {gpt-4o-mini\\cited answer};
-\node[box, left=0.3cm of gen] (ui) {Streamlit\\Ask / UI};
-\draw[arr] (src) -- (ing);
-\draw[arr] (ing) -- (sql);
-\draw[arr] (sql) -- (ce);
-\draw[arr] (ce) -- (ask);
-\draw[arr] (ask) -- (rr);
-\draw[arr] (rr) -- (gen);
-\draw[arr] (gen) -- (ui);
-\end{tikzpicture}
-\caption{Grounded end-to-end path from \texttt{origin/dev} modules (ingestion $\rightarrow$ Azure SQL VECTOR store $\rightarrow$ chunk/embed $\rightarrow$ \texttt{ask()}: classify, search, rerank, answer $\rightarrow$ Streamlit).}
-\label{fig:architecture}
-\end{figure}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth,height=0.38\textheight,keepaspectratio]{timelyrag-erd-live.pdf}
-\caption{Live Azure SQL TimelyRAG ERD (\texttt{docs/schema/timelyrag-erd-live.pdf}; audited 22~November~2026).}
+\includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{timelyrag-erd-live.pdf}
+\caption{Live Azure SQL TimelyRAG ERD (\texttt{docs/schema/timelyrag-erd-live.pdf}).}
 \label{fig:erd}
 \end{figure}
 
-Streamlit may fall back to a midterm-shaped SQLite mock for browse demos (\texttt{src/ui/connection.py}); ingestion and RAG scripts use Azure SQL / local SQL Server via \texttt{src/database/connection.py} and do not write through the UI mock~\cite{lewis2020rag}.
-
-\subsection{Data model}
-Live topology is endpoint-centric:
-\texttt{Sources} $\rightarrow$ \texttt{SourceEndpoints} $\rightarrow$ \texttt{Documents} $\rightarrow$ \texttt{DocumentVersions} $\rightarrow$ \texttt{Chunks} $\rightarrow$ \texttt{Embeddings},
-with view \texttt{VDocumentCurrent} joining source/jurisdiction through the endpoint (\texttt{docs/schema/overview.md}).
-\texttt{DocumentVersions.PublishedAt} is nullable; validity windows \texttt{ValidFrom}/\texttt{ValidTo} are available to rerank/eval filters.
-Ask logging tables \texttt{AskInteraction} and \texttt{QuestionLog} sit beside the spine.
-Vectors are stored in-column as Azure SQL \texttt{VECTOR(1536)} (\texttt{src/embeddings/embeddings.py}), not an external Qdrant collection~\cite{nam2026timelyrag,openai2024embedding}.
-
-\subsection{Ingestion}
-Live endpoints use \texttt{crawl}/\texttt{html}, \texttt{crawl}/\texttt{pdf}, \texttt{feed}/\texttt{xml}, \texttt{feed}/\texttt{json}, and \texttt{manual-pdf}/\texttt{manual\_upload} (\texttt{src/ingestion/rss\_reader.py}, crawler/PDF paths, blob uploader).
-Endpoint-level methods let one publisher mix RSS discovery with selective PDF pulls.
-Binary PDFs land in Azure Blob (\texttt{manual-documents}); catalogue rows and extracted text land in Azure SQL.
+\subsection{Crawling}
+Some sources have no feed, so we built a crawler for them.
+It reads the active HTML endpoints from the \texttt{SourceEndpoints} table, so the source list lives in one place and the crawler never needs editing (\texttt{src/ingestion/endpoint\_crawler.py}).
+It visits each endpoint and the pages linked directly from it, and strips menus, headers, footers, and cookie banners, so the text we embed is the content and not page clutter.
+Pages are converted to clean Markdown, and the publish date is extracted when it exists.
+If there is none, the intent is to leave \texttt{PublishedAt} null, because a guessed date would mislead the time-aware ranking.
+\textcolor{red}{[NEED: \texttt{insert\_crawl.py} may set version \texttt{PublishedAt} to \texttt{RetrievedAt} when the crawl left it null---confirm whether production inserts still follow the null-preferring rule]}
+Each page gets a content hash.
+A separate insert step writes to the database.
+If a known page's hash changes, the new text is saved as a new version, and the old one is marked superseded and closed with a \texttt{ValidTo} date (versioning path in \texttt{src/ingestion/crawler.py} / related insert logic).
+We did this so the system keeps history and can answer what was true at a given time.
+Claude Code helped write the crawler~\cite{anthropicclaude2026}.
 
 \subsection{Classification}
-Document taxonomy is configured in \texttt{config/classification\_v1/labels.json} and written by \texttt{src/classification/} into \texttt{DocumentVersions.ClassificationJson} (424/424 non-null on the 15~December probe) plus tag tables.
-Separately, Ask-time \texttt{classify\_question()} in \texttt{src/rag/retrieval.py} maps the rewritten question to at most two of the display \texttt{CATEGORIES} (Funding and Incentives, Policy and Law, \ldots, Other) via \texttt{gpt-4o-mini} at temperature~0, then optionally filters \texttt{search()} by those labels when \texttt{USE\_CATEGORY\_FILTER} is on and at least \texttt{MIN\_FILTERED}$=15$ hits remain; otherwise it falls back to an unfiltered top-$k$ search.
-\textcolor{red}{[NEED: single mapping table / which field Ask filters on in production (DocumentType vs Tags)]}
+We wanted a category for each document, so retrieval could be narrowed to the relevant type.
+The class definitions were generated by an LLM.
+We gave it the source list as a starting point, and it read about 424 real documents and proposed eight classes plus Other, each with a full-sentence definition and examples.
+We chose this data-driven approach because the classes should reflect what the documents actually contain, not our assumptions.
+An LLM then labeled each document with one to three classes, using examples in the prompt.
+We chose this over training a classifier because we had no labeled data and limited time.
+To check quality, we re-labeled every document with a second model.
+First-label agreement was roughly 80\%, and weakest for Other and News.
+\textcolor{red}{[NEED: live \texttt{config/classification\_v1/labels.json} lists 10 enum categories (no Other), while Ask \texttt{classify\_question} uses eight display classes + Other---publish the mapping and which set the 80\% agreement measured]}
+\textcolor{red}{[NEED: artefact for the second-model agreement rate ($\approx$80\%) and which model pair was used]}
+At query time, \texttt{ask()} also calls \texttt{classify\_question} so the search can be category-filtered before the unfiltered fallback (\texttt{USE\_CATEGORY\_FILTER}, \texttt{MIN\_FILTERED}$=15$ in \texttt{src/rag/retrieval.py}).
 
-\subsection{Chunking and embeddings}
-\texttt{src/rag/chunking.py} uses LlamaIndex \texttt{SentenceSplitter} with \texttt{CHUNK\_SIZE}$=500$ tokens and \texttt{CHUNK\_OVERLAP}$=100$; empty chunks are skipped; \texttt{ContentHash} is SHA-256 of UTF-8 chunk text; versions that already have chunks are skipped.
-\texttt{src/embeddings/embeddings.py} embeds with OpenAI \texttt{text-embedding-3-small} at 1536 dimensions into \texttt{dbo.Embeddings}~\cite{openai2024embedding}.
+\subsection{Chunking and embedding}
+Documents are split into chunks of 500 tokens with a 100-token overlap, within a single document version (\texttt{SentenceSplitter} in \texttt{src/rag/chunking.py}).
+We used this common default because it keeps each chunk focused on one idea, while the overlap stops a point from being cut in half at a boundary.
+Each chunk is converted to a vector with OpenAI's \texttt{text-embedding-3-small} model, which has 1536 dimensions~\cite{openai2024embedding}.
+We picked the small model for low cost and speed, and it was good enough for this text.
+The vectors are stored in the database next to the chunk (Azure SQL \texttt{VECTOR(1536)} in \texttt{dbo.Embeddings}).
 
-\subsection{Retrieval and generation (\texttt{ask()})}
-\texttt{ask()} in \texttt{src/rag/retrieval.py} (as on \texttt{origin/dev}):
-\begin{enumerate}[leftmargin=*]
-  \item Optionally rewrite the user turn with conversation history (\texttt{rewrite\_question}, \texttt{HISTORY\_TURNS}$=5$).
-  \item Detect a filtering year with \texttt{year\_in\_question} (four-digit year pattern + model disambiguation).
-  \item \texttt{classify\_question} $\rightarrow$ optional category-filtered \texttt{search} (cosine \texttt{VECTOR\_DISTANCE} on Azure SQL, \texttt{TOP\_K}$=50$).
-  \item \texttt{rerank}: score $(1-w)\,(1-\mathrm{Distance})+w\,\mathrm{date\_score}$ with $w=\texttt{DATE\_WEIGHT}=0.2$, or $w=\texttt{DATE\_WEIGHT\_WITH\_YEAR}=0.5$ when a question year is present; \texttt{recency}$=\exp(-\mathrm{age}/365)$ on \texttt{PublishedAt}, or \texttt{MISSING\_RECENCY}$=0.5$ when null; year mode uses validity-year distance when \texttt{ValidFrom}/\texttt{ValidTo} exist; keep at most \texttt{MAX\_PER\_DOC}$=2$ chunks per document, then \texttt{KEEP}$=5$~\cite{nam2026timelyrag}.
-  \item \texttt{answer} with \texttt{ANSWER\_MODEL}=\texttt{gpt-4o-mini}, \texttt{ANSWER\_TEMPERATURE}$=0$, mandatory inline citations; renumber to cited sources only~\cite{gao2023citation,openai2024embedding}.
-\end{enumerate}
-This two-stage retrieve-then-temporally-rerank design follows the TimelyRAG idea discussed in Section~\ref{sec:lit}, instantiated with the constants above rather than poster diagrams.
+\subsection{Retrieval}
+The goal is to return the right chunks, and the right version of a document for the date the user cares about.
+
+If the question is a follow-up, a model first rewrites it into a standalone question, using the last five turns, both questions and answers (\texttt{HISTORY\_TURNS}$=5$, \texttt{rewrite\_question}).
+This lets ``and when does it close?'' be searched on its own.
+A model then checks whether a year in the question is a time filter or part of a name, for example a program called ``2030 Plan'' (\texttt{year\_in\_question}).
+
+The question is embedded with the same model as the chunks, so both live in the same vector space.
+The database returns the 50 most similar chunks by cosine similarity (\texttt{VECTOR\_DISTANCE}, \texttt{TOP\_K}$=50$), which casts a wide net cheaply.
+
+Those 50 are then re-ranked, because similarity alone cannot tell an old version from a current one.
+Each chunk gets a combined score, partly similarity and partly a date score:
+\[
+\mathrm{Score}=(1-w)\,(1-\mathrm{Distance})+w\,\mathrm{date\_score}.
+\]
+The date score comes from the version's \texttt{ValidFrom} and \texttt{ValidTo} window when a question year is present.
+If the user names a year, a version valid in that year scores full marks, and the score falls off smoothly the further the version is from that year.
+If a version has no valid dates, its published date is used, and if there are none, it gets a neutral score (\texttt{MISSING\_RECENCY}$=0.5$).
+When the question has no year, the date score favors recent versions via exponential recency on \texttt{PublishedAt} (\texttt{RECENCY\_DECAY\_DAYS}$=365$), so current information wins by default.
+
+We give the date more weight when the user names a year (\texttt{DATE\_WEIGHT\_WITH\_YEAR}$=0.5$), since then it is the main thing they asked for.
+Without a year, similarity leads (\texttt{DATE\_WEIGHT}$=0.2$).
+The design follows the TimelyRAG paper~\cite{nam2026timelyrag}, and the weights are our own choices.
+
+From the ranked list we keep the top five chunks (\texttt{KEEP}$=5$), with at most two from any one document (\texttt{MAX\_PER\_DOC}$=2$), so one long document cannot crowd out the others.
+
+\subsection{Answer generation}
+GPT-4o-mini answers using only those five chunks, with numbered citations, at temperature zero so answers are consistent (\texttt{ANSWER\_MODEL}, \texttt{ANSWER\_TEMPERATURE}$=0$)~\cite{openai2024embedding,gao2023citation}.
+We restrict it to the sources so answers can be checked and do not come from the model's own memory.
