@@ -5,50 +5,7 @@
 Implementation is a Python~3.12 Docker image running Streamlit, with Azure SQL \texttt{v2g-knowledge} on server \texttt{fusev2gcapstone-sql}, ODBC Driver~18, Azure Blob container \texttt{manual-documents}, and Render as the supported host path (\texttt{Dockerfile}, \texttt{render.yaml}).
 Embedding and generation models are OpenAI \texttt{text-embedding-3-small} and \texttt{gpt-4o-mini}~\cite{openai2024embedding}.
 Secrets are supplied through \texttt{.env} / Render dashboard and are never committed.
-
-\subsection{Database structure (TimelyRAG)}
-\label{sec:db-structure}
-The production catalogue is Azure SQL database \texttt{v2g-knowledge}, schema \texttt{dbo}, documented in \texttt{docs/schema/overview.md}, \texttt{docs/schema/timelyrag-erd-live.md}, and the 22~November~2026 SSMS audit (\texttt{docs/schema/ssms-erd-audit.md}).
-Repo DDL baselines live under \texttt{src/database/schema/ddl-v3-timelyrag.sqlserver.sql} (and the SQLite twin); live Azure is PascalCase and endpoint-centric, so the audit and live ERD (Figure~\ref{fig:erd}) are the production reference rather than midterm snake\_case boxes alone.
-
-\paragraph{Topology and relevance.}
-The spine is endpoint-centric:
-\texttt{Jurisdictions} and \texttt{SourceCategories} feed \texttt{Sources}; each publisher may have many \texttt{SourceEndpoints}; each \texttt{Documents} row requires an \texttt{EndpointId} (no live \texttt{Documents.SourceId} or \texttt{Documents.JurisdictionId} columns).
-Source and jurisdiction reach the UI through \texttt{SourceEndpoints}$\rightarrow$\texttt{Sources}, especially via the \texttt{VDocumentCurrent} view.
-Append-only \texttt{DocumentVersions} hang under documents; \texttt{Chunks} attach to a specific edition; \texttt{Embeddings} attach to chunks.
-\texttt{Tags} (with \texttt{LabelType} \texttt{topic} or \texttt{category}) connect through \texttt{SourceSuggestedTags} and \texttt{DocumentVersionTags}.
-\texttt{DocumentChangeEvents} audits create/update/withdraw/restore transitions.
-\texttt{AskInteraction} and \texttt{QuestionLog} sit beside the spine with no foreign keys into documents or chunks (\texttt{docs/schema/overview.md}).
-
-\paragraph{Lookups and publishers.}
-\texttt{Jurisdictions} holds geography codes and display names.
-\texttt{SourceCategories} holds publisher site-type shelves.
-\texttt{Sources} stores approved publishers (\texttt{SourceCode}, organization, discovery URL, rank, MVP flag) with FKs to jurisdiction and source category.
-\texttt{SourceEndpoints} stores ingest URLs with \texttt{IngestionMethod} (\texttt{feed}/\texttt{crawl}/\texttt{manual\_upload}, live also \texttt{manual-pdf}), \texttt{ContentType} (\texttt{html}/\texttt{pdf}/\texttt{xml}, live also \texttt{json}), activity flags, fetch telemetry (\texttt{LastFetchedAt}, \texttt{LastFetchIsSuccessful}, \texttt{LastFetchError}), and optional \texttt{DefaultCategoryCodes}.
-\texttt{SourceSuggestedTags} attaches sticky publisher tags.
-\texttt{Tags} is the shared vocabulary; category rows and topic rows share one table distinguished by \texttt{LabelType}.
-
-\paragraph{Documents and versioning.}
-\texttt{Documents} is the stable logical page: citation identity (\texttt{DocCode}, title, canonical URL), required \texttt{EndpointId}, optional \texttt{BlobStoragePath} for PDF bytes in Azure Blob (no separate blob-metadata table), document type, language, and time-sensitivity flags.
-\texttt{DocumentVersions} is append-only: composite key (\texttt{DocumentId}, \texttt{Version}), optional \texttt{SupersedesVersion} (column present; live Azure has no self-FK constraint), nullable \texttt{PublishedAt}, \texttt{RetrievedAt}, validity window \texttt{ValidFrom}/\texttt{ValidTo}, \texttt{ContentHash} (SHA-256 of stored text for change detection), HTTP helpers (\texttt{ETag}, \texttt{LastModifiedHttp}), full-text \texttt{RawText}, status (\texttt{active}/\texttt{superseded}/\texttt{withdrawn}/\texttt{stub}), optional classification confidence/notes, and live \texttt{ClassificationJson}.
-When a page's content hash changes, a new version is inserted and the prior edition can be marked superseded with a closed \texttt{ValidTo}, so as-of retrieval can prefer the edition valid for a query date.
-\texttt{DocumentVersionTags} applies tags to a specific edition.
-\texttt{DocumentChangeEvents} records \texttt{from\_version}/\texttt{to\_version}, change kind, and before/after content hashes for operator digests.
-
-\paragraph{Chunks, embeddings, and the current-document view.}
-\texttt{Chunks} stores passage slices of one edition (\texttt{DocumentId}, \texttt{DocVersion}/\texttt{Version}, \texttt{ChunkIndex}, \texttt{ChunkText}, token estimate, content hash), filled by the RAG chunking lane.
-\texttt{Embeddings} stores one vector per chunk and model: live Azure includes an in-database \texttt{Embedding} column typed as Azure SQL \texttt{vector} (1536 dimensions for \texttt{text-embedding-3-small}), alongside model identity and related metadata; midterm DDL emphasized an external \texttt{embedding\_id} point, which the live path does not use for retrieval.
-\texttt{VDocumentCurrent} is a view (not a base table): the active version per document, joining Documents $\rightarrow$ DocumentVersions $\rightarrow$ SourceEndpoints $\rightarrow$ Sources so \texttt{SourceId}/\texttt{SourceCode}/\texttt{JurisdictionId}, blob path, TimelyRAG dates, and \texttt{ContentHash} appear together for Dashboard and browse queries.
-
-\paragraph{Ask logging lane.}
-\texttt{AskInteraction} logs session/turn question, answer, citations, and model from the Streamlit Ask helper.
-\texttt{QuestionLog} logs the same path with \texttt{RewrittenQuestion} from \texttt{ask()} in \texttt{src/rag/retrieval.py}; the current Ask UI dual-writes both tables.
-Neither table FKs into the TimelyRAG spine.
-
-\paragraph{Live row counts (15~December~2026 probe).}
-Table~\ref{tab:core-counts} (Section~\ref{sec:results}) reports Jurisdictions~4, SourceCategories~15, Tags~117, Sources~20, SourceEndpoints~39, SourceSuggestedTags~97, Documents~417, DocumentVersions~424, DocumentVersionTags~685, DocumentChangeEvents~317, Chunks~3185, Embeddings~3185, AskInteraction~194, QuestionLog~176, and \texttt{VDocumentCurrent}~417.
-Every live chunk has a matching embedding on that probe.
-The optional local SQLite mock under \texttt{src/database/data} still mirrors midterm snake\_case shape (including \texttt{documents.source\_id}); it is not the live Azure catalogue and must not be treated as production TimelyRAG.
+The TimelyRAG catalogue schema used by this stack is specified in Section~\ref{sec:db-structure}.
 
 \subsection{Corpus construction}
 The Week-1 starter spreadsheet lists 49 candidate publishers and states that teams should not ingest everything.
