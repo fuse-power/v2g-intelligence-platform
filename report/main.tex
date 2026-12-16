@@ -13,31 +13,19 @@
 \usepackage{enumitem}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
-% Solid black body/captions; black hyperlink text (no blue/gray ``faded'' cites)
-\usepackage[
-  colorlinks=true,
-  allcolors=black,
-  linkcolor=black,
-  citecolor=black,
-  urlcolor=black,
-  filecolor=black,
-  anchorcolor=black,
-  breaklinks=true
-]{hyperref}
+% Black cites/links (no blue URL tint). hidelinks avoids colored annotations.
+\usepackage[hidelinks,breaklinks=true]{hyperref}
 \hypersetup{
-  colorlinks=true,
-  allcolors=black,
-  linkcolor=black,
-  citecolor=black,
-  urlcolor=black,
-  filecolor=black,
-  anchorcolor=black,
+  colorlinks=false,
   pdfborder={0 0 0}
 }
 
 \graphicspath{{figures/}}
-% Force solid black body text (captions inherit; no muted/gray ink)
-\AtBeginDocument{\color{black}}
+% Courier \texttt looks thin/gray next to Times; force bold black monospace for paths/ids.
+\AtBeginDocument{%
+  \color{black}%
+  \renewcommand{\texttt}[1]{{\normalfont\ttfamily\bfseries\color{black}#1}}%
+}
 
 \title{Integrating Environmental Scanning and Time-Aware Knowledge Retrieval for Strategic Insights in Vehicle-to-Grid (V2G)}
 
