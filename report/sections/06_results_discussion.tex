@@ -1,0 +1,95 @@
+\section{Results \& Discussion}
+\label{sec:results}
+
+\subsection{Corpus results}
+Table~\ref{tab:core-counts} summarises the live TimelyRAG spine after the 15~December~2026 probe.
+Documents and the current-document view both report 417 rows; every chunk has a matching embedding (3185).
+
+\begin{table}[H]
+\centering
+\caption{Live Azure SQL core table counts (\texttt{v2g-knowledge}, 2026-12-15).}
+\label{tab:core-counts}
+\input{tables/table_counts}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{table_counts.pdf}
+\caption{Core table counts (same probe as Table~\ref{tab:core-counts}).}
+\label{fig:table-counts}
+\end{figure}
+
+Feed/json dominates document count (224); manual-pdf dominates chunk mass (2043 of 3185 chunks)---Table~\ref{tab:ingest-docs}.
+CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publisher's PDF editions unless filters or per-document caps intervene.
+
+\begin{table}[H]
+\centering
+\caption{Documents and chunks by owning endpoint ingestion method.}
+\label{tab:ingest-docs}
+\input{tables/docs_by_ingestion_method}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{docs_per_source.pdf}
+\caption{Documents per \texttt{SourceCode} (live Azure).}
+\label{fig:docs-per-source}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{chunks_per_source.pdf}
+\caption{Chunks per \texttt{SourceCode}. CA-04 dominates.}
+\label{fig:chunks-per-source}
+\end{figure}
+
+\subsection{Poster evaluation results (primary)}
+The Capstone showcase poster \texttt{PosterPresentation\_2324.pdf} (verified by extracting the EVALUATION RESULTS table from the PDF on 15~December~2026) reports retrieval metrics by ingestion method (Table~\ref{tab:eval-poster}).
+Overall: Recall@5 $=1.000$, Precision@5 $=0.200$, nDCG@5 $=0.811$.
+Precision@5 $=0.200$ with Recall@5 $=1.000$ is consistent with roughly one relevant hit among five returned passages when relevance is sparse at $k=5$.
+\textcolor{red}{[NEED: poster eval set size / question IDs / run date / commit SHA behind PosterPresentation\_2324 numbers]}
+
+\begin{table}[H]
+\centering
+\caption{Poster EVALUATION RESULTS (from \texttt{PosterPresentation\_2324.pdf}; values as printed).}
+\label{tab:eval-poster}
+\input{tables/eval_poster}
+\end{table}
+
+\subsection{Baseline comparisons}
+We report the comparisons that exist as artefacts; missing baselines are marked NEED.
+
+\paragraph{Ingestion-method split (poster).}
+Table~\ref{tab:eval-poster} is the primary within-system baseline: every method reaches Recall@5 $=1.000$, while nDCG@5 ranges from 0.652 (crawl PDF) to 1.000 (crawl HTML), with RSS at 0.926 and manual PDF at 0.665.
+Discussion: ranking quality, not hit presence, is the differentiator across methods on the poster set.
+
+\paragraph{Secondary formal slice (Frank Q021--Q040).}
+A retrieval-only run on 20 questions (3~December~2026) produced Hit rate@5 $=0.800$ and nDCG@5 $=0.584$ (Table~\ref{tab:eval-frank}).
+Misses (hit$=0$): rss Q022, Q029; manual\_pdf Q032, Q039.
+These numbers are \emph{not} the poster headline.
+\textcolor{red}{[NEED: reconcile poster Overall Recall@5=1.000 / nDCG@5=0.811 with Frank Q021--Q040 Hit@5=0.800 / nDCG@5=0.584 (different metric and/or eval set)]}
+
+\begin{table}[H]
+\centering
+\caption{Frank formal retrieval metrics Q021--Q040 (2026-12-03, answers skipped; secondary to poster).}
+\label{tab:eval-frank}
+\input{tables/eval_frank_q21_40}
+\end{table}
+
+\paragraph{Architecture baseline (abandoned vs live).}
+Midterm planning assumed an external Qdrant vector store and Streamlit Community Cloud hosting.
+The live path stores \texttt{VECTOR(1536)} in Azure SQL and hosts on Render Docker because Community Cloud lacked a reliable ODBC Driver~18 path.
+That is an implementation baseline change, not a scored IR ablation.
+
+\paragraph{General LLM without RAG.}
+\textcolor{red}{[NEED: scored general-LLM-without-RAG baseline on the same question set as the poster (fluency/citation/faithfulness)]}
+
+\paragraph{HARD / template eval rows.}
+Planned HARD-001\ldots015 variant scoring and EVAL-006\ldots020 template rows were not completed as scored artefacts in-repo.
+\textcolor{red}{[NEED: HARD-001\ldots015 / EVAL-006+ scored baseline]}
+
+\subsection{Failure modes that affect interpretation}
+For a NorthX ``when is the deadline?'' follow-up (19~November~2026), deadline chunks appeared in the top-50 but not the post-rerank top-5 under year-weighted recency, null \texttt{PublishedAt}, and per-document caps.
+\textcolor{red}{[NEED: re-run deadline probe on current MAX\_PER\_DOC=2]}
+Classification enums in Isaac's label config and Ask display categories still diverge.
+\textcolor{red}{[NEED: single mapping table / which field Ask filters on in production (DocumentType vs Tags)]}

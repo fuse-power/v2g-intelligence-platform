@@ -1,0 +1,14 @@
+\section{Problem Statement}
+\label{sec:problem}
+
+\subsection{Operational problem}
+Funding windows, tariff language, and policy editions for V2G move on publisher schedules that are hard to monitor by hand.
+A general large language model alone cannot reliably point to the edition that was valid for a given date or jurisdiction~\cite{lewis2020rag,karpukhin2020dpr}.
+The Capstone therefore frames the product problem as: \emph{build a living, citable knowledge base over approved public V2G sources, and answer analyst questions with time-aware retrieval}.
+
+\subsection{Technical problem}
+The system must (i)~ingest heterogeneous HTML, PDF, RSS, and JSON endpoints without collapsing publisher identity; (ii)~keep append-only document versions with publication dates when available; (iii)~retrieve dense passages and rerank them for temporal compatibility~\cite{nam2026timelyrag}; (iv)~generate short answers that cite retrieved sources~\cite{gao2023citation}; and (v)~expose browsing and Ask interfaces that read the same catalogue.
+
+\subsection{Research gap}
+Domain V2G surveys cover architectures and demos extensively~\cite{munusamy2026v2g,yu2022v2g,gonzalez2021v2g}, while temporal RAG and faithfulness work address evolving corpora in general~\cite{chen2025chronoqa,han2025temporal,nam2026timelyrag,tamber2025faithfulness}.
+The Capstone midterm literature synthesis states the remaining gap as the combination of temporal RAG and citation-faithful answering on a public V2G funding/policy monitoring corpus---the opening this platform targets.

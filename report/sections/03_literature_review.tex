@@ -1,0 +1,33 @@
+\section{Literature Review}
+\label{sec:lit}
+
+This section follows the Capstone midterm literature canvas (shared team reading notes), grouped by domain motivation, RAG foundations, temporal RAG, and faithfulness.
+
+\subsection{V2G and energy-domain monitoring}
+Munusamy et al.\ survey bidirectional charging, energy management, and digital twins, showing how broad the V2G literature already is~\cite{munusamy2026v2g}.
+Yu et al.\ review EV/V2G architectures and grid-connection standards in distribution systems~\cite{yu2022v2g}.
+Gonzalez Venegas, Petit, and Perez review European demonstration projects and argue that economic and institutional barriers---grid codes, connection agreements, tariffs, and market platforms---dominate once technical coordination is feasible~\cite{gonzalez2021v2g}.
+Teimoori shows chat models can mix structured and contextual EV charging data, but does not study answers after prices or availability change~\cite{teimoori2025ev}.
+Implication: Fuse-style monitoring needs a living catalogue of primary documents with jurisdiction and document type as first-class metadata, not another survey paper or a static chat over last month's PDFs.
+
+\subsection{RAG foundations}
+Lewis et al.\ introduce retrieval-augmented generation so a generator reads an explicit, replaceable index rather than model memory alone~\cite{lewis2020rag}.
+Karpukhin et al.\ show dense dual-encoder retrieval outperforming strong keyword baselines on open-domain QA~\cite{karpukhin2020dpr}.
+Dense retrieval alone still does not encode ``as of which date'' or ``which jurisdiction,'' so metadata filters and temporal reranking remain necessary for this Capstone.
+
+\subsection{Temporal RAG and evolving knowledge}
+ChronoQA targets absolute, aggregate, and relative temporal questions over a large news stream~\cite{chen2025chronoqa}.
+Han et al.\ combine semantic and temporal context in a temporal graph with incremental updates~\cite{han2025temporal}.
+Liu, Cao, and Li compare vanilla RAG with learning-based adaptation under continuous drift~\cite{liu2026drift}.
+Nam et al.\ propose TimelyRAG: retrieve a semantic candidate pool, then rerank with temporal compatibility, increasing the date weight when the query contains explicit time cues~\cite{nam2026timelyrag}.
+Our production score $(1-w)\,(1-\mathrm{Distance})+w\,\mathrm{recency}$ with $w=0.2$ (or $0.5$ when a four-digit year appears) follows that two-stage idea on a small, amending corpus.
+
+\subsection{Faithfulness and citations}
+Tamber et al.\ treat faithfulness as its own evaluation dimension for RAG~\cite{tamber2025faithfulness}.
+Brabant discusses limits of automated RAG metrics relative to human assessment~\cite{brabant2026metrics}.
+Gao et al.\ require citations on generated claims and show that fluency and citation support are distinct properties~\cite{gao2023citation}.
+Implication for this Capstone: evaluate retrieval and citation behaviour separately, refuse when retrieval is empty, and prefer human spot-checks on partner-style questions.
+
+\subsection{Positioning}
+Across these clusters, temporal RAG and citation-faithful answering have not been combined as a monitored public V2G funding and policy assistant.
+That gap motivates the methodology in Section~\ref{sec:method}.

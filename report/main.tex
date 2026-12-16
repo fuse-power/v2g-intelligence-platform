@@ -1,4 +1,4 @@
-% Partner final report — V2G Intelligence Platform / TimelyRAG (Fuse Capstone)
+% Capstone final report — V2G Intelligence Platform / TimelyRAG
 \documentclass[12pt,a4paper]{article}
 
 \usepackage[margin=1in]{geometry}
@@ -13,12 +13,15 @@
 \usepackage{enumitem}
 \usepackage{caption}
 \usepackage{float}
-\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[backend=biber,style=ieee,sorting=none]{biblatex}
 \addbibresource{references.bib}
 
 \graphicspath{{figures/}}
 
-\title{V2G Intelligence Platform:\\Partner Final Report (TimelyRAG Handover)}
+\title{Integrating Environmental Scanning and Time-Aware Knowledge Retrieval\\
+for Strategic Insights in Vehicle-to-Grid (V2G)}
 \author{Anahid Raisrohani \and Sandeep Kaur \and Frank Amankwah \and Isaac Kwarteng-Addo\\
 Northeastern University Capstone \and Fuse Power Management}
 \date{December 2026}
@@ -27,29 +30,25 @@ Northeastern University Capstone \and Fuse Power Management}
 \maketitle
 
 \begin{abstract}
-This report hands over the Vehicle-to-Grid (V2G) Intelligence Platform built for Fuse Power Management.
-The system ingests approved public sources into Azure SQL, chunks and embeds document editions, and answers analyst questions with TimelyRAG-style temporal reranking and citations via a Streamlit UI.
-All quantitative corpus statistics below come from a read-only probe of Azure SQL database \texttt{v2g-knowledge} on 15~December~2026 (America/Vancouver).
-Ungrounded items are marked in red as \textcolor{red}{[NEED: \ldots]}.
+This Capstone builds a Vehicle-to-Grid (V2G) intelligence platform that ingests approved public funding, tariff, and policy sources into Azure SQL, chunks and embeds document editions, and answers analyst questions with TimelyRAG-style temporal reranking and citations through a Streamlit interface.
+Corpus statistics are grounded in a read-only probe of Azure SQL database \texttt{v2g-knowledge} on 15~December~2026 (America/Vancouver).
+Headline retrieval results are taken from the Capstone poster evaluation table: Overall Recall@5 $=1.000$, Precision@5 $=0.200$, nDCG@5 $=0.811$.
+Ungrounded items are marked \textcolor{red}{[NEED: \ldots]}.
 \end{abstract}
 
 \tableofcontents
 \newpage
 
 \input{sections/01_introduction}
-\input{sections/02_results_overview}
-\input{sections/03_sources}
-\input{sections/04_approach}
-\input{sections/05_what_didnt_work}
-\input{sections/06_evaluation}
-\input{sections/07_tools_services}
-\input{sections/08_operating_handover}
-\input{sections/09_conclusions}
+\input{sections/02_problem_statement}
+\input{sections/03_literature_review}
+\input{sections/04_methodology}
+\input{sections/05_experimental_setup}
+\input{sections/06_results_discussion}
+\input{sections/07_ethics}
+\input{sections/08_conclusion_future}
+\input{sections/09_individual_contributions}
+\input{sections/10_genai_usage}
 
-\appendix
-\input{sections/A_reconciled_sources}
-\input{sections/B_corpus_figures}
-\input{sections/C_sarvin_checklist}
-
-\printbibliography
+\printbibliography[heading=bibintoc,title={References}]
 \end{document}

@@ -1,0 +1,25 @@
+\section{Individual Contributions}
+\label{sec:contrib}
+
+Team order follows Capstone preference: Anahid Raisrohani, Sandeep Kaur, Frank Amankwah, Isaac Kwarteng-Addo.
+Evidence below is grounded in store teammate-breakdown notes, git/PR trails available on Frank's machine, and repository ownership of modules.
+\textcolor{red}{[NEED: teammate-confirmed contribution percentages and final commit tallies for Anahid / Sandeep / Isaac]}
+
+\subsection{Anahid Raisrohani}
+Owns discovery and ingest: HTML crawl, RSS/XML and JSON feeds, PDF discovery/download, Azure Blob storage for binaries, and writing provenance into the shared Azure catalogue.
+Branches historically associated with this lane include \texttt{anahid/rss\_reader} and \texttt{anahid/blob\_storage}; evaluation share includes verification flags on Q001--Q020.
+Surfaced PDF dating and multi-URL endpoint requirements that drove nullable \texttt{PublishedAt} and \texttt{SourceEndpoints}.
+
+\subsection{Sandeep Kaur}
+Owns the RAG stack under \texttt{src/rag/}: chunking, dense retrieval via Azure SQL \texttt{VECTOR\_DISTANCE}, temporal rerank, and \texttt{ask()} generation with numbered citations using \texttt{text-embedding-3-small} and \texttt{gpt-4o-mini}~\cite{openai2024embedding}.
+Streamlit Ask calls this path when Azure credentials are present.
+\textcolor{red}{[NEED: Sandeep-authored contribution statement for final wording]}
+
+\subsection{Frank Amankwah}
+Owns the TimelyRAG data-model contract (Sources $\rightarrow$ Endpoints $\rightarrow$ Documents $\rightarrow$ Versions $\rightarrow$ Chunks $\rightarrow$ Embeddings; SQLite + SQL Server DDL; live ERD docs) and the Streamlit multipage UI (Dashboard, Sources, Documents, Ask), including Azure/SQLite dual backend wiring, Render Docker packaging, Ask interaction logging dual-write, and Capstone evaluation/reporting artefacts for the Q021--Q040 slice and this report's corpus probe.
+Evidence: store docs \texttt{frank-portion-file-guide.md}, \texttt{teammate-work-breakdown.md}, schema tree under \texttt{docs/schema/}, and \texttt{src/ui/} / \texttt{src/database/}.
+
+\subsection{Isaac Kwarteng-Addo}
+Owns multi-label classification: locked category/tag taxonomy in \texttt{config/classification\_v1/labels.json}, classification services under \texttt{src/classification/}, and UI label surfacing after key rename work on \texttt{dev}.
+Supervisors required multi-label tags on the existing schema with a small adjudicated gold set before accuracy claims.
+\textcolor{red}{[NEED: Isaac-authored contribution statement and scored classification gold-set metrics]}

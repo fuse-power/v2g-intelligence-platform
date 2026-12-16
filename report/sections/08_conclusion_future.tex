@@ -1,0 +1,24 @@
+\section{Conclusion \& Future Work}
+\label{sec:conclusion}
+
+\subsection{Conclusion}
+This Capstone delivers a working TimelyRAG-style catalogue and cited Ask path over Azure SQL \texttt{v2g-knowledge}: 20 registered sources, 417 documents, 3185 embedded chunks, Streamlit UI, and Render deploy configuration.
+Starter-list reconciliation shows a deliberate MVP corpus (16 automated publishers in use; 4 excluded; 29 sheet sources unused) rather than full-sheet ingestion.
+Poster evaluation leads the measured retrieval story: Overall Recall@5 $=1.000$, Precision@5 $=0.200$, nDCG@5 $=0.811$, with method-level nDCG variation that highlights ranking quality differences across ingestion channels.
+
+\subsection{Future work}
+\begin{itemize}[leftmargin=*]
+  \item Complete a scored general-LLM-without-RAG baseline and full answer/citation evaluation on the same set as the poster.
+  \item Finish HARD-001\ldots015 / EVAL-006\ldots020 template baselines and follow-up temporal stress artefacts.
+  \item Reconcile Ask \texttt{DocumentType} filters with Isaac classification enums; publish a single mapping table.
+  \item Re-run the NorthX deadline probe under current \texttt{MAX\_PER\_DOC} and date-imputation rules.
+  \item Clarify production ingest scheduling and which feature branches remain reference-only.
+  \item Expand registered Rank~1 publishers only after licence and robots checks, keeping citation auditability as the acceptance gate.
+\end{itemize}
+
+Open measurement gaps retained as red NEED markers elsewhere in this report:
+\textcolor{red}{[NEED: poster eval set size / question IDs / run date / commit SHA]},
+\textcolor{red}{[NEED: reconcile poster vs Frank Q021--Q040 metrics]},
+\textcolor{red}{[NEED: scored general-LLM-without-RAG baseline]},
+\textcolor{red}{[NEED: HARD-001\ldots015 / EVAL-006+ scored baseline]},
+\textcolor{red}{[NEED: latest full answer-eval artifact on current dev]}.

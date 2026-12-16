@@ -1,14 +1,12 @@
 \section{Introduction}
 \label{sec:intro}
 
-Fuse Power Management tracks vehicle-to-grid (V2G) funding, pilots, tariffs, standards, and related policy across many public publishers.
-Those materials change often and are hard to monitor manually with reproducible citations.
-This Capstone builds a domain RAG assistant: approved sources are ingested into a versioned Azure SQL catalogue (TimelyRAG-style dates and append-only editions), chunked and embedded, then retrieved with a relevance--recency rerank before a cited answer is generated~\cite{lewis2020rag,karpukhin2020dpr,nam2026timelyrag}.
+Vehicle-to-grid (V2G) programs, tariffs, pilots, and funding notices change frequently and are scattered across public publishers.
+Analysts who prepare strategic or funding decisions need answers that can be opened back to a dated source, not a fluent paragraph that cannot be audited~\cite{lewis2020rag,gao2023citation}.
 
-\subsection*{Scope of this document}
-The report answers Sarvin's handover asks (sources, approach, failures, evaluation, tools) using grounded evidence from repository code on branch tip \texttt{origin/dev} and a read-only Azure SQL probe of \texttt{v2g-knowledge} dated 15~December~2026 (America/Vancouver).
-Investigation notes live under \texttt{docs/report\_build/}; corpus figures under \texttt{report/figures/}.
-Operational items outside the LaTeX narrative (presentation date, \texttt{main} merge policy, live Streamlit URL, OneDrive confirmation) are listed as red NEEDs in Section~\ref{sec:ops} and Appendix~\ref{app:sarvin}.
+This Capstone delivers the V2G Intelligence Platform: an environmental-scanning pipeline that collects approved public material into a versioned Azure SQL catalogue, embeds document editions, retrieves passages with a TimelyRAG-style relevance--recency rerank~\cite{nam2026timelyrag}, and generates cited answers in a Streamlit application.
+The team is Anahid Raisrohani, Sandeep Kaur, Frank Amankwah, and Isaac Kwarteng-Addo (Northeastern University Capstone with Fuse Power Management).
 
-\subsection*{Team}
-Anahid Raisrohani, Sandeep Kaur, Frank Amankwah, and Isaac Kwarteng-Addo (Northeastern University Capstone with Fuse Power Management).
+Quantitative corpus claims in this report come from a read-only probe of Azure SQL database \texttt{v2g-knowledge} on 15~December~2026 (America/Vancouver) and from repository code on the Capstone branch tip.
+Headline evaluation numbers are those printed on Capstone poster \texttt{PosterPresentation\_2324.pdf} (Overall Recall@5 $=1.000$, nDCG@5 $=0.811$).
+Items that cannot be grounded in those artefacts are marked \textcolor{red}{[NEED: \ldots]}.

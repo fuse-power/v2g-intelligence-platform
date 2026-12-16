@@ -1,0 +1,26 @@
+\section{Ethical Considerations \& Responsible AI}
+\label{sec:ethics}
+
+\subsection{Source and licence constraints}
+The corpus is limited to approved public publishers.
+Automated collection was not forced past robots, login walls, or licence barriers (e.g.\ BC Bid procurement portal; ISO normative text treated as metadata-only).
+Excluded registrations with zero documents are documented rather than scraped around policy.
+
+\subsection{Citation faithfulness and hallucination risk}
+Answers are generated only from retrieved passages with mandatory inline citations~\cite{gao2023citation,tamber2025faithfulness}.
+Empty retrieval should yield refusal rather than unconstrained model memory; temperature is fixed at 0 for generation.
+Automated RAG metrics are treated as signals, not substitutes for human review~\cite{brabant2026metrics}.
+
+\subsection{Temporal and ranking bias}
+Null \texttt{PublishedAt} values and year-weighted recency can demote still-valid deadline text (NorthX case).
+Chunk mass concentration in CA-04 manual PDFs can bias top-$k$ toward one publisher unless filters and \texttt{MAX\_PER\_DOC} apply.
+Operators should treat dates and publisher mix as first-class review checks.
+
+\subsection{Privacy, secrets, and access}
+No personal end-user profiles are required for the Capstone Ask demo.
+API keys, database connection strings, and Render secrets stay in environment configuration; they must not appear in commits, screenshots, or posters.
+Ask interaction logs (\texttt{AskInteraction}, \texttt{QuestionLog}) record queries for product debugging and should be treated as internal operational data.
+
+\subsection{Classification and labelling}
+LLM-assisted multi-label classification must not treat model predictions as gold labels; reviewed adjudication is required before accuracy claims (\texttt{CLASSIFICATION\_README.md}).
+\textcolor{red}{[NEED: published classification gold-set size and adjudicated precision/recall for the live label set]}

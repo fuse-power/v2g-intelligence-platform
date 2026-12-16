@@ -1,0 +1,41 @@
+\section{Experimental Setup \& Implementation}
+\label{sec:setup}
+
+\subsection{Runtime stack}
+Implementation is a Python~3.12 Docker image running Streamlit, with Azure SQL \texttt{v2g-knowledge} on server \texttt{fusev2gcapstone-sql}, ODBC Driver~18, Azure Blob container \texttt{manual-documents}, and Render as the supported host path (\texttt{Dockerfile}, \texttt{render.yaml}).
+Embedding and generation models are OpenAI \texttt{text-embedding-3-small} and \texttt{gpt-4o-mini}~\cite{openai2024embedding}.
+Secrets are supplied through \texttt{.env} / Render dashboard and are never committed.
+
+\subsection{Corpus construction}
+The Week-1 starter spreadsheet lists 49 candidate publishers and states that teams should not ingest everything.
+Live Azure holds 20 \texttt{Sources} rows (all Rank~0/1 on that sheet).
+Reconciliation of sheet status versus live rows is summarised in Table~\ref{tab:source-status} (CSV: \texttt{docs/report\_build/stats/reconciled\_sources.csv}).
+
+\begin{table}[H]
+\centering
+\caption{Starter-list status versus live Azure SQL (15~December~2026 probe).}
+\label{tab:source-status}
+\input{tables/source_status_summary}
+\end{table}
+
+Sixteen publishers have documents via \texttt{feed} and/or \texttt{crawl} (some hybrid with \texttt{manual-pdf}).
+Four registered sources have zero documents (BC-01, BC-02, BC-07, STD-01) because of deactivated crawls, HTTP~403 manual URLs, login/procurement walls, or licence policy.
+Twenty-nine sheet organisations were never registered.
+
+\begin{table}[H]
+\centering
+\caption{SourceEndpoints by method and content type.}
+\label{tab:endpoint-methods}
+\input{tables/endpoint_methods}
+\end{table}
+
+\subsection{Evaluation harness}
+Package \texttt{src/evaluation/} reuses production \texttt{search}, \texttt{rerank}, and optional \texttt{answer} rather than a second pipeline.
+Datasets are generated from Azure \texttt{RawText} with per-question verification flags; the file-level dataset historically remains \texttt{pending\_review}.
+Metrics include Hit rate@5, Recall@5, Precision@1/@5, and nDCG@5 (version-aware when expected versions exist).
+Anahid's Q001--Q020 slice carries per-question \texttt{verified: true} across \texttt{rss}, \texttt{manual\_pdf}, \texttt{crawl\_html}, and \texttt{crawl\_pdf}.
+Frank's Q021--Q040 slice was run retrieval-only on 3~December~2026 (\texttt{--skip-answers}, commit \texttt{bc22deb}).
+Follow-up evaluation code landed on \texttt{dev} (PR~\#36); no \texttt{followup\_evaluation\_results\_*} artefacts were present under \texttt{data/} at report build time.
+\textcolor{red}{[NEED: production ingest schedule / Azure Function or cron owner]}
+\textcolor{red}{[NEED: HARD-001\ldots015 / EVAL-006+ scored baseline]}
+\textcolor{red}{[NEED: latest full answer-eval artifact on current dev]}
