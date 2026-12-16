@@ -1,10 +1,9 @@
 \section{Methodology}
 \label{sec:method}
 
-The subsections below follow the team's technical narrative for crawl, classification, chunking/embedding, retrieval, and answer generation.
-Claims are checked against \texttt{origin/dev} (\texttt{src/ingestion/}, \texttt{src/classification/}, \texttt{src/rag/}, \texttt{src/embeddings/}); where code or artefacts disagree or are missing, the text states an explicit limitation rather than inventing a figure.
-Figure~\ref{fig:architecture} summarises the end-to-end system architecture (ingestion through cited Ask).
-Figure~\ref{fig:erd} is the live schema ERD used for the catalogue spine.
+This section describes the system architecture and the processing stages that implement TimelyRAG-style environmental scanning for V2G.
+Implementation claims are grounded in \texttt{origin/dev} under \texttt{src/ingestion/}, \texttt{src/classification/}, \texttt{src/rag/}, \texttt{src/embeddings/}, \texttt{src/database/}, and \texttt{src/ui/}, together with the live schema docs under \texttt{docs/schema/}.
+Figure~\ref{fig:architecture} shows the end-to-end pipeline; Figure~\ref{fig:erd} shows the catalogue ERD those stages write and read.
 
 \begin{figure}[t]
 \centering
@@ -19,6 +18,44 @@ Figure~\ref{fig:erd} is the live schema ERD used for the catalogue spine.
 \caption{Live Azure SQL TimelyRAG ERD (\texttt{docs/schema/timelyrag-erd-live.pdf}).}
 \label{fig:erd}
 \end{figure}
+
+\subsection{System architecture}
+\label{sec:architecture}
+The platform is organised as a left-to-right data path: approved \textbf{Sources} feed \textbf{Ingestion}, which materialises editions in \textbf{Azure SQL} (and PDF bytes in \textbf{Azure Blob}); \textbf{Classification} and \textbf{RAG} (chunk, embed, retrieve, answer) operate on that catalogue; Streamlit \textbf{Access} layers (Dashboard, Sources, Documents, Ask) read the same store.
+
+\paragraph{Sources.}
+Approved publishers live in \texttt{Sources}, scoped by \texttt{Jurisdictions} and \texttt{SourceCategories}.
+Each publisher may expose one or more ingest URLs in \texttt{SourceEndpoints}, with \texttt{IngestionMethod} (\texttt{feed}, \texttt{crawl}, \texttt{manual\_upload}/\texttt{manual-pdf}) and \texttt{ContentType} (\texttt{html}, \texttt{pdf}, \texttt{xml}, \texttt{json}).
+Sticky publisher tags attach through \texttt{SourceSuggestedTags} $\rightarrow$ \texttt{Tags}.
+The endpoint row, not a free-text URL list in code, is the contract every ingest job reads.
+
+\paragraph{Ingestion.}
+Feed, crawl, and manual/PDF lanes under \texttt{src/ingestion/} pull endpoint content, normalise text, compute a content hash, and insert or version rows.
+Logical pages become \texttt{Documents} (required \texttt{EndpointId}; optional \texttt{BlobStoragePath} for binaries in container \texttt{manual-documents}).
+Editions become append-only \texttt{DocumentVersions} with TimelyRAG dates (\texttt{PublishedAt}, \texttt{RetrievedAt}, \texttt{ValidFrom}/\texttt{ValidTo}), \texttt{RawText}, and status.
+Hash changes open a new version and can close the prior edition with \texttt{ValidTo}; \texttt{DocumentChangeEvents} audits create/update/withdraw transitions.
+This stage corresponds to the crawl narrative below (and the parallel feed/manual paths that write the same spine).
+
+\paragraph{Azure SQL and Blob.}
+Azure SQL database \texttt{v2g-knowledge} is the system of record for publishers, documents, versions, chunks, embeddings, tags, and Ask logs.
+Azure Blob holds original PDF bytes referenced by \texttt{Documents.BlobStoragePath}; embeddings are not stored in Blob.
+The catalogue is endpoint-centric: documents reach a publisher only through \texttt{EndpointId} $\rightarrow$ \texttt{SourceEndpoints} $\rightarrow$ \texttt{Sources} (see Figure~\ref{fig:erd} and \texttt{VDocumentCurrent}).
+Section~\ref{sec:db-structure} details columns and live row counts; here the architectural point is that every later stage shares one versioned store rather than a separate vector database.
+
+\paragraph{Classification and RAG.}
+After text is versioned, the classification lane (\texttt{src/classification/}, \texttt{config/classification\_v1/labels.json}) writes multi-label metadata onto editions (\texttt{ClassificationJson} / tag joins).
+Independently, the RAG lane (\texttt{src/rag/}) splits \texttt{RawText} into \texttt{Chunks}, embeds them with \texttt{text-embedding-3-small} into \texttt{Embeddings} (\texttt{VECTOR(1536)}), and at query time runs \texttt{search} $\rightarrow$ \texttt{rerank} $\rightarrow$ \texttt{ask} for cited answers~\cite{nam2026timelyrag,openai2024embedding}.
+Ask-time category filtering uses \texttt{Documents.DocumentType} in \texttt{search()}, which is a different surface from the enum labels stored for classification (detailed below).
+Crawl $\rightarrow$ classify $\rightarrow$ chunk/embed $\rightarrow$ retrieve $\rightarrow$ answer is therefore one pipeline mapped onto shared tables, not five disconnected tools.
+
+\paragraph{Access.}
+Streamlit under \texttt{src/ui/} is the operator surface: \texttt{Dashboard.py} for KPIs and charts; Sources and Documents pages for browsing the catalogue and opening blob-backed PDFs; Ask (\texttt{pages/0\_Ask.py}) for conversational Q\&A that calls production \texttt{ask()} when Azure credentials are present.
+Ask dual-writes \texttt{AskInteraction} and \texttt{QuestionLog} beside the TimelyRAG spine (no FKs into chunks).
+Deploy packaging targets Render Docker with ODBC Driver~18 against Azure SQL (\texttt{Dockerfile}, \texttt{render.yaml}).
+
+\paragraph{Data-flow summary.}
+A publisher URL registered on an endpoint is fetched; text (and optional PDF bytes) land as a document version; classification labels and chunk embeddings attach to that version; Dashboard/Documents read the current view for browsing; Ask embeds the question, retrieves and temporally reranks chunks, and returns a cited answer logged for audit.
+The subsections that follow expand each processing stage in that order.
 
 \subsection{Crawling}
 Some sources have no feed, so we built a crawler for them.
