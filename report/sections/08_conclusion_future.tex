@@ -4,12 +4,12 @@
 \subsection{Conclusion}
 This Capstone delivers a working TimelyRAG-style catalogue and cited Ask path over Azure SQL \texttt{v2g-knowledge}: 20 registered sources, 417 documents, 3185 embedded chunks, Streamlit UI, and Render deploy configuration.
 Starter-list reconciliation shows a deliberate MVP corpus (16 automated publishers in use; 4 excluded; 29 sheet sources unused) rather than full-sheet ingestion.
-Poster evaluation leads the measured story: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, plus generation Faithfulness $=92.50\%$ and Citation validity $=93\%$, with method-level gaps (Feed strongest; Web Crawler weakest on nDCG).
-The Frank Q021--Q040 retrieval-only slice remains a secondary, narrower check and is not substituted for the poster headline.
+The team's primary evaluation leads the measured story: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, plus generation Faithfulness $=92.50\%$ and Citation validity $=93\%$, with method-level gaps (Feed strongest; Web Crawler weakest on nDCG).
+The Frank Q021--Q040 retrieval-only slice remains a secondary, narrower check and is not substituted for those headline scores.
 
 \subsection{Future work}
 \begin{itemize}[leftmargin=*]
-  \item Complete a scored general-LLM-without-RAG baseline and full answer/citation evaluation on the same set as the poster, with question IDs and commit SHA recorded beside the scores.
+  \item Complete a scored general-LLM-without-RAG baseline and full answer/citation evaluation on the same set as the primary run, with question IDs and commit SHA recorded beside the scores.
   \item Finish HARD-001\ldots015 / EVAL-006\ldots020 template baselines and follow-up temporal stress artefacts.
   \item Publish an explicit mapping between Ask display \texttt{CATEGORIES} / \texttt{DocumentType} filters and Isaac enum labels in \texttt{ClassificationJson}.
   \item Re-run the NorthX deadline probe under current \texttt{MAX\_PER\_DOC} and date-imputation rules.
@@ -17,4 +17,4 @@ The Frank Q021--Q040 retrieval-only slice remains a secondary, narrower check an
   \item Expand registered Rank~1 publishers only after licence and robots checks, keeping citation auditability as the acceptance gate.
 \end{itemize}
 
-Limitations retained without invented numbers include missing poster eval provenance fields, absence of HARD/template and general-LLM baselines in-repo, and the lack of a fresh deadline probe under today's constants.
+Limitations retained without invented numbers include missing primary-eval provenance fields, absence of HARD/template and general-LLM baselines in-repo, and the lack of a fresh deadline probe under today's constants.

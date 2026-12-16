@@ -1,39 +1,39 @@
 \section{Results \& Discussion}
 \label{sec:results}
 
-\subsection{Poster evaluation results (primary)}
-Headline metrics are taken from the Capstone poster EVALUATION RESULTS panels (verified against Frank's poster artwork; values transcribed into tables; poster graphics are not reproduced as report figures).
+\subsection{Primary evaluation results}
+Headline metrics come from the team's Capstone evaluation run (values recorded in Tables~\ref{tab:eval-poster}--\ref{tab:eval-poster-citation}).
 
-\paragraph{Overall retrieval (poster).}
+\paragraph{Overall retrieval.}
 Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$.
 
 \begin{table}[t]
 \centering
-\caption{Poster retrieval performance by ingestion method.}
+\caption{Retrieval performance by ingestion method (team evaluation).}
 \label{tab:eval-poster}
 \input{tables/eval_poster}
 \end{table}
 
-\paragraph{Generation, citation, and temporal accuracy (poster).}
+\paragraph{Generation, citation, and temporal accuracy.}
 Answer Relevancy $=85.33\%$, Answer Correctness $=68.98\%$, Faithfulness $=92.50\%$;
 Citation validity $=93\%$, Response-source matching $=73.17\%$, Correct-version accuracy $=76.67\%$, Valid-for-requested-date accuracy $=76.67\%$.
 
 \begin{table}[t]
 \centering
-\caption{Poster generation performance.}
+\caption{Generation performance (team evaluation).}
 \label{tab:eval-poster-gen}
 \input{tables/eval_poster_generation}
 \end{table}
 
 \begin{table}[t]
 \centering
-\caption{Poster citation and temporal accuracy.}
+\caption{Citation and temporal accuracy (team evaluation).}
 \label{tab:eval-poster-citation}
 \input{tables/eval_poster_citation_temporal}
 \end{table}
 
-The poster panels do not print question IDs, set size, run date, or commit SHA in the artwork transcribed for this report, so those provenance fields remain undocumented here.
-An earlier PDF text extract that reported Recall@5$=1.000$ / Precision@5$=0.200$ / nDCG@5$=0.811$ (Crawl HTML/PDF/Manual/RSS split) does not match this poster image and is treated as superseded; poster Overall 0.80 / 0.67 / 0.86 / 0.65 is the headline source of truth.
+Question IDs, set size, run date, and commit SHA for this primary evaluation run were not recorded beside the published scores, so those provenance fields remain undocumented here.
+An earlier conflicting extract that reported Recall@5$=1.000$ / Precision@5$=0.200$ / nDCG@5$=0.811$ (Crawl HTML/PDF/Manual/RSS split) does not match the primary Overall 0.80 / 0.67 / 0.86 / 0.65 figures and is treated as superseded.
 
 \subsection{Corpus results}
 Table~\ref{tab:core-counts} summarises the live TimelyRAG spine after the 15~December~2026 probe.
@@ -80,7 +80,7 @@ CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publish
 \subsection{Baseline comparisons}
 We report the comparisons that exist as artefacts and state honest limits where a baseline was not scored.
 
-\paragraph{Ingestion-method split (poster).}
+\paragraph{Ingestion-method split.}
 Table~\ref{tab:eval-poster} is the primary within-system baseline.
 Feed leads (Context Recall $0.91$, Hit Rate@5 $0.92$, nDCG@5 $0.84$); Web Crawler is weakest on ranking (nDCG@5 $0.49$); PDF Pipeline sits in between (Hit Rate@5 $0.92$, nDCG@5 $0.63$).
 Discussion: hit presence is high for PDF and Feed, while ranking quality (nDCG) still separates channels.
@@ -88,12 +88,12 @@ Discussion: hit presence is high for PDF and Feed, while ranking quality (nDCG) 
 \paragraph{Secondary formal slice (Frank Q021--Q040).}
 A retrieval-only run on 20 questions (3~December~2026, \texttt{--skip-answers}, commit \texttt{bc22deb}) produced Hit rate@5 $=0.800$ and nDCG@5 $=0.584$ (Table~\ref{tab:eval-frank}).
 Misses (hit$=0$): rss Q022, Q029; manual\_pdf Q032, Q039.
-These numbers are secondary to the poster headline: they cover a different twenty-question slice, report Hit rate rather than Context Recall/Precision, and omit answer/citation fields (null in that JSON).
-They are therefore not a contradiction of poster Overall Hit Rate@5 $=0.86$ / nDCG@5 $=0.65$; they are a narrower, retrieval-only check on Q021--Q040.
+These numbers are secondary to the primary evaluation headline: they cover a different twenty-question slice, report Hit rate rather than Context Recall/Precision, and omit answer/citation fields (null in that JSON).
+They are therefore not a contradiction of Overall Hit Rate@5 $=0.86$ / nDCG@5 $=0.65$; they are a narrower, retrieval-only check on Q021--Q040.
 
 \begin{table}[t]
 \centering
-\caption{Frank formal retrieval metrics Q021--Q040 (2026-12-03, answers skipped; secondary to poster).}
+\caption{Frank formal retrieval metrics Q021--Q040 (2026-12-03, answers skipped; secondary to primary evaluation).}
 \label{tab:eval-frank}
 \input{tables/eval_frank_q21_40}
 \end{table}
@@ -104,7 +104,7 @@ The live path stores \texttt{VECTOR(1536)} in Azure SQL (with originals in Azure
 That is an implementation baseline change, not a scored IR ablation.
 
 \paragraph{General LLM without RAG.}
-No scored general-LLM-without-RAG baseline on the poster question set was present in the repository at report build time; comparing fluency or faithfulness without retrieval is therefore out of scope for the tables above.
+No scored general-LLM-without-RAG baseline on the primary evaluation question set was present in the repository at report build time; comparing fluency or faithfulness without retrieval is therefore out of scope for the tables above.
 
 \paragraph{HARD / template eval rows.}
 Planned HARD-001\ldots015 variant scoring and EVAL-006\ldots020 template rows were not completed as scored artefacts in-repo, so they are not reported as Capstone results.
