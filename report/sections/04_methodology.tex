@@ -18,7 +18,7 @@ It reads the active HTML endpoints from the \texttt{SourceEndpoints} table, so t
 It visits each endpoint and the pages linked directly from it, and strips menus, headers, footers, and cookie banners, so the text we embed is the content and not page clutter.
 Pages are converted to clean Markdown, and the publish date is extracted when it exists.
 If there is none, the intent is to leave \texttt{PublishedAt} null, because a guessed date would mislead the time-aware ranking.
-\textcolor{red}{[NEED: \texttt{insert\_crawl.py} may set version \texttt{PublishedAt} to \texttt{RetrievedAt} when the crawl left it null---confirm whether production inserts still follow the null-preferring rule]}
+\textcolor{red}{[NEED: \texttt{insert\_crawl.py} may set version \texttt{PublishedAt} to \texttt{RetrievedAt} when the crawl left it null; confirm whether production inserts still follow the null-preferring rule]}
 Each page gets a content hash.
 A separate insert step writes to the database.
 If a known page's hash changes, the new text is saved as a new version, and the old one is marked superseded and closed with a \texttt{ValidTo} date (versioning path in \texttt{src/ingestion/crawler.py} / related insert logic).
@@ -34,7 +34,7 @@ An LLM then labeled each document with one to three classes, using examples in t
 We chose this over training a classifier because we had no labeled data and limited time.
 To check quality, we re-labeled every document with a second model.
 First-label agreement was roughly 80\%, and weakest for Other and News.
-\textcolor{red}{[NEED: live \texttt{config/classification\_v1/labels.json} lists 10 enum categories (no Other), while Ask \texttt{classify\_question} uses eight display classes + Other---publish the mapping and which set the 80\% agreement measured]}
+\textcolor{red}{[NEED: live \texttt{config/classification\_v1/labels.json} lists 10 enum categories (no Other), while Ask \texttt{classify\_question} uses eight display classes + Other; publish the mapping and which set the 80\% agreement measured]}
 \textcolor{red}{[NEED: artefact for the second-model agreement rate ($\approx$80\%) and which model pair was used]}
 At query time, \texttt{ask()} also calls \texttt{classify\_question} so the search can be category-filtered before the unfiltered fallback (\texttt{USE\_CATEGORY\_FILTER}, \texttt{MIN\_FILTERED}$=15$ in \texttt{src/rag/retrieval.py}).
 
