@@ -32,7 +32,7 @@ Twenty-nine sheet organisations were never registered.
 \subsection{Evaluation harness}
 Package \texttt{src/evaluation/} reuses production \texttt{search}, \texttt{rerank}, and optional \texttt{answer} rather than a second pipeline.
 Datasets are generated from Azure \texttt{RawText} with per-question verification flags; the file-level dataset historically remains \texttt{pending\_review}.
-Metrics include Hit rate@5, Recall@5, Precision@1/@5, and nDCG@5 (version-aware when expected versions exist).
+Poster-facing metrics include Context Recall/Precision, Hit Rate@5, nDCG@5, plus generation Relevancy/Correctness/Faithfulness and citation/temporal accuracy bars; the \texttt{src/evaluation} harness also exposes Hit rate@5, Recall@5, Precision@1/@5, and nDCG@5.
 Anahid's Q001--Q020 slice carries per-question \texttt{verified: true} across \texttt{rss}, \texttt{manual\_pdf}, \texttt{crawl\_html}, and \texttt{crawl\_pdf}.
 Frank's Q021--Q040 slice was run retrieval-only on 3~December~2026 (\texttt{--skip-answers}, commit \texttt{bc22deb}).
 Follow-up evaluation code landed on \texttt{dev} (PR~\#36); no \texttt{followup\_evaluation\_results\_*} artefacts were present under \texttt{data/} at report build time.
