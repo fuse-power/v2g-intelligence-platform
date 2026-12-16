@@ -2,7 +2,7 @@
 \label{sec:method}
 
 This section follows the system architecture left to right (Figure~\ref{fig:architecture}): Sources, Ingestion, Storage, Analysis \& AI, and Access.
-Implementation claims are grounded in \texttt{origin/dev} under \texttt{src/ingestion/}, \texttt{src/classification/}, \texttt{src/rag/}, \texttt{src/embeddings/}, \texttt{src/database/}, and \texttt{src/ui/}.
+Implementation follows the Capstone codebase on the development branch (ingestion, classification, retrieval, embeddings, database, and Streamlit UI modules).
 Database tables, columns, and relationships are specified in Section~\ref{sec:db-structure}.
 
 \begin{figure}[t]
@@ -13,45 +13,45 @@ Database tables, columns, and relationships are specified in Section~\ref{sec:db
 \end{figure}
 
 \subsection{Sources}
-Approved publishers are registered in \texttt{Sources}, scoped by \texttt{Jurisdictions} and \texttt{SourceCategories}.
-Each publisher may expose one or more ingest URLs in \texttt{SourceEndpoints}, with \texttt{IngestionMethod} (\texttt{feed}, \texttt{crawl}, \texttt{manual\_upload}/\texttt{manual-pdf}) and \texttt{ContentType} (\texttt{html}, \texttt{pdf}, \texttt{xml}, \texttt{json}).
-Sticky publisher tags attach through \texttt{SourceSuggestedTags} $\rightarrow$ \texttt{Tags}.
+Approved publishers are registered in the Sources table, scoped by Jurisdictions and SourceCategories.
+Each publisher may expose one or more ingest URLs in SourceEndpoints, with an ingestion method (feed, crawl, or manual/PDF upload) and a content type (HTML, PDF, XML, or JSON).
+Sticky publisher tags attach through SourceSuggestedTags to the shared Tags vocabulary.
 The endpoint row is the contract every ingest job reads: the source list lives in the catalogue, so feed, crawl, and PDF jobs do not hard-code publisher URL lists.
 Only Rank~0/1 publishers from the Capstone starter list were registered for the MVP corpus; inactive or blocked endpoints remain in the table with fetch telemetry rather than being deleted.
 
 \subsection{Ingestion}
-Ingestion under \texttt{src/ingestion/} pulls endpoint content, normalises text, computes a content hash, and inserts or versions catalogue rows.
-Logical pages become \texttt{Documents} (required \texttt{EndpointId}; optional \texttt{BlobStoragePath}).
-Editions become append-only \texttt{DocumentVersions} with TimelyRAG dates, \texttt{RawText}, and status.
+Ingestion pulls endpoint content, normalises text, computes a content hash, and inserts or versions catalogue rows.
+Logical pages become Documents rows (required endpoint foreign key; optional blob path for binaries).
+Editions become append-only DocumentVersions with TimelyRAG dates, full text, and status.
 Three lanes share that spine.
 
 \paragraph{Feeds.}
-RSS/XML and JSON feed endpoints are collected by the feed reader (\texttt{src/ingestion/rss\_reader.py} and related insert paths).
-Each feed item yields a document identity and text payload; unchanged content hashes skip a new version, while changed hashes open a new \texttt{DocumentVersions} row.
+RSS/XML and JSON feed endpoints are collected by the feed reader.
+Each feed item yields a document identity and text payload; unchanged content hashes skip a new version, while changed hashes open a new DocumentVersions row.
 Feed ingestion is the dominant document-count channel in the live corpus (Section~\ref{sec:results}).
 
 \paragraph{Crawler.}
 Some sources have no feed, so we built a crawler for them.
-It reads the active HTML endpoints from the \texttt{SourceEndpoints} table, so the source list lives in one place and the crawler never needs editing (\texttt{src/ingestion/endpoint\_crawler.py}).
+It reads the active HTML endpoints from the SourceEndpoints table, so the source list lives in one place and the crawler never needs editing.
 It visits each endpoint and the pages linked directly from it, and strips menus, headers, footers, and cookie banners, so the text we embed is the content and not page clutter.
 Pages are converted to clean Markdown, and the publish date is extracted when it exists.
 If the page states no publish date, crawl extraction leaves it unset rather than inventing one, because a guessed date would mislead time-aware ranking.
-In the separate insert path \texttt{src/ingestion/insert\_crawl.py}, when a version still has null \texttt{PublishedAt}, the insert step currently copies \texttt{RetrievedAt} into \texttt{PublishedAt} and notes that placeholder in \texttt{Notes}; ranking still treats truly null publish dates with \texttt{MISSING\_RECENCY}$=0.5$ in \texttt{rerank()}.
+In the separate insert step, when a version still has a null publish date, the insert currently copies the retrieve timestamp into the publish field and notes that placeholder; ranking still treats truly null publish dates with a neutral missing-recency score of $0.5$ in rerank.
 Each page gets a content hash.
 A separate insert step writes to the database.
-If a known page's hash changes, the new text is saved as a new version, and the old one is marked superseded and closed with a \texttt{ValidTo} date (versioning path in \texttt{src/ingestion/crawler.py} / related insert logic).
+If a known page's hash changes, the new text is saved as a new version, and the old one is marked superseded and closed with a valid-to date.
 We did this so the system keeps history and can answer what was true at a given time.
 Claude Code helped write the crawler~\cite{anthropicclaude2026}.
 
 \paragraph{PDF and manual upload.}
-PDF discovery and download (\texttt{pdf\_crawler.py}, \texttt{pdf\_reader.py}, optional OCR in \texttt{pdf\_ocr.py}) write text into the same versioned spine.
-Binary PDFs are uploaded to Azure Blob (\texttt{pdf\_blob\_uploader.py}, container \texttt{manual-documents}) and referenced by \texttt{Documents.BlobStoragePath} so operators can open the original file from Documents/Ask.
+PDF discovery and download (with optional OCR) write text into the same versioned spine.
+Binary PDFs are uploaded to Azure Blob and referenced from the document row so operators can open the original file from Documents or Ask.
 Manual uploads use the same document/version insert contract as automated PDF discovery.
 
 \subsection{Storage}
 Azure SQL database \texttt{v2g-knowledge} is the system of record for publishers, documents, versions, chunks, embeddings, tags, and Ask logs.
-Azure Blob stores original PDF bytes only; embeddings live as Azure SQL \texttt{VECTOR(1536)} beside chunks, not in Blob.
-The catalogue is endpoint-centric: a document reaches its publisher through \texttt{EndpointId} $\rightarrow$ \texttt{SourceEndpoints} $\rightarrow$ \texttt{Sources} (view \texttt{VDocumentCurrent}).
+Azure Blob stores original PDF bytes only; embeddings live as 1536-dimensional vectors beside chunks, not in Blob.
+The catalogue is endpoint-centric: a document reaches its publisher through its endpoint foreign key to SourceEndpoints and then Sources (current-document view).
 Full table and column detail, relationships, and the live ERD appear in Section~\ref{sec:db-structure}; every later Analysis and Access stage reads this shared store rather than a separate vector database.
 
 \subsection{Analysis \& AI}
@@ -62,55 +62,55 @@ We wanted a category for each document, so retrieval could be narrowed to the re
 The class definitions were generated by an LLM.
 We gave it the source list as a starting point, and it read about 424 real documents and proposed eight classes plus Other, each with a full-sentence definition and examples.
 We chose this data-driven approach because the classes should reflect what the documents actually contain, not our assumptions.
-An LLM then labeled each document with one to three classes, using examples in the prompt (\texttt{src/classification/}, \texttt{config/classification\_v1/labels.json}).
+An LLM then labeled each document with one to three classes, using examples in the prompt.
 We chose this over training a classifier because we had no labeled data and limited time.
-To check quality, the team re-labeled documents with a second model; first-label agreement was reported as roughly 80\% and weakest for Other and News, but no scored agreement artefact (model pair, confusion matrix, or checked-in JSON) was located in the repository for this report, so that figure remains a team-reported estimate rather than a reproducible table.
+To check quality, the team re-labeled documents with a second model; first-label agreement was reported as roughly 80\% and weakest for Other and News, but no scored agreement artefact was located in the repository for this report, so that figure remains a team-reported estimate rather than a reproducible table.
 
-Two label surfaces coexist in code.
-\texttt{labels.json} locks ten enum categories (for example \texttt{FUNDING\_INCENTIVES}, \texttt{POLICY\_LEGISLATION}; no Other) used by the document classification lane and \texttt{ClassificationJson}.
-Ask-time \texttt{classify\_question()} instead returns up to two of eight human-readable \texttt{CATEGORIES} plus Other from \texttt{src/rag/retrieval.py}.
-Production Ask filtering does not query Tags or \texttt{ClassificationJson}: when the category filter is on, \texttt{search()} restricts rows with \texttt{Documents.DocumentType LIKE} each selected display category, then falls back to an unfiltered top-$k$ if fewer than \texttt{MIN\_FILTERED}$=15$ hits remain (\texttt{USE\_CATEGORY\_FILTER}).
+Two label surfaces coexist.
+The locked classification taxonomy uses ten enum categories (for example funding/incentives and policy/legislation; no Other) stored with the document edition.
+Ask-time question classification instead returns up to two of eight human-readable display categories plus Other.
+Production Ask filtering does not query Tags or the classification JSON: when the category filter is on, search restricts rows whose document type matches a selected display category, then falls back to an unfiltered top-$k$ if fewer than 15 filtered hits remain.
 
 \paragraph{Chunking and embedding.}
-Documents are split into chunks of 500 tokens with a 100-token overlap, within a single document version (\texttt{SentenceSplitter} in \texttt{src/rag/chunking.py}).
+Documents are split into chunks of 500 tokens with a 100-token overlap, within a single document version.
 We used this common default because it keeps each chunk focused on one idea, while the overlap stops a point from being cut in half at a boundary.
-Each chunk is converted to a vector with OpenAI's \texttt{text-embedding-3-small} model, which has 1536 dimensions~\cite{openai2024embedding}.
+Each chunk is converted to a vector with OpenAI's text-embedding-3-small model, which has 1536 dimensions~\cite{openai2024embedding}.
 We picked the small model for low cost and speed, and it was good enough for this text.
-The vectors are stored in the database next to the chunk (Azure SQL \texttt{VECTOR(1536)} in \texttt{dbo.Embeddings}).
+The vectors are stored in the database next to the chunk.
 
 \paragraph{Retrieval.}
 The goal is to return the right chunks, and the right version of a document for the date the user cares about.
 
-If the question is a follow-up, a model first rewrites it into a standalone question, using the last five turns, both questions and answers (\texttt{HISTORY\_TURNS}$=5$, \texttt{rewrite\_question}).
+If the question is a follow-up, a model first rewrites it into a standalone question, using the last five turns, both questions and answers.
 This lets ``and when does it close?'' be searched on its own.
-A model then checks whether a year in the question is a time filter or part of a name, for example a program called ``2030 Plan'' (\texttt{year\_in\_question}).
+A model then checks whether a year in the question is a time filter or part of a name, for example a program called ``2030 Plan''.
 
 The question is embedded with the same model as the chunks, so both live in the same vector space.
-The database returns the 50 most similar chunks by cosine similarity (\texttt{VECTOR\_DISTANCE}, \texttt{TOP\_K}$=50$), which casts a wide net cheaply.
+The database returns the 50 most similar chunks by cosine similarity, which casts a wide net cheaply.
 
 Those 50 are then re-ranked, because similarity alone cannot tell an old version from a current one.
 Each chunk gets a combined score, partly similarity and partly a date score:
 \[
 \mathrm{Score}=(1-w)\,(1-\mathrm{Distance})+w\,\mathrm{date\_score}.
 \]
-The date score comes from the version's \texttt{ValidFrom} and \texttt{ValidTo} window when a question year is present.
+The date score comes from the version's valid-from and valid-to window when a question year is present.
 If the user names a year, a version valid in that year scores full marks, and the score falls off smoothly the further the version is from that year.
-If a version has no valid dates, its published date is used, and if there are none, it gets a neutral score (\texttt{MISSING\_RECENCY}$=0.5$).
-When the question has no year, the date score favors recent versions via exponential recency on \texttt{PublishedAt} (\texttt{RECENCY\_DECAY\_DAYS}$=365$), so current information wins by default.
+If a version has no valid dates, its published date is used, and if there are none, it gets a neutral score of $0.5$.
+When the question has no year, the date score favors recent versions via exponential recency on the publish date (365-day decay), so current information wins by default.
 
-We give the date more weight when the user names a year (\texttt{DATE\_WEIGHT\_WITH\_YEAR}$=0.5$), since then it is the main thing they asked for.
-Without a year, similarity leads (\texttt{DATE\_WEIGHT}$=0.2$).
+We give the date more weight when the user names a year ($w=0.5$), since then it is the main thing they asked for.
+Without a year, similarity leads ($w=0.2$).
 The design follows the TimelyRAG paper~\cite{nam2026timelyrag}, and the weights are our own choices.
 
-From the ranked list we keep the top five chunks (\texttt{KEEP}$=5$), with at most two from any one document (\texttt{MAX\_PER\_DOC}$=2$), so one long document cannot crowd out the others.
+From the ranked list we keep the top five chunks, with at most two from any one document, so one long document cannot crowd out the others.
 
 \paragraph{Answer generation.}
-GPT-4o-mini answers using only those five chunks, with numbered citations, at temperature zero so answers are consistent (\texttt{ANSWER\_MODEL}, \texttt{ANSWER\_TEMPERATURE}$=0$)~\cite{openai2024embedding,gao2023citation}.
+GPT-4o-mini answers using only those five chunks, with numbered citations, at temperature zero so answers are consistent~\cite{openai2024embedding,gao2023citation}.
 We restrict it to the sources so answers can be checked and do not come from the model's own memory.
 
 \subsection{Access}
-Streamlit under \texttt{src/ui/} is the operator surface over the same Azure catalogue.
-\texttt{Dashboard.py} presents KPIs and Plotly charts for sources, documents, and activity.
-Sources and Documents pages support browsing publishers and editions, including opening blob-backed PDFs when \texttt{BlobStoragePath} is set.
-Ask (\texttt{pages/0\_Ask.py}) runs conversational Q\&A: it calls production \texttt{ask()} when Azure credentials are present, shows numbered citations with dated source rows, and dual-writes \texttt{AskInteraction} and \texttt{QuestionLog} for audit (no foreign keys into chunks).
-Deploy packaging targets Render Docker with ODBC Driver~18 against Azure SQL (\texttt{Dockerfile}, \texttt{render.yaml}).
+Streamlit is the operator surface over the same Azure catalogue.
+The Dashboard presents KPIs and charts for sources, documents, and activity.
+Sources and Documents pages support browsing publishers and editions, including opening blob-backed PDFs when a blob path is set.
+Ask runs conversational Q\&A: it calls the production answer path when Azure credentials are present, shows numbered citations with dated source rows, and dual-writes AskInteraction and QuestionLog for audit (no foreign keys into chunks).
+Deploy packaging targets Render Docker with ODBC Driver~18 against Azure SQL.

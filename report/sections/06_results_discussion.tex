@@ -98,4 +98,4 @@ Planned HARD-001\ldots015 variant scoring and EVAL-006\ldots020 template rows we
 \subsection{Failure modes that affect interpretation}
 For a NorthX ``when is the deadline?'' follow-up (19~November~2026), deadline chunks appeared in the top-50 but not the post-rerank top-5 under year-weighted recency, null \texttt{PublishedAt}, and per-document caps.
 That diagnosis predated the current \texttt{MAX\_PER\_DOC}$=2$ constant; this report does not claim a fresh re-run under today's cap.
-Ask production filtering uses \texttt{Documents.DocumentType} against the display \texttt{CATEGORIES} list in \texttt{search()}, not the Tags / \texttt{ClassificationJson} enums in \texttt{labels.json} (Section~\ref{sec:method}), so category mismatch between those two surfaces remains an operator caution when interpreting filtered Ask results.
+Ask production filtering matches document type against the display category list in search, not the Tags or classification-JSON enums (Section~\ref{sec:method}), so category mismatch between those two surfaces remains an operator caution when interpreting filtered Ask results.

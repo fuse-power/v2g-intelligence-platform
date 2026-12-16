@@ -2,23 +2,21 @@
 \label{sec:contrib}
 
 Team order follows Capstone preference: Anahid Raisrohani, Sandeep Kaur, Frank Amankwah, Isaac Kwarteng-Addo.
-Evidence below is qualitative and grounded in store teammate-breakdown notes, module ownership, and git/PR trails available on Frank's machine.
+Evidence below is qualitative and grounded in teammate-breakdown notes, module ownership, and git/PR trails available on Frank's machine.
 This report does not assign percentage effort shares or commit tallies for teammates, because no jointly signed percentage table was available at build time.
 
 \subsection{Anahid Raisrohani}
 Owns discovery and ingest: HTML crawl, RSS/XML and JSON feeds, PDF discovery/download, Azure Blob storage for binaries, and writing provenance into the shared Azure catalogue.
-Branches historically associated with this lane include \texttt{anahid/rss\_reader} and \texttt{anahid/blob\_storage}; evaluation share includes dataset verification flags in the ingest/eval lane.
-Surfaced PDF dating and multi-URL endpoint requirements that drove nullable \texttt{PublishedAt} and \texttt{SourceEndpoints}.
+Evaluation share includes dataset verification flags in the ingest/eval lane.
+Surfaced PDF dating and multi-URL endpoint requirements that drove nullable publish dates and the SourceEndpoints design.
 
 \subsection{Sandeep Kaur}
-Owns the RAG stack under \texttt{src/rag/}: chunking, dense retrieval via Azure SQL \texttt{VECTOR\_DISTANCE}, temporal rerank, and \texttt{ask()} generation with numbered citations using \texttt{text-embedding-3-small} and \texttt{gpt-4o-mini}~\cite{openai2024embedding}.
+Owns the RAG stack: chunking, dense retrieval via Azure SQL vector distance, temporal rerank, and answer generation with numbered citations using text-embedding-3-small and gpt-4o-mini~\cite{openai2024embedding}.
 Streamlit Ask calls this path when Azure credentials are present.
-Wording here follows repository ownership and the team operating picture in store \texttt{teammate-work-breakdown.md}, not a separate signed personal statement.
 
 \subsection{Frank Amankwah}
-Owns the TimelyRAG data-model contract (Sources $\rightarrow$ Endpoints $\rightarrow$ Documents $\rightarrow$ Versions $\rightarrow$ Chunks $\rightarrow$ Embeddings; SQLite + SQL Server DDL; live ERD docs) and the Streamlit multipage UI (Dashboard, Sources, Documents, Ask), including Azure/SQLite dual backend wiring, Render Docker packaging, Ask interaction logging dual-write, and Capstone evaluation/reporting artefacts including this report's corpus probe.
-Evidence: store docs \texttt{frank-portion-file-guide.md}, \texttt{teammate-work-breakdown.md}, schema tree under \texttt{docs/schema/}, and \texttt{src/ui/} / \texttt{src/database/}.
+Owns the TimelyRAG data-model contract (Sources $\rightarrow$ Endpoints $\rightarrow$ Documents $\rightarrow$ Versions $\rightarrow$ Chunks $\rightarrow$ Embeddings; SQLite and SQL Server DDL; live ERD docs) and the Streamlit multipage UI (Dashboard, Sources, Documents, Ask), including Azure/SQLite dual backend wiring, Render Docker packaging, Ask interaction logging dual-write, and Capstone evaluation/reporting artefacts including this report's corpus probe.
 
 \subsection{Isaac Kwarteng-Addo}
-Owns multi-label classification: locked category/tag taxonomy in \texttt{config/classification\_v1/labels.json}, classification services under \texttt{src/classification/}, and UI label surfacing after key rename work on \texttt{dev}.
+Owns multi-label classification: locked category/tag taxonomy, classification services, and UI label surfacing after key rename work on the development branch.
 Supervisors required multi-label tags on the existing schema with a small adjudicated gold set before accuracy claims; no scored gold-set metrics for that set are published in this report.

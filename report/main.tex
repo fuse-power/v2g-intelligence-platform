@@ -21,11 +21,7 @@
 }
 
 \graphicspath{{figures/}}
-% Courier \texttt looks thin/gray next to Times; force bold black monospace for paths/ids.
-\AtBeginDocument{%
-  \color{black}%
-  \renewcommand{\texttt}[1]{{\normalfont\ttfamily\bfseries\color{black}#1}}%
-}
+\AtBeginDocument{\color{black}}
 
 \title{Integrating Environmental Scanning and Time-Aware Knowledge Retrieval for Strategic Insights in Vehicle-to-Grid (V2G)}
 
@@ -42,9 +38,8 @@ December 2026}
 \begin{abstract}
 \normalfont
 This Capstone builds a Vehicle-to-Grid (V2G) intelligence platform that ingests approved public funding, tariff, and policy sources into Azure SQL, chunks and embeds document editions, and answers analyst questions with TimelyRAG-style temporal reranking and citations through a Streamlit interface.
-Corpus statistics are grounded in a read-only probe of Azure SQL database \texttt{v2g-knowledge} on 15~December~2026 (America/Vancouver).
+Corpus statistics are grounded in a read-only probe of the live Azure SQL catalogue.
 Headline project evaluation results: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, with generation Faithfulness $=92.50\%$ and Citation validity $=93\%$.
-Limitations are stated in the body where artefacts are missing.
 \end{abstract}
 
 \begin{IEEEkeywords}
