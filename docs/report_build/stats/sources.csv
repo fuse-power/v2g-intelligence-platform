@@ -1,0 +1,21 @@
+SourceId,SourceCode,Organization,DiscoveryUrl,Rank,SelectedForMvp,CategoryName,JurisdictionCode,JurisdictionName,EndpointCount,DocumentCount,ChunkCount,EmbeddingCount
+3,BC-01,BC Hydro,https://www.bchydro.com/powersmart/electric-vehicles.html,1,True,Utility / programs,bc,British Columbia,1,0,0,0
+4,BC-02,BC Utilities Commission,https://www.bcuc.com/OurWork/Proceedings.aspx,1,True,Regulator,bc,British Columbia,4,0,0,0
+5,BC-03,CleanBC / Government of British Columbia,https://www2.gov.bc.ca/gov/content/industry/electricity-alternative-energy/transportation-energies/clean-transportation-policies-programs/clean-energy-vehicle-program,1,False,Funding / policy,bc,British Columbia,2,10,10,10
+6,BC-04,Innovative Clean Energy (ICE) Fund — Government of British Columbia,https://www2.gov.bc.ca/gov/content/industry/electricity-alternative-energy/innovative-clean-energy-solutions/innovative-clean-energy-ice-fund,1,True,Funding / government,bc,British Columbia,2,4,6,6
+7,BC-05,NorthX Climate Tech,https://northx.ca/,1,False,Funder / innovation ecosystem,bc,British Columbia,2,8,18,18
+8,BC-07,BC Bid — Government of British Columbia,https://www.bcbid.gov.bc.ca/,1,True,Procurement / government,bc,British Columbia,2,0,0,0
+9,BC-08,Ministry of Energy and Climate Solutions — Government of British Columbia,https://www2.gov.bc.ca/gov/content/governments/organizational-structure/ministries-organizations/ministries/energy,1,False,Policy / government,bc,British Columbia,1,17,56,56
+1,CA-04,Vehicle-Grid Integration Council,https://www.vgicouncil.org/,0,True,Consulting research,us-ca,United States / California,7,48,2400,2400
+10,CA-05,Pacific Gas and Electric Company (PG&E),https://www.pge.com/en/clean-energy/electric-vehicles.html,1,True,Utility / programs,us-ca,United States / California,1,10,62,62
+11,CAN-01,Natural Resources Canada,https://natural-resources.canada.ca/,1,True,Funding / government,ca,Canada,2,224,224,224
+12,CAN-04,Electric Mobility Canada,https://emc-mec.ca/,1,False,Industry association,ca,Canada,2,2,14,14
+13,CAN-05,CSA Group,https://www.csagroup.org/,1,False,Standards development organization,ca,Canada,1,14,36,36
+14,CAN-06,Dunsky Energy + Climate Advisors,https://www.dunsky.com/,1,False,Consulting research,ca,Canada,1,10,39,39
+15,CAN-07,Electricity Canada,https://electricity.ca/,1,False,Industry association,ca,Canada,1,11,15,15
+16,INT-01,"International Energy Agency, HEV TCP",https://ieahev.org/tasks/53/,1,False,Research collaboration,intl,International,1,21,111,111
+2,NEWS-04,V2G News,https://v2gnews.com/,0,True,Secondary news / specialist publication,intl,International,1,12,12,12
+17,STD-01,International Organization for Standardization,https://www.iso.org/standard/77845.html,1,True,Standard,intl,International,1,0,0,0
+18,STD-02,CharIN,https://www.charin.global/technology/iso15118/,1,False,Standards ecosystem,intl,International,1,1,1,1
+19,STD-03,Open Charge Alliance,https://openchargealliance.org/protocols/open-charge-point-protocol/,1,False,Standard / protocol,intl,International,2,1,48,48
+20,STD-05,OpenADR Alliance,https://www.openadr.org/,1,False,Standard / protocol,intl,International,4,24,133,133

@@ -1,0 +1,50 @@
+Source name,URL,Category/type,Status,Ingestion method,Reason,Documents in DB,Chunks in DB,Source ID,Rank
+Natural Resources Canada,https://natural-resources.canada.ca/,Funding / government,Used – automated ingestion,"crawl, feed",Documents via feed and/or crawl endpoints in Azure SQL,224,224,CAN-01,1
+Transport Canada,https://tc.canada.ca/en/road-transportation/innovative-technologies/zero-emission-vehicles,Policy / government,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CAN-02,2
+Canada Energy Regulator,https://www.cer-rec.gc.ca/en/data-analysis/canada-energy-future/,Government data / outlook,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CAN-03,3
+Electric Mobility Canada,https://emc-mec.ca/,Industry association,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,2,14,CAN-04,1
+BC Hydro,https://www.bchydro.com/powersmart/electric-vehicles.html,Utility / programs,Excluded,crawl,Endpoint deactivated / never crawled (live orphan probe 2026-12-03; reconfirmed 0 docs),0,0,BC-01,1
+BC Utilities Commission,https://www.bcuc.com/OurWork/Proceedings.aspx,Regulator,Excluded,"crawl, manual_upload",Crawl endpoints inactive; manual_upload URLs returned HTTP 403,0,0,BC-02,1
+CleanBC / Government of British Columbia,https://www2.gov.bc.ca/gov/content/industry/electricity-alternative-energy/transportation-energies/clean-transportation-policies-programs/clean-energy-vehicle-program,Funding / policy,Used – automated ingestion,"feed, manual_upload",Documents via feed and/or crawl endpoints in Azure SQL,10,10,BC-03,1
+Independent Electricity System Operator (IESO),https://www.ieso.ca/en/Get-Involved/Innovation/Grid-Innovation-Fund,System operator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,ON-01,"2,3"
+Ontario Energy Board,https://www.oeb.ca/,Regulator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,ON-02,3
+Alberta Electric System Operator (AESO),https://www.aeso.ca/,System operator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,AB-01,3
+Alberta Utilities Commission,https://www.auc.ab.ca/,Regulator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,AB-02,3
+Hydro-Québec,https://www.hydroquebec.com/transportation-electrification/,Utility / programs,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,QC-01,2
+Régie de l'énergie du Québec,https://www.regie-energie.qc.ca/,Regulator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,QC-02,4
+"U.S. Department of Energy, Vehicle Technologies Office",https://www.energy.gov/eere/vehicles/vehicle-grid-integration,Federal research / policy,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,US-01,2
+Joint Office of Energy and Transportation,https://driveelectric.gov/,Federal implementation,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,US-02,4
+National Renewable Energy Laboratory,https://www.nrel.gov/transportation/,Research laboratory,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,US-03,4
+Electric Reliability Council of Texas (ERCOT),https://www.ercot.com/,System operator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,TX-01,4
+Public Utility Commission of Texas,https://www.puc.texas.gov/industry/electric/,Regulator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,TX-02,4
+California Public Utilities Commission,https://www.cpuc.ca.gov/industries-and-topics/electrical-energy/infrastructure/transportation-electrification,Regulator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CA-01,2
+California Energy Commission,https://www.energy.ca.gov/programs-and-topics/topics/transportation,Government / funding,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CA-02,2
+California Independent System Operator,https://www.caiso.com/,System operator,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CA-03,2
+Vehicle-Grid Integration Council,https://www.vgicouncil.org/,Industry association,Used – automated ingestion,"crawl, manual-pdf",Hybrid: 26 docs via feed/crawl and 22 via manual_upload/manual-pdf endpoints,48,2400,CA-04,1
+Pacific Gas and Electric Company (PG&E),https://www.pge.com/en/clean-energy/electric-vehicles.html,Utility / programs,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,10,62,CA-05,1
+Southern California Edison (SCE),https://www.sce.com/evbusiness,Utility / programs,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CA-06,"2,3"
+"European Commission, DG MOVE",https://transport.ec.europa.eu/transport-themes/clean-transport/alternative-fuels-sustainable-mobility-europe_en,Policy / government,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,EU-01,4
+EUR-Lex,https://eur-lex.europa.eu/eli/reg/2023/1804/oj,Law / regulation,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,EU-02,4
+ElaadNL,https://elaad.nl/en/,Research / testing,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,EU-03,2
+"International Energy Agency, HEV TCP",https://ieahev.org/tasks/53/,Research collaboration,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,21,111,INT-01,1
+International Organization for Standardization,https://www.iso.org/standard/77845.html,Standard,Excluded,crawl,Standards metadata-only / licence policy; catalogue crawl 403,0,0,STD-01,1
+CharIN,https://www.charin.global/technology/iso15118/,Standards ecosystem,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,1,1,STD-02,1
+Open Charge Alliance,https://openchargealliance.org/protocols/open-charge-point-protocol/,Standard / protocol,Used – automated ingestion,"crawl, manual_upload",Documents via crawl endpoint(s) in Azure SQL,1,48,STD-03,1
+SAE International,https://www.sae.org/standards/,Standard,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,STD-04,3
+OpenAlex,https://openalex.org/,Research metadata,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,RES-01,3
+Crossref,https://www.crossref.org/documentation/retrieve-metadata/rest-api/,Research metadata,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,RES-02,3
+Utility Dive,https://www.utilitydive.com/,Secondary news / trade press,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,NEWS-01,3
+Canary Media,https://www.canarymedia.com/,Secondary news / trade press,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,NEWS-02,3
+Latitude Media,https://www.latitudemedia.com/,Secondary news / trade press,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,NEWS-03,3
+V2G News,https://v2gnews.com/,Secondary news / specialist publication,Used – automated ingestion,feed,Documents via feed and/or crawl endpoints in Azure SQL,12,12,NEWS-04,1
+CSA Group,https://www.csagroup.org/,Standards development organization,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,14,36,CAN-05,1
+Dunsky Energy + Climate Advisors,https://www.dunsky.com/,Consulting research,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,10,39,CAN-06,1
+Electricity Canada,https://electricity.ca/,Industry association,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,11,15,CAN-07,1
+OpenADR Alliance,https://www.openadr.org/,Standard / protocol,Used – automated ingestion,"crawl, feed",Documents via feed and/or crawl endpoints in Azure SQL,24,133,STD-05,1
+Foresight Canada,https://foresightcac.com/,Accelerator / ecosystem,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CAN-09,2
+NorthX Climate Tech,https://northx.ca/,Funder / innovation ecosystem,Used – automated ingestion,"crawl, feed",Documents via feed and/or crawl endpoints in Azure SQL,8,18,BC-05,1
+National Research Council Canada — NRC IRAP,https://nrc.canada.ca/en/support-technology-innovation,Funding / innovation support,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,CAN-08,2
+Innovative Clean Energy (ICE) Fund — Government of British Columbia,https://www2.gov.bc.ca/gov/content/industry/electricity-alternative-energy/innovative-clean-energy-solutions/innovative-clean-energy-ice-fund,Funding / government,Used – automated ingestion,"crawl, manual_upload",Documents via crawl endpoint(s) in Azure SQL,4,6,BC-04,1
+Pacific Economic Development Canada (PacifiCan),https://www.canada.ca/en/pacific-economic-development.html,Funding / government,Reviewed – not used,n/a,Present on Week-1 starter list; no dbo.Sources row in live v2g-knowledge,0,0,BC-06,2
+BC Bid — Government of British Columbia,https://www.bcbid.gov.bc.ca/,Procurement / government,Excluded,crawl,Procurement portal; automation blocked (login/browser_check); policy manual-only,0,0,BC-07,1
+Ministry of Energy and Climate Solutions — Government of British Columbia,https://www2.gov.bc.ca/gov/content/governments/organizational-structure/ministries-organizations/ministries/energy,Policy / government,Used – automated ingestion,crawl,Documents via crawl endpoint(s) in Azure SQL,17,56,BC-08,1

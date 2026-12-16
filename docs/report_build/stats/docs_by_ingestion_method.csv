@@ -1,0 +1,6 @@
+IngestionMethod,ContentType,DocumentCount,ChunkCount
+crawl,html,107,410
+crawl,pdf,31,475
+feed,json,224,224
+feed,xml,33,33
+manual-pdf,pdf,22,2043

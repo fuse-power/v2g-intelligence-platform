@@ -1,0 +1,16 @@
+Table,RowCount
+Jurisdictions,4
+SourceCategories,15
+Tags,117
+Sources,20
+SourceEndpoints,39
+SourceSuggestedTags,97
+Documents,417
+DocumentVersions,424
+DocumentVersionTags,685
+DocumentChangeEvents,317
+Chunks,3185
+Embeddings,3185
+AskInteraction,194
+QuestionLog,176
+VDocumentCurrent,417

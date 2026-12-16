@@ -1,0 +1,7 @@
+IngestionMethod,ContentType,ActiveCount,InactiveCount,Total
+crawl,html,21,2,23
+crawl,pdf,4,1,5
+feed,json,1,0,1
+feed,xml,4,0,4
+manual_upload,pdf,5,0,5
+manual-pdf,pdf,1,0,1

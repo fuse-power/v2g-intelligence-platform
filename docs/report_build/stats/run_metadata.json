@@ -1,0 +1,15 @@
+{
+  "generated_at_utc": "2026-12-16T05:50:55.494585+00:00",
+  "database": "v2g-knowledge",
+  "server": "fusev2gcapstone-sql",
+  "figures": [
+    "report/figures/table_counts.pdf",
+    "report/figures/docs_per_source.pdf",
+    "report/figures/chunks_per_source.pdf",
+    "report/figures/docs_by_jurisdiction.pdf",
+    "report/figures/endpoint_methods.pdf",
+    "report/figures/docs_by_ingestion_method.pdf"
+  ],
+  "csv_dir": "docs/report_build/stats",
+  "note": "Read-only queries only; secrets not recorded. America/Vancouver local wall time approximately 2026-12-15 22:50."
+}
