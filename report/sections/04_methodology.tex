@@ -34,6 +34,14 @@ Figure~\ref{fig:erd} is the audited live ERD export used for schema communicatio
 Active methods observed on live endpoints: \texttt{crawl}/\texttt{html}, \texttt{crawl}/\texttt{pdf}, \texttt{feed}/\texttt{xml}, \texttt{feed}/\texttt{json}, plus \texttt{manual-pdf}/\texttt{manual\_upload}.
 RSS/JSON ingestion is \texttt{src/ingestion/rss\_reader.py}; HTML/PDF crawl and blob upload live under \texttt{src/ingestion/}.
 Endpoint-level methods let one publisher mix RSS discovery with selective PDF pulls without a single brittle crawler.
+Figure~\ref{fig:ingestion-method} summarises the poster ingestion methodology: source evaluation $\rightarrow$ multi-source ingestion $\rightarrow$ extraction/normalization $\rightarrow$ deduplication and version tracking.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{ingestion-methodology.png}
+\caption{Ingestion methodology: source evaluation, multi-source ingestion (RSS/Atom, web crawl, PDF), extraction/normalization (including OCR where needed), and deduplication/version tracking.}
+\label{fig:ingestion-method}
+\end{figure}
 
 \subsection{Classification}
 Document taxonomy is configured in \texttt{config/classification\_v1/labels.json} (10 category codes + topic tags) and persisted as \texttt{DocumentVersions.ClassificationJson} (424/424 non-null on the 15~December probe) plus \texttt{Tags} / \texttt{DocumentVersionTags}.
@@ -46,9 +54,17 @@ Versions that already have chunks are skipped; chunk text is SHA-256 hashed.
 OpenAI \texttt{text-embedding-3-small} at 1536 dimensions is written into \texttt{dbo.Embeddings} (\texttt{src/embeddings/embeddings.py})~\cite{openai2024embedding}.
 
 \subsection{Retrieval and generation}
-\texttt{src/rag/retrieval.py}: embed the question, \texttt{VECTOR\_DISTANCE} cosine top-$k=50$, optional category filter with fallback when fewer than 15 hits, then temporal rerank
+Figure~\ref{fig:retrieval-method} shows the poster retrieval methodology: question understanding (follow-up context, category detection, year check) $\rightarrow$ category-filtered vector search (top-50) $\rightarrow$ time-aware reranking (relevance + recency; year match) $\rightarrow$ cited answer with \texttt{gpt-4o-mini} (top-5; inline citations; logging).
+\texttt{src/rag/retrieval.py} implements the same path: embed the question, \texttt{VECTOR\_DISTANCE} cosine top-$k=50$, optional category filter with fallback when fewer than 15 hits, then temporal rerank
 \[
 \mathrm{Score}=(1-w)\,(1-\mathrm{Distance})+w\,\mathrm{recency}(\mathrm{PublishedAt})
 \]
 with $w=0.2$ normally and $w=0.5$ when a four-digit year appears; missing dates use recency $0.5$; at most \texttt{MAX\_PER\_DOC}$=2$ chunks; keep 5.
 Answers use \texttt{gpt-4o-mini} at temperature 0 with mandatory inline citations~\cite{nam2026timelyrag,gao2023citation,openai2024embedding}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{retrieval-methodology.png}
+\caption{Retrieval methodology: question understanding, category-filtered search (top-50), time-aware reranking to top-5, and cited answer generation with GPT-4o-mini.}
+\label{fig:retrieval-method}
+\end{figure}
