@@ -28,8 +28,9 @@ That split matters for V2G monitoring claims: excluded rows (BC Bid procurement 
 The four empty registered sources (BC-01, BC-02, BC-07, STD-01) stay visible in Sources with fetch telemetry, which keeps the catalogue honest about coverage gaps when analysts ask about BC Hydro programs, BCUC proceedings, BC Bid, or ISO text.
 
 \paragraph{Catalogue spine size.}
-Table~\ref{tab:core-counts} and Figure~\ref{fig:table-counts} report core TimelyRAG table sizes on the same probe.
+Table~\ref{tab:core-counts} reports core TimelyRAG table sizes on the same probe.
 Matching Chunks and Embeddings counts (3185 each) confirm that every retrieval slice has a vector; DocumentVersions (424) slightly exceeding Documents (417) shows that some pages already carry more than one edition, which is the minimum condition for time-aware answers.
+AskInteraction and QuestionLog rows document that the live Ask path is exercised, but they are operational logs rather than gold labels, so they do not substitute for the evaluation tables in Section~\ref{sec:results}.
 
 \begin{table}[H]
 \centering
@@ -38,18 +39,9 @@ Matching Chunks and Embeddings counts (3185 each) confirm that every retrieval s
 \input{tables/table_counts}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.92\linewidth]{table_counts.pdf}
-\caption{Core table counts (same probe as Table~\ref{tab:core-counts}).}
-\label{fig:table-counts}
-\end{figure}
-
-AskInteraction and QuestionLog rows document that the live Ask path is exercised, but they are operational logs rather than gold labels, so they do not substitute for the evaluation tables in Section~\ref{sec:results}.
-
 \paragraph{Endpoints and ingestion channels.}
 Live Azure holds 39 SourceEndpoints.
-Table~\ref{tab:endpoint-methods} and Figure~\ref{fig:endpoint-methods} break them down by ingestion method and content type (active versus inactive).
+Table~\ref{tab:endpoint-methods} breaks them down by ingestion method and content type (active versus inactive).
 Crawl/HTML is the largest endpoint class, which fits V2G publishers that expose program pages without feeds.
 A few inactive crawl endpoints remain registered so operators can see deactivated paths instead of deleting coverage history.
 
@@ -60,14 +52,7 @@ A few inactive crawl endpoints remain registered so operators can see deactivate
 \input{tables/endpoint_methods}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\linewidth]{endpoint_methods.pdf}
-\caption{Active and inactive SourceEndpoints by method and content type.}
-\label{fig:endpoint-methods}
-\end{figure}
-
-Documents and chunks by owning endpoint method appear in Table~\ref{tab:ingest-docs} and Figure~\ref{fig:ingest-docs}.
+Documents and chunks by owning endpoint method appear in Table~\ref{tab:ingest-docs}.
 Feed/JSON dominates document count (224 of 417), so many catalogue rows are short feed items; manual PDF dominates chunk mass (2043 of 3185), so dense retrieval disproportionately sees long PDF editions unless filters or per-document caps intervene.
 That imbalance is central for V2G Ask behaviour: funding notices and news-like feed items are numerous, while deep technical or council PDFs control token mass.
 
@@ -78,17 +63,11 @@ That imbalance is central for V2G Ask behaviour: funding notices and news-like f
 \input{tables/docs_by_ingestion_method}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\linewidth]{docs_by_ingestion_method.pdf}
-\caption{Documents and chunks by ingestion method and content type.}
-\label{fig:ingest-docs}
-\end{figure}
-
 \paragraph{Jurisdiction mix.}
-Table~\ref{tab:docs-jurisdiction} and Figure~\ref{fig:docs-jurisdiction} show documents and chunks by jurisdiction code.
+Table~\ref{tab:docs-jurisdiction} shows documents and chunks by jurisdiction code.
 Canada leads document count (261), reflecting federal and association feeds, while United States / California leads chunk mass (2462), driven by CA-04 manual PDFs.
 British Columbia and International rows remain smaller but non-zero, so BC-focused and standards questions have some support without matching California's passage volume.
+For partner analysts, this means a California-heavy PDF spine can crowd top-$k$ results on cross-jurisdiction V2G questions unless Ask category or source filters are used.
 
 \begin{table}[H]
 \centering
@@ -97,17 +76,8 @@ British Columbia and International rows remain smaller but non-zero, so BC-focus
 \input{tables/docs_by_jurisdiction}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\linewidth]{docs_by_jurisdiction.pdf}
-\caption{Documents and chunks by jurisdiction code.}
-\label{fig:docs-jurisdiction}
-\end{figure}
-
-For partner analysts, this means a California-heavy PDF spine can crowd top-$k$ results on cross-jurisdiction V2G questions unless Ask category or source filters are used.
-
 \paragraph{Publisher concentration.}
-Figures~\ref{fig:docs-per-source} and~\ref{fig:chunks-per-source} show per-source document and chunk counts for all 20 registered publishers.
+Figures~\ref{fig:docs-per-source} and~\ref{fig:chunks-per-source} show complementary per-source views for all 20 registered publishers: document volume versus chunk mass.
 CAN-01 leads document volume via feed/JSON; CA-04 alone accounts for 2400 chunks.
 BC-01, BC-02, BC-07, and STD-01 remain at zero documents on this probe.
 Concentration matters because TimelyRAG ranking without a hard per-document cap would otherwise return many passages from one council PDF series, drowning smaller but relevant BC or standards publishers.
