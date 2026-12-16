@@ -13,9 +13,31 @@
 \usepackage{enumitem}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
-\usepackage[hidelinks]{hyperref}
+% Solid black body/captions; black hyperlink text (no blue/gray ``faded'' cites)
+\usepackage[
+  colorlinks=true,
+  allcolors=black,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=black,
+  filecolor=black,
+  anchorcolor=black,
+  breaklinks=true
+]{hyperref}
+\hypersetup{
+  colorlinks=true,
+  allcolors=black,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=black,
+  filecolor=black,
+  anchorcolor=black,
+  pdfborder={0 0 0}
+}
 
 \graphicspath{{figures/}}
+% Force solid black body text (captions inherit; no muted/gray ink)
+\AtBeginDocument{\color{black}}
 
 \title{Integrating Environmental Scanning and Time-Aware Knowledge Retrieval for Strategic Insights in Vehicle-to-Grid (V2G)}
 
