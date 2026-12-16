@@ -54,6 +54,6 @@ QuestionLog logs the same path with the rewritten question from the answer pipel
 Neither table foreign-keys into the TimelyRAG spine.
 
 \subsection{Live row counts}
-Table~\ref{tab:core-counts} (Section~\ref{sec:results}) reports the live probe counts: four Jurisdictions, 15 SourceCategories, 117 Tags, 20 Sources, 39 SourceEndpoints, 97 SourceSuggestedTags, 417 Documents, 424 DocumentVersions, 685 DocumentVersionTags, 317 DocumentChangeEvents, 3185 Chunks, 3185 Embeddings, 194 AskInteraction rows, 176 QuestionLog rows, and 417 rows in VDocumentCurrent.
+Table~\ref{tab:core-counts} (Section~\ref{sec:corpus}) reports the live probe counts: four Jurisdictions, 15 SourceCategories, 117 Tags, 20 Sources, 39 SourceEndpoints, 97 SourceSuggestedTags, 417 Documents, 424 DocumentVersions, 685 DocumentVersionTags, 317 DocumentChangeEvents, 3185 Chunks, 3185 Embeddings, 194 AskInteraction rows, 176 QuestionLog rows, and 417 rows in VDocumentCurrent.
 Every live chunk has a matching embedding on that probe (15~December~2026).
 An optional local SQLite mock still mirrors midterm snake\_case shape and is not the live Azure catalogue.

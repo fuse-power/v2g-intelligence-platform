@@ -37,46 +37,10 @@ Tables~\ref{tab:eval-generation} and~\ref{tab:eval-citation} record the generati
 Question IDs, set size, run date, and commit SHA for this evaluation run were not recorded beside the published scores, so those provenance fields remain undocumented here.
 
 \subsection{Corpus results}
-Table~\ref{tab:core-counts} and Figure~\ref{fig:table-counts} summarise the live TimelyRAG spine after the 15~December~2026 probe.
-Documents and the current-document view both report 417 rows; every chunk has a matching embedding (3185).
-
-\begin{table}[H]
-\centering
-\caption{Live Azure SQL core table counts (\texttt{v2g-knowledge}, 2026-12-15).}
-\label{tab:core-counts}
-\input{tables/table_counts}
-\end{table}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.85\linewidth]{table_counts.pdf}
-\caption{Core table counts (same probe as Table~\ref{tab:core-counts}).}
-\label{fig:table-counts}
-\end{figure}
-
-Feed/json dominates document count (224); manual-pdf dominates chunk mass (2043 of 3185 chunks), as shown in Table~\ref{tab:ingest-docs}.
-CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publisher's PDF editions unless filters or per-document caps intervene (Figures~\ref{fig:docs-per-source} and~\ref{fig:chunks-per-source}).
-
-\begin{table}[H]
-\centering
-\caption{Documents and chunks by owning endpoint ingestion method.}
-\label{tab:ingest-docs}
-\input{tables/docs_by_ingestion_method}
-\end{table}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.9\linewidth]{docs_per_source.pdf}
-\caption{Documents per source code (live Azure).}
-\label{fig:docs-per-source}
-\end{figure}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.9\linewidth]{chunks_per_source.pdf}
-\caption{Chunks per source code. CA-04 dominates.}
-\label{fig:chunks-per-source}
-\end{figure}
+Section~\ref{sec:corpus} reports the full construction tables and figures from the 15~December~2026 probe.
+Here we emphasise interpretation: 417 documents and 3185 embedded chunks form a deliberately incomplete MVP relative to the 49-row starter list (Table~\ref{tab:source-status}).
+Feed/JSON dominates document count, while manual PDF and CA-04 dominate chunk mass (Table~\ref{tab:ingest-docs}; Figures~\ref{fig:ingest-docs}--\ref{fig:chunks-per-source}), which affects ranking diversity unless Ask filters or the per-document chunk cap intervene.
+Jurisdiction mix likewise concentrates chunks in United States / California despite Canada's higher document count (Table~\ref{tab:docs-jurisdiction}).
 
 \subsection{Baseline comparisons}
 We report the comparisons that exist as artefacts and state honest limits where a baseline was not scored.

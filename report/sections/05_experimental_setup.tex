@@ -8,9 +8,15 @@ Secrets are supplied through environment configuration / the Render dashboard an
 The TimelyRAG catalogue schema used by this stack is specified in Section~\ref{sec:db-structure}.
 
 \subsection{Corpus construction}
-The Week-1 starter spreadsheet lists 49 candidate publishers and states that teams should not ingest everything.
-Live Azure holds 20 Sources rows (all Rank~0/1 on that sheet).
-Reconciliation of sheet status versus live rows is summarised in Table~\ref{tab:source-status}.
+\label{sec:corpus}
+Corpus statistics below come from a read-only probe of Azure SQL \texttt{v2g-knowledge} on 15~December~2026, reconciled against the Week-1 starter spreadsheet (49 candidate publishers).
+The starter list states that teams should not ingest everything; the live MVP registers 20 Sources (all Rank~0/1 on that sheet).
+
+\paragraph{Starter-list reconciliation.}
+Table~\ref{tab:source-status} summarises sheet status versus live registration.
+Sixteen publishers have documents via feed and/or crawl (some hybrid with manual PDF).
+Four registered sources have zero documents (BC-01, BC-02, BC-07, STD-01) because of deactivated crawls, HTTP~403 manual URLs, login/procurement walls, or licence policy.
+Twenty-nine sheet organisations were never registered.
 
 \begin{table}[H]
 \centering
@@ -19,10 +25,28 @@ Reconciliation of sheet status versus live rows is summarised in Table~\ref{tab:
 \input{tables/source_status_summary}
 \end{table}
 
-Sixteen publishers have documents via feed and/or crawl (some hybrid with manual PDF).
-Four registered sources have zero documents (BC-01, BC-02, BC-07, STD-01) because of deactivated crawls, HTTP~403 manual URLs, login/procurement walls, or licence policy.
-Twenty-nine sheet organisations were never registered.
-Table~\ref{tab:endpoint-methods} summarises live SourceEndpoints by ingestion method and content type.
+\paragraph{Catalogue spine size.}
+Table~\ref{tab:core-counts} and Figure~\ref{fig:table-counts} report core TimelyRAG table sizes on the same probe.
+Documents and the current-document view both report 417 rows; every chunk has a matching embedding (3185 each).
+
+\begin{table}[H]
+\centering
+\caption{Live Azure SQL core table counts.}
+\label{tab:core-counts}
+\input{tables/table_counts}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{table_counts.pdf}
+\caption{Core table counts (same probe as Table~\ref{tab:core-counts}).}
+\label{fig:table-counts}
+\end{figure}
+
+\paragraph{Endpoints and ingestion channels.}
+Live Azure holds 39 SourceEndpoints.
+Table~\ref{tab:endpoint-methods} and Figure~\ref{fig:endpoint-methods} break them down by ingestion method and content type (active versus inactive).
+Crawl/HTML is the largest endpoint class; feed/JSON is a single active endpoint that nonetheless contributes many documents (below).
 
 \begin{table}[H]
 \centering
@@ -30,6 +54,67 @@ Table~\ref{tab:endpoint-methods} summarises live SourceEndpoints by ingestion me
 \label{tab:endpoint-methods}
 \input{tables/endpoint_methods}
 \end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{endpoint_methods.pdf}
+\caption{Active and inactive SourceEndpoints by method and content type.}
+\label{fig:endpoint-methods}
+\end{figure}
+
+Documents and chunks by owning endpoint method appear in Table~\ref{tab:ingest-docs} and Figure~\ref{fig:ingest-docs}.
+Feed/JSON dominates document count (224 of 417); manual PDF dominates chunk mass (2043 of 3185).
+
+\begin{table}[H]
+\centering
+\caption{Documents and chunks by owning endpoint ingestion method.}
+\label{tab:ingest-docs}
+\input{tables/docs_by_ingestion_method}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{docs_by_ingestion_method.pdf}
+\caption{Documents and chunks by ingestion method and content type.}
+\label{fig:ingest-docs}
+\end{figure}
+
+\paragraph{Jurisdiction mix.}
+Table~\ref{tab:docs-jurisdiction} and Figure~\ref{fig:docs-jurisdiction} show documents and chunks by jurisdiction code.
+Canada leads document count (261); United States / California leads chunk mass (2462), driven by CA-04 manual PDFs.
+
+\begin{table}[H]
+\centering
+\caption{Documents and chunks by jurisdiction.}
+\label{tab:docs-jurisdiction}
+\input{tables/docs_by_jurisdiction}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{docs_by_jurisdiction.pdf}
+\caption{Documents and chunks by jurisdiction code.}
+\label{fig:docs-jurisdiction}
+\end{figure}
+
+\paragraph{Publisher concentration.}
+Figures~\ref{fig:docs-per-source} and~\ref{fig:chunks-per-source} show per-source document and chunk counts for all 20 registered publishers.
+CAN-01 leads document volume via feed/JSON; CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publisher's PDF editions unless filters or per-document caps intervene.
+BC-01, BC-02, BC-07, and STD-01 remain at zero documents on this probe.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{docs_per_source.pdf}
+\caption{Documents per source code (live Azure).}
+\label{fig:docs-per-source}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{chunks_per_source.pdf}
+\caption{Chunks per source code. CA-04 dominates.}
+\label{fig:chunks-per-source}
+\end{figure}
 
 \subsection{Evaluation harness}
 The evaluation package reuses production search, rerank, and optional answer rather than a second pipeline.
