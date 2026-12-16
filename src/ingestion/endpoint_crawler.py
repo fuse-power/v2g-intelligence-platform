@@ -7,26 +7,34 @@ import io
 import json
 import os
 import re
+import sys
 import time
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse, urlunparse
 
+from dotenv import load_dotenv
+
+if __package__:
+    from ..database.connection import add_local_db_argument, get_database_connection
+else:  # run as a script: python src/ingestion/endpoint_crawler.py
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    from src.database.connection import add_local_db_argument, get_database_connection
+
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Student Research Project; contact: sandeeprandhawa843@gmail.com)"
 }
 
-ENDPOINTS_CSV = r"C:\Users\sande\OneDrive\Desktop\v2g-intelligence-platform\endpoints.csv"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "output")
 OUTPUT_MD = os.path.join(OUTPUT_DIR, "endpoint_crawl.md")
 OUTPUT_JSON = os.path.join(OUTPUT_DIR, "endpoint_crawl.json")
-ROW_LIMIT = 5
 CRAWL_DELAY = 1
 TIMEOUT = 30
 
 DOCUMENT_FIELDS = [
     "DocCode", "EndpointId", "CanonicalUrl", "Title", "Publisher", "DocumentType", "Language",
-    "IsTimeSensitive", "PublishedAt", "ValidFrom", "ValidTo", "ContentHash", "ETag", "LastModified",
+    "IsTimeSensitive", "PublishedAt", "ValidFrom", "ValidTo", "ContentHash", "Etag", "LastModifiedHttp",
     "RetrievedAt", "CreatedAt", "UpdatedAt", "Version", "SupersedesVersion", "Status",
     "BlobStoragePath", "ClassificationConfidence", "Notes",
 ]
@@ -945,15 +953,15 @@ def crawl_page(url, endpoint, section=None):
         "CanonicalUrl": canonical_url,
         "Title": title,
         "Publisher": endpoint["Organization"],
-        "DocumentType": "unknown",
+        "DocumentType": None,  # filled in later by the classification step
         "Language": "en",
         "IsTimeSensitive": is_time_sensitive(raw_text),
         "PublishedAt": published_at,
         "ValidFrom": valid_from,
         "ValidTo": valid_to,
         "ContentHash": hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
-        "ETag": resp.headers.get("ETag"),
-        "LastModified": resp.headers.get("Last-Modified"),
+        "Etag": resp.headers.get("ETag"),
+        "LastModifiedHttp": resp.headers.get("Last-Modified"),
         "RetrievedAt": retrieved_at,
         "CreatedAt": now,
         "UpdatedAt": now,
@@ -1010,14 +1018,21 @@ def crawl_endpoint(endpoint):
     return docs, status
 
 
-def read_endpoints(path=None, limit=None, start=0):
-    """CSV rows start .. start+limit-1 (0-based, header excluded)."""
-    path, limit = path or ENDPOINTS_CSV, limit or ROW_LIMIT
-    with open(path, encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))[start:start + limit]
-    for row in rows:
-        row["EndpointId"] = int(row["EndpointId"]) if row["EndpointId"].strip().isdigit() else row["EndpointId"]
-    return rows
+def read_endpoints(limit=None, start=0, local=False):
+    """Active HTML crawl endpoints from dbo.SourceEndpoints, ordered by EndpointId. start/limit are for
+    testing (rows start .. start+limit-1, 0-based); without limit every matching endpoint is returned."""
+    load_dotenv(os.path.join(ROOT, ".env"))
+    conn = get_database_connection(local=local)
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT e.EndpointId, e.Url, s.Organization "
+                    "FROM dbo.SourceEndpoints e JOIN dbo.Sources s ON s.SourceId = e.SourceId "
+                    "WHERE e.IngestionMethod = 'crawl' AND e.ContentType = 'html' AND e.IsActive = 1 "
+                    "ORDER BY e.EndpointId")
+        rows = [{"EndpointId": r[0], "Url": r[1], "Organization": r[2]} for r in cur.fetchall()]
+    finally:
+        conn.close()
+    return rows[start:start + limit] if limit else rows[start:]
 
 
 # ---------------------------------------------------------------------------
@@ -1108,9 +1123,11 @@ def write_markdown(data, md_path):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Crawl endpoints from the endpoints CSV.")
-    parser.add_argument("--start", type=int, default=0, help="first CSV row to crawl (0-based, header excluded)")
-    parser.add_argument("--limit", type=int, default=ROW_LIMIT, help="number of CSV rows to crawl")
+    parser = argparse.ArgumentParser(description="Crawl the active HTML crawl endpoints in dbo.SourceEndpoints.")
+    parser.add_argument("--start", type=int, default=0, help="first endpoint to crawl (0-based; for testing)")
+    parser.add_argument("--limit", type=int, default=None,
+                        help="number of endpoints to crawl (default: all; for testing)")
+    add_local_db_argument(parser)
     parser.add_argument("--keep-existing", action="store_true",
                         help="append only: leave documents and endpoints already in the output unchanged")
     parser.add_argument("--recheck-published", action="store_true",
@@ -1126,7 +1143,7 @@ def main(argv=None):
 
     documents, endpoints = [], []
     found = set()
-    for endpoint in read_endpoints(limit=args.limit, start=args.start):
+    for endpoint in read_endpoints(limit=args.limit, start=args.start, local=args.local_db):
         docs, status = crawl_endpoint(endpoint)
         # A page linked from several endpoints stays under the first one (CSV order) that found it.
         for doc in docs:

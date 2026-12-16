@@ -2,13 +2,17 @@
 
 - Documents: new CanonicalUrls only, inserted in one batch; documents whose CanonicalUrl is already in
   the table (or repeated in the file) are skipped.
-- DocumentVersions: one row per new DocumentId, filled from the document's fields of the same name.
+- DocumentVersions: one row (Version 1) per new DocumentId, filled from the document's fields of the same name.
+- Existing CanonicalUrl: the crawled ContentHash is compared with the hash of the document's latest
+  DocumentVersions row. Same hash: skipped. Different hash: a new DocumentVersions row is inserted with the
+  next Version and SupersedesVersion = the previous latest Version; the previous version gets Status
+  'superseded' and ValidTo = the new version's ValidFrom; the Documents row is left as it is.
 - SourceEndpoints: only LastFetchedAt, LastFetchIsSuccessful and LastFetchError are updated, by EndpointId.
 
 Column types, lengths and nullability are read from the database and every value is checked against
 them before anything is written; the tables' CHECK constraints are then evaluated by the server on the
-rows to be written. DocumentType is set to DOCUMENT_TYPE for every document. Any problem aborts the run with nothing written. One connection, one
-transaction.
+rows to be written. A missing PublishedAt or DocumentType stays NULL. Any problem aborts the run with
+nothing written. One connection, one transaction.
 
     python src/ingestion/insert_crawl.py [--dry-run] [--json PATH]
 """
@@ -29,9 +33,6 @@ from ..database.connection import add_local_db_argument, get_database_connection
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 INPUT_JSON = os.path.join(ROOT, "output", "endpoint_crawl.json")
 ENDPOINT_UPDATE_FIELDS = ["LastFetchedAt", "LastFetchIsSuccessful", "LastFetchError"]
-PUBLISHED_AT_PLACEHOLDER_NOTE = "PublishedAt unknown; RetrievedAt used as placeholder."
-# For now every document is an article; CK_Documents_DocumentType has no value for unclassified pages.
-DOCUMENT_TYPE = "article"
 
 INT_RANGES = {"tinyint": (0, 255), "smallint": (-2**15, 2**15 - 1), "int": (-2**31, 2**31 - 1),
               "bigint": (-2**63, 2**63 - 1), "bit": (0, 1)}
@@ -71,7 +72,7 @@ def load_schema(cur, table):
                COLUMNPROPERTY(OBJECT_ID(QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)), c.COLUMN_NAME, 'IsIdentity'),
                COLUMNPROPERTY(OBJECT_ID(QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)), c.COLUMN_NAME, 'IsComputed')
         FROM INFORMATION_SCHEMA.COLUMNS c
-        WHERE c.TABLE_NAME = ? ORDER BY c.ORDINAL_POSITION""", table)
+        WHERE c.TABLE_NAME = ? AND c.TABLE_SCHEMA = SCHEMA_NAME() ORDER BY c.ORDINAL_POSITION""", table)
     columns = {r[0]: Column(r[0], r[1], r[2], r[3], r[4], r[5] == "YES", r[6], bool(r[7] or r[8]))
                for r in cur.fetchall()}
     if not columns:
@@ -195,10 +196,15 @@ def openjson_with(columns, names):
     return ", ".join(f"{quote(n)} {columns[n].sql_type()} '$.\"{n}\"'" for n in names)
 
 
-def existing_urls(cur, urls):
-    cur.execute("SELECT d.CanonicalUrl FROM Documents d JOIN OPENJSON(?) j ON d.CanonicalUrl = j.[value]",
-                json.dumps(urls))
-    return {r[0].lower() for r in cur.fetchall()}
+def existing_documents(cur, urls):
+    """{lowercase CanonicalUrl: (DocumentId, latest Version, its ContentHash)} for urls already in Documents.
+    A document with no DocumentVersions row has (DocumentId, None, None)."""
+    cur.execute("""
+        SELECT d.CanonicalUrl, d.DocumentId, v.Version, v.ContentHash
+        FROM Documents d JOIN OPENJSON(?) j ON d.CanonicalUrl = j.[value]
+        OUTER APPLY (SELECT TOP 1 Version, ContentHash FROM DocumentVersions
+                     WHERE DocumentId = d.DocumentId ORDER BY Version DESC) v""", json.dumps(urls))
+    return {r[0].lower(): (r[1], r[2], r[3]) for r in cur.fetchall()}
 
 
 def insert_documents(cur, columns, rows, names):
@@ -222,6 +228,19 @@ def insert_versions(cur, columns, rows, names):
                 f"SELECT {cols} FROM OPENJSON(?) WITH ({openjson_with(columns, names)})",
                 json.dumps(rows, ensure_ascii=False, default=str))
     return cur.rowcount
+
+
+def supersede_version(cur, doc_id, version, valid_from):
+    """Mark the previous version superseded and end its validity when the new version starts. When the new
+    version has no ValidFrom, the previous ValidTo is left as it is. (Status 'superseded' is allowed by
+    CK_DocumentVersions_Status.)"""
+    if version is None:  # the document had no version row before
+        return
+    cur.execute("UPDATE DocumentVersions SET Status = N'superseded', ValidTo = COALESCE(?, ValidTo) "
+                "WHERE DocumentId = ? AND Version = ?", valid_from, doc_id, version)
+    if cur.rowcount != 1:
+        raise RuntimeError(f"Expected to supersede one version of document {doc_id} (version {version}), "
+                           f"updated {cur.rowcount}")
 
 
 def constraint_violations(cur, table, derived_sql, payload, label_of):
@@ -292,34 +311,39 @@ def plan(cur, data):
         return None, problems
 
     documents = data.get("documents", [])
-    found = existing_urls(cur, [d.get("CanonicalUrl") for d in documents if d.get("CanonicalUrl")])
+    found = existing_documents(cur, [d.get("CanonicalUrl") for d in documents if d.get("CanonicalUrl")])
     cur.execute("SELECT EndpointId FROM SourceEndpoints")
     known_endpoints = {r[0] for r in cur.fetchall()}
 
     new_docs, labels, skipped_existing, skipped_repeat, seen = [], [], [], [], set()
+    new_versions, version_labels = [], []  # new DocumentVersions rows of documents already in Documents
     for i, doc in enumerate(documents):
-        doc = {**doc, "DocumentType": DOCUMENT_TYPE}
         url = doc.get("CanonicalUrl")
         label = f"document {i} ({url or doc.get('DocCode')})"
         if not url:
             problems.append(f"{label}: no CanonicalUrl")
             continue
-        if url.lower() in found:
-            skipped_existing.append(url)
-            continue
         if url.lower() in seen:  # repeated in the file (Documents collation is usually case-insensitive)
             skipped_repeat.append(url)
             continue
         seen.add(url.lower())
+        if url.lower() in found:
+            doc_id, latest, latest_hash = found[url.lower()]
+            if latest is not None and doc.get("ContentHash") == latest_hash:
+                skipped_existing.append(url)  # unchanged since the latest stored version
+                continue
+            version = {**doc, "Version": (latest or 0) + 1, "SupersedesVersion": latest}
+            ver_row, ver_problems = check_row(ver_cols, insertable(ver_cols, version), f"{label} new version",
+                                              provided={"DocumentId"})
+            ver_row.pop("DocumentId", None)
+            problems += ver_problems
+            new_versions.append((doc_id, ver_row, latest))
+            version_labels.append(f"{label} new version")
+            continue
         if doc.get("EndpointId") not in known_endpoints:
             problems.append(f"{label}: EndpointId {doc.get('EndpointId')!r} is not in SourceEndpoints")
         doc_row, doc_problems = check_row(doc_cols, insertable(doc_cols, doc), label)
-        version = dict(doc)
-        if version.get("PublishedAt") is None:
-            # Only the version row gets the placeholder; the document's own PublishedAt stays NULL.
-            version["PublishedAt"] = version.get("RetrievedAt")
-            version["Notes"] = PUBLISHED_AT_PLACEHOLDER_NOTE
-        ver_row, ver_problems = check_row(ver_cols, insertable(ver_cols, version), f"{label} version",
+        ver_row, ver_problems = check_row(ver_cols, insertable(ver_cols, doc), f"{label} version",
                                           provided={"DocumentId"})
         ver_row.pop("DocumentId", None)
         problems += doc_problems + ver_problems
@@ -342,11 +366,12 @@ def plan(cur, data):
     # CHECK constraints are evaluated by the server, so only once every value converts to its column type.
     if not problems:
         problems += insert_violations(cur, "Documents", doc_cols, [d for _, d, _ in new_docs], labels)
-        problems += insert_violations(cur, "DocumentVersions", ver_cols, [v for _, _, v in new_docs],
-                                      [f"{label} version" for label in labels])
+        problems += insert_violations(cur, "DocumentVersions", ver_cols,
+                                      [v for _, _, v in new_docs] + [v for _, v, _ in new_versions],
+                                      [f"{label} version" for label in labels] + version_labels)
         problems += update_violations(cur, ep_cols, endpoint_rows)
 
-    return {"doc_cols": doc_cols, "ver_cols": ver_cols, "new_docs": new_docs,
+    return {"doc_cols": doc_cols, "ver_cols": ver_cols, "new_docs": new_docs, "new_versions": new_versions,
             "skipped_existing": skipped_existing, "skipped_repeat": skipped_repeat,
             "endpoints": endpoint_rows,
             "endpoints_missing": [r["EndpointId"] for r in endpoint_rows if r["EndpointId"] not in known_endpoints]
@@ -366,7 +391,10 @@ def write(cur, p):
         raise RuntimeError(f"Inserted {len(ids)} documents but expected {len(doc_rows)}")
     lowered = {url.lower(): doc_id for url, doc_id in ids.items()}
     ver_rows = [{"DocumentId": lowered[url.lower()], **ver_row} for url, _, ver_row in p["new_docs"]]
+    ver_rows += [{"DocumentId": doc_id, **ver_row} for doc_id, ver_row, _ in p["new_versions"]]
     versions = insert_versions(cur, p["ver_cols"], ver_rows, column_names(ver_rows, p["ver_cols"])) if ver_rows else 0
+    for doc_id, ver_row, previous in p["new_versions"]:
+        supersede_version(cur, doc_id, previous, ver_row.get("ValidFrom"))
     return len(ids), versions, update_endpoints(cur, p["endpoints"])
 
 
@@ -397,7 +425,7 @@ def main(argv=None):
 
         skipped = len(p["skipped_existing"]) + len(p["skipped_repeat"])
         for url in p["skipped_existing"]:
-            print(f"  [skip] already in Documents: {url}")
+            print(f"  [skip] already in Documents, content unchanged: {url}")
         for url in p["skipped_repeat"]:
             print(f"  [skip] repeated in {os.path.basename(args.json)}: {url}")
         for endpoint_id in p["endpoints_missing"]:
@@ -406,14 +434,16 @@ def main(argv=None):
         if args.dry_run:
             conn.rollback()
             print(f"Dry run, nothing written. Would insert {len(p['new_docs'])} Documents and "
-                  f"{len(p['new_docs'])} DocumentVersions, skip {skipped} documents, update "
+                  f"{len(p['new_docs'])} DocumentVersions for them, create {len(p['new_versions'])} new "
+                  f"versions of existing documents, skip {skipped} documents, update "
                   f"{len(p['endpoints']) - len(p['endpoints_missing'])} SourceEndpoints.")
             return 0
 
         documents, versions, updated = write(cur, p)
         conn.commit()
-        print(f"Inserted {documents} Documents and {versions} DocumentVersions, skipped {skipped} documents, "
-              f"updated {updated} SourceEndpoints.")
+        print(f"Inserted {documents} Documents and {versions} DocumentVersions "
+              f"({len(p['new_versions'])} of them new versions of existing documents), skipped {skipped} "
+              f"documents, updated {updated} SourceEndpoints.")
         return 0
     except Exception:
         if conn is not None:
