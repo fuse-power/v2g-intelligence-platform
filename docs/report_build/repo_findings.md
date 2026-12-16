@@ -208,7 +208,7 @@ Grounded in code comments, archive docs, branches, and deploy notes — not spec
 | Category string mismatch | `retrieval.CATEGORIES` vs `labels.json` enums | Filter bugs / silent misses |
 | Ingest schedule undocumented | No cron/Function found this pass | Corpus freshness unknown |
 | Python version skew | Devcontainer 3.11 vs Docker / `.python-version` 3.12 (`HANDOVER.md`) | Env surprise |
-| Partner requirements email | Not located | `[NEED: Sarvin requirements email]` |
+| Partner requirements email | Saved `docs/report_build/sarvin-handover-requirements.md` | **CLEARED** |
 | Exact 11-item brief text | Not located in store/repo | `[NEED: partner final report brief]` |
 | HARD / Fuse template eval rows | Plan checklist + EVAL-006…020 empty | `[NEED: HARD-001…015 / EVAL-006+ scored baseline]` |
 
@@ -222,7 +222,7 @@ Grounded in code comments, archive docs, branches, and deploy notes — not spec
 | --- | --- |
 | Week-1 spreadsheet | Found (repo + store + Desktop); copied to `docs/report_build/` |
 | Azure SQL read-only | Connected; CSVs/figures produced |
-| Sarvin / TimelyRAG requirements email | **Not found** → `[NEED: Sarvin requirements email]` |
+| Sarvin / TimelyRAG requirements email | **CLEARED** — `docs/report_build/sarvin-handover-requirements.md` |
 | Eval outputs | Store markdown + local `data/evaluation-results/*` used |
 | Abandoned approaches | Git remotes + archive docs + handover notes |
 

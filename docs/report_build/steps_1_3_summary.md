@@ -57,10 +57,10 @@ Requires local `.env` `DATABASE_CONNECTION_STRING` (never commit). Script rebuil
 
 ## Every `[NEED: …]` gap (explicit gate list)
 
-Copy-paste checklist for Frank/Sarvin (**8** items). From `repo_findings.md`, input hunt, plus follow-up from exploration passes.
+Copy-paste checklist for Frank/Sarvin (**7 open** + 1 cleared). From `repo_findings.md`, input hunt, exploration follow-up, and Sarvin email.
 
 1. **`[NEED: partner final report brief]`** — Exact text of the 11 investigation items was not in the Project store, repo, or Desktop Capstone folders. Findings used the assigned span “architecture through maintainer gaps” as 11 sections; confirm wording matches Sarvin’s brief.
-2. **`[NEED: Sarvin requirements email]`** — Searched repo, Project store, Desktop Capstone, Downloads (name patterns Sarvin / TimelyRAG / partner requirements). No email/msg body found.
+2. **`[NEED: Sarvin requirements email]` — CLEARED** — Full text at `docs/report_build/sarvin-handover-requirements.md` (Library: `/cursor/stores/bc-3a4704b6-6834-4d68-b832-27f1da5676d3/docs/report_build/sarvin-handover-requirements.md`). Checklist mapping in that file.
 3. **`[NEED: production ingest schedule / Azure Function or cron owner]`** — CLI ingest exists; no committed scheduler found this pass.
 4. **`[NEED: re-run deadline probe on current MAX_PER_DOC=2]`** — Nov-19 diagnosis assumed single best-per-doc; code now allows 2 chunks/doc.
 5. **`[NEED: single mapping table / which field Ask filters on in production (DocumentType vs Tags)]`** — Retrieval display categories vs Isaac `labels.json` enums diverge.
@@ -70,6 +70,7 @@ Copy-paste checklist for Frank/Sarvin (**8** items). From `repo_findings.md`, in
 
 ### Cleared / not blocking (for awareness)
 
+- **`[NEED: Sarvin requirements email]`** — CLEARED 2026-12-15; see `sarvin-handover-requirements.md`.
 - Azure SQL access: **worked** after ODBC string rebuild (not a NEED).
 - Week-1 spreadsheet: **found** and copied into `docs/report_build/`.
 - Orphan source causes: grounded in prior probe + reconfirmed 0 docs (not NEED unless Sarvin wants different exclusion labels).
