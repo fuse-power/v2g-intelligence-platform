@@ -1,0 +1,30 @@
+\section{Evaluation}
+\label{sec:evaluation}
+
+\subsection{Method}
+The package \texttt{src/evaluation/} reuses production \texttt{search}, \texttt{rerank}, and optional \texttt{answer} rather than a second pipeline (\texttt{src/evaluation/README.md}).
+Datasets are generated from Azure \texttt{RawText} with per-question verification flags; the file-level dataset historically remains \texttt{pending\_review}.
+Metrics include Hit rate@5, Recall@5, Precision@1/@5, and nDCG@5 (version-aware when expected versions exist).
+
+\subsection{Anahid slice (Q001--Q020)}
+Twenty questions spanning \texttt{rss}, \texttt{manual\_pdf}, \texttt{crawl\_html}, and \texttt{crawl\_pdf} carry per-question \texttt{verified: true} in \texttt{generated\_questions.json} (store note \texttt{docs/anahid-eval-q1-20.md}).
+No separate formal aggregate Hit/nDCG artefact for that slice was found beside the verification note.
+
+\subsection{Frank slice (Q021--Q040)}
+A retrieval-only run on 3~December~2026 (\texttt{--skip-answers}, commit \texttt{bc22deb}) produced Table~\ref{tab:eval-frank}.
+Answer, citation, and RAGAS fields are null in that artefact.
+\textcolor{red}{[NEED: latest full answer-eval artifact on current dev]}
+
+\begin{table}[H]
+\centering
+\caption{Frank formal retrieval metrics Q021--Q040 (2026-12-03, answers skipped).}
+\label{tab:eval-frank}
+\input{tables/eval_frank_q21_40}
+\end{table}
+
+Misses (hit$=0$): rss Q022, Q029; manual\_pdf Q032, Q039 (16/20 hits).
+
+\subsection{Follow-up and temporal stress}
+Follow-up evaluation code and \texttt{followup\_questions.json} landed on \texttt{dev} (PR~\#36).
+No \texttt{followup\_evaluation\_results\_*} output files were present under \texttt{data/} at report build time.
+The NorthX deadline case remains the clearest temporal failure mode documented for partners (Section~\ref{sec:didnt-work}).

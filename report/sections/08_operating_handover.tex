@@ -1,0 +1,29 @@
+\section{Operating and handover notes}
+\label{sec:ops}
+
+These items answer Sarvin's non-LaTeX asks and maintainer practicalities.
+
+\subsection{Code branch policy}
+Team preference (Project \texttt{preferences.md}): integrate on \texttt{dev}; do not treat \texttt{main} as the live integration branch until the project is complete.
+Sarvin asked for ``everything merged into the main branch'' with a README.
+\textcolor{red}{[NEED: main merge policy vs dev]}
+The repository \texttt{README.md} already documents local Streamlit, Render, RSS, and PDF blob flows.
+
+\subsection{Frontend deployment}
+Render Docker is configured (\texttt{render.yaml}, \texttt{docs/render.md}).
+\textcolor{red}{[NEED: live Streamlit URL]}
+If Fuse must host instead, flag that to Sarvin now (per her email).
+
+\subsection{Data visibility for Rob and Bryan}
+Azure Blob container \texttt{manual-documents} is wired for manual PDFs and Documents Admin ZIP download.
+\textcolor{red}{[NEED: OneDrive + Blob confirmation]}
+\textcolor{red}{[NEED: presentation date]}
+
+\subsection{Maintainer cautions}
+\begin{itemize}[leftmargin=*]
+  \item Secrets only in \texttt{.env} / Render dashboard; never commit.
+  \item ODBC connection strings may need rebuild (Driver braces / timeout)---see \texttt{docs/report\_build/compute\_stats.py}.
+  \item Schema docs drift: SSMS audit 22~Nov vs probe 15~Dec (AskInteraction 55$\rightarrow$194, Tags 113$\rightarrow$117, etc.).
+  \item Dashboard ``Sources'' KPI counts publishers with current docs (16), not registry size (20).
+  \item Chunk mass is concentrated in CA-04 manual PDFs---expect retrieval bias.
+\end{itemize}

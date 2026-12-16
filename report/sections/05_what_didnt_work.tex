@@ -1,0 +1,37 @@
+\section{What did not work}
+\label{sec:didnt-work}
+
+Sarvin explicitly asked for failures; the grounded list below is from code, deploy docs, git history, and live probes---not speculation.
+
+\begin{description}[style=nextline,leftmargin=*]
+  \item[Qdrant as primary vector store]
+  Midterm DDL and proposal planning assumed an external vector DB.
+  Live path stores \texttt{VECTOR(1536)} inside Azure SQL; Qdrant is superseded for production retrieval.
+
+  \item[Streamlit Community Cloud as primary host]
+  Documented ODBC Driver~18 gaps blocked reliable Azure SQL from Community Cloud.
+  Render Docker (\texttt{Dockerfile}, \texttt{render.yaml}) is the supported host path.
+
+  \item[SQLite mock as production TimelyRAG]
+  Local mock is midterm-shaped (snake\_case) with historically 0 chunks/embeddings for Ask.
+  Partners must use Azure \texttt{v2g-knowledge}.
+
+  \item[Ingest-everything starter list]
+  29 of 49 sheet sources were never registered; governance already forbade full ingest.
+
+  \item[BC Bid / ISO normative automation]
+  Robots, login walls, and licence policy blocked useful automated documents (Excluded rows).
+
+  \item[Deadline follow-up miss (19~Nov~2026)]
+  For NorthX ``when is the deadline?'', deadline chunks appeared in the top-50 but not the post-rerank top-5 under year-weighted recency, null \texttt{PublishedAt}, and per-document caps.
+  \textcolor{red}{[NEED: re-run deadline probe on current MAX\_PER\_DOC=2]}
+
+  \item[Stale feature branches]
+  \texttt{origin/frank/task-1-and-5} remains roughly 22 commits ahead of \texttt{dev}; PR~\#4 closed unmerged.
+  Legacy \texttt{src/ingestion/crawler.py} still hardcodes \texttt{v2g-v2.sqlite3}.
+  \textcolor{red}{[NEED: which remote branches are fully abandoned vs still reference-only]}
+
+  \item[HARD / template eval baseline]
+  Planned HARD-001\ldots015 variant scoring and EVAL-006\ldots020 template rows were not completed as scored artefacts in-repo.
+  \textcolor{red}{[NEED: HARD-001\ldots015 / EVAL-006+ scored baseline]}
+\end{description}

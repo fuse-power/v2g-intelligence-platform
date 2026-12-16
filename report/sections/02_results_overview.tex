@@ -1,0 +1,33 @@
+\section{Results overview}
+\label{sec:results}
+
+Table~\ref{tab:core-counts} summarises the live TimelyRAG spine after the 15~December~2026 probe.
+Documents and the current-document view both report 417 rows; every chunk has a matching embedding (3185).
+
+\begin{table}[H]
+\centering
+\caption{Live Azure SQL core table counts (\texttt{v2g-knowledge}, 2026-12-15).}
+\label{tab:core-counts}
+\input{tables/table_counts}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{table_counts.pdf}
+\caption{Core table counts (same probe as Table~\ref{tab:core-counts}).}
+\label{fig:table-counts}
+\end{figure}
+
+Headline product facts:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{20} registered publishers in \texttt{dbo.Sources}; \textbf{16} have at least one document (Dashboard KPI vs Sources page gap documented in store notes).
+  \item Ingestion mix: feed/json dominates document count (224); manual-pdf dominates chunk mass (2043 of 3185 chunks)---see Table~\ref{tab:ingest-docs} and Figure~\ref{fig:ingest}.
+  \item Formal retrieval eval on Frank's Q021--Q040 slice (2026-12-03, answers skipped): Hit rate@5 $=0.800$, nDCG@5 $=0.584$ (Table~\ref{tab:eval-frank}).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Documents and chunks by owning endpoint ingestion method.}
+\label{tab:ingest-docs}
+\input{tables/docs_by_ingestion_method}
+\end{table}
