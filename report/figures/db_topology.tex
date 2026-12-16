@@ -1,49 +1,52 @@
-% B&W endpoint-centric TimelyRAG topology (docs/schema/overview.md)
+% B&W endpoint-centric TimelyRAG topology (single-column, non-overlapping)
 \begin{tikzpicture}[
-  font=\footnotesize\sffamily,
-  box/.style={draw=black, thick, align=center, inner sep=2.6pt, fill=white, minimum height=0.72cm},
-  spine/.style={box, minimum width=1.55cm},
-  side/.style={box, minimum width=1.7cm},
-  ask/.style={box, densely dashed, minimum width=1.85cm},
-  arr/.style={-{Latex}, thick, black},
-  narr/.style={-{Latex}, thick, black, densely dashed},
-  note/.style={draw=none, fill=none, font=\scriptsize\sffamily, align=left, inner sep=1pt}
+  font=\scriptsize\sffamily,
+  >=Latex,
+  box/.style={
+    draw=black, thick, fill=white, align=center,
+    inner sep=3.2pt, minimum height=0.68cm, minimum width=2.55cm
+  },
+  askbox/.style={box, densely dashed, minimum width=2.35cm},
+  arr/.style={->, thick, black},
+  lab/.style={draw=none, fill=none, font=\scriptsize\sffamily, align=center}
 ]
-  % Lookups into Sources
-  \node[spine] (jur) {Jurisdictions};
-  \node[spine, right=0.35cm of jur] (scat) {SourceCategories};
-  \node[spine, below=0.55cm of $(jur)!0.5!(scat)$] (src) {Sources};
 
-  % Main spine
-  \node[spine, right=0.45cm of src] (ep) {SourceEndpoints};
-  \node[spine, right=0.45cm of ep] (doc) {Documents};
-  \node[spine, right=0.45cm of doc] (ver) {DocumentVersions};
-  \node[spine, right=0.45cm of ver] (chk) {Chunks};
-  \node[spine, right=0.45cm of chk] (emb) {Embeddings};
+  % Lookups
+  \node[box] (jur)  at (-1.55, 7.2) {Jurisdictions};
+  \node[box] (scat) at ( 1.55, 7.2) {SourceCategories};
 
-  \draw[arr] (jur) -- (src);
-  \draw[arr] (scat) -- (src);
+  % Spine (top to bottom)
+  \node[box] (src) at (0, 5.9) {Sources};
+  \node[box] (ep)  at (0, 4.7) {SourceEndpoints};
+  \node[box] (doc) at (0, 3.5) {Documents};
+  \node[box] (ver) at (0, 2.3) {DocumentVersions};
+  \node[box] (chk) at (0, 0.5) {Chunks};
+  \node[box] (emb) at (0,-0.7) {Embeddings};
+
+  \draw[arr] (jur.south) -- (src.north west);
+  \draw[arr] (scat.south) -- (src.north east);
   \draw[arr] (src) -- (ep);
-  \draw[arr] (ep) -- (doc) node[midway, above, note] {EndpointId};
+  \draw[arr] (ep) -- (doc);
   \draw[arr] (doc) -- (ver);
   \draw[arr] (ver) -- (chk);
   \draw[arr] (chk) -- (emb);
 
-  % Tags branch
-  \node[side, below=0.85cm of src] (sst) {SourceSuggestedTags};
-  \node[side, below=0.55cm of sst] (tags) {Tags};
-  \node[side, below=0.85cm of ver] (dvt) {DocumentVersionTags};
-  \draw[arr] (src) -- (sst);
+  % Tags under Sources (left)
+  \node[box] (sst)  at (-3.2, 5.9) {SourceSuggestedTags};
+  \node[box] (tags) at (-3.2, 4.7) {Tags};
+  \draw[arr] (src.west) -- (sst.east);
   \draw[arr] (sst) -- (tags);
-  \draw[arr] (ver) -- (dvt);
-  \draw[arr] (tags) -- (dvt);
 
-  % Change events on versions
-  \node[side, below=0.85cm of chk] (dce) {DocumentChangeEvents};
-  \draw[arr] (ver.south) |- (dce.west);
+  % Version side tables under DocumentVersions (left / right, separate)
+  \node[box] (dvt) at (-3.2, 2.3) {DocumentVersionTags};
+  \node[box] (dce) at ( 3.2, 2.3) {DocumentChangeEvents};
+  \draw[arr] (ver.west) -- (dvt.east);
+  \draw[arr] (ver.east) -- (dce.west);
+  \draw[arr] (tags.south) -- (dvt.north);
 
-  % Ask lane beside spine (no FKs)
-  \node[ask, below=1.95cm of ep] (ask) {AskInteraction};
-  \node[ask, right=0.4cm of ask] (qlog) {QuestionLog};
-  \node[note, left=0.15cm of ask, anchor=east] (asknote) {Ask log lane\\(no FKs into spine)};
+  % Ask lane (dashed), bottom, clear of other boxes
+  \node[askbox] (ask)  at (-1.55,-2.1) {AskInteraction};
+  \node[askbox] (qlog) at ( 1.55,-2.1) {QuestionLog};
+  \node[lab] at (0,-2.85) {Ask log lane (no foreign keys into spine)};
+
 \end{tikzpicture}

@@ -12,7 +12,7 @@ The Week-1 starter spreadsheet lists 49 candidate publishers and states that tea
 Live Azure holds 20 Sources rows (all Rank~0/1 on that sheet).
 Reconciliation of sheet status versus live rows is summarised in Table~\ref{tab:source-status}.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Starter-list status versus live Azure SQL (15~December~2026 probe).}
 \label{tab:source-status}
@@ -22,8 +22,9 @@ Reconciliation of sheet status versus live rows is summarised in Table~\ref{tab:
 Sixteen publishers have documents via feed and/or crawl (some hybrid with manual PDF).
 Four registered sources have zero documents (BC-01, BC-02, BC-07, STD-01) because of deactivated crawls, HTTP~403 manual URLs, login/procurement walls, or licence policy.
 Twenty-nine sheet organisations were never registered.
+Table~\ref{tab:endpoint-methods} summarises live SourceEndpoints by ingestion method and content type.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{SourceEndpoints by method and content type.}
 \label{tab:endpoint-methods}

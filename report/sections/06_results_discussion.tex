@@ -6,8 +6,9 @@ Headline metrics come from the team's Capstone evaluation run (values recorded i
 
 \paragraph{Overall retrieval.}
 Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$.
+Table~\ref{tab:eval-retrieval} breaks these scores down by ingestion method.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Retrieval performance by ingestion method (team evaluation).}
 \label{tab:eval-retrieval}
@@ -17,15 +18,16 @@ Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=
 \paragraph{Generation, citation, and temporal accuracy.}
 Answer Relevancy $=85.33\%$, Answer Correctness $=68.98\%$, Faithfulness $=92.50\%$;
 Citation validity $=93\%$, Response-source matching $=73.17\%$, Correct-version accuracy $=76.67\%$, Valid-for-requested-date accuracy $=76.67\%$.
+Tables~\ref{tab:eval-generation} and~\ref{tab:eval-citation} record the generation and citation/temporal panels.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Generation performance (team evaluation).}
 \label{tab:eval-generation}
 \input{tables/eval_generation}
 \end{table}
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Citation and temporal accuracy (team evaluation).}
 \label{tab:eval-citation}
@@ -35,44 +37,44 @@ Citation validity $=93\%$, Response-source matching $=73.17\%$, Correct-version 
 Question IDs, set size, run date, and commit SHA for this evaluation run were not recorded beside the published scores, so those provenance fields remain undocumented here.
 
 \subsection{Corpus results}
-Table~\ref{tab:core-counts} summarises the live TimelyRAG spine after the 15~December~2026 probe.
+Table~\ref{tab:core-counts} and Figure~\ref{fig:table-counts} summarise the live TimelyRAG spine after the 15~December~2026 probe.
 Documents and the current-document view both report 417 rows; every chunk has a matching embedding (3185).
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Live Azure SQL core table counts (\texttt{v2g-knowledge}, 2026-12-15).}
 \label{tab:core-counts}
 \input{tables/table_counts}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.85\linewidth]{table_counts.pdf}
 \caption{Core table counts (same probe as Table~\ref{tab:core-counts}).}
 \label{fig:table-counts}
 \end{figure}
 
-Feed/json dominates document count (224); manual-pdf dominates chunk mass (2043 of 3185 chunks). See Table~\ref{tab:ingest-docs}.
-CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publisher's PDF editions unless filters or per-document caps intervene.
+Feed/json dominates document count (224); manual-pdf dominates chunk mass (2043 of 3185 chunks), as shown in Table~\ref{tab:ingest-docs}.
+CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publisher's PDF editions unless filters or per-document caps intervene (Figures~\ref{fig:docs-per-source} and~\ref{fig:chunks-per-source}).
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Documents and chunks by owning endpoint ingestion method.}
 \label{tab:ingest-docs}
 \input{tables/docs_by_ingestion_method}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.9\linewidth]{docs_per_source.pdf}
-\caption{Documents per \texttt{SourceCode} (live Azure).}
+\caption{Documents per source code (live Azure).}
 \label{fig:docs-per-source}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.9\linewidth]{chunks_per_source.pdf}
-\caption{Chunks per \texttt{SourceCode}. CA-04 dominates.}
+\caption{Chunks per source code. CA-04 dominates.}
 \label{fig:chunks-per-source}
 \end{figure}
 
@@ -86,7 +88,7 @@ Discussion: hit presence is high for PDF and Feed, while ranking quality (nDCG) 
 
 \paragraph{Architecture baseline (abandoned vs live).}
 Midterm planning assumed an external Qdrant vector store and Streamlit Community Cloud hosting.
-The live path stores \texttt{VECTOR(1536)} in Azure SQL (with originals in Azure Blob) and hosts on Render Docker because Community Cloud lacked a reliable ODBC Driver~18 path.
+The live path stores 1536-dimensional vectors in Azure SQL (with originals in Azure Blob) and hosts on Render Docker because Community Cloud lacked a reliable ODBC Driver~18 path.
 That is an implementation baseline change, not a scored IR ablation.
 
 \paragraph{General LLM without RAG.}
@@ -96,6 +98,6 @@ No scored general-LLM-without-RAG baseline on the same evaluation question set w
 Planned HARD-001\ldots015 variant scoring and EVAL-006\ldots020 template rows were not completed as scored artefacts in-repo, so they are not reported as Capstone results.
 
 \subsection{Failure modes that affect interpretation}
-For a NorthX ``when is the deadline?'' follow-up (19~November~2026), deadline chunks appeared in the top-50 but not the post-rerank top-5 under year-weighted recency, null \texttt{PublishedAt}, and per-document caps.
-That diagnosis predated the current \texttt{MAX\_PER\_DOC}$=2$ constant; this report does not claim a fresh re-run under today's cap.
+For a NorthX ``when is the deadline?'' follow-up (19~November~2026), deadline chunks appeared in the top-50 but not the post-rerank top-5 under year-weighted recency, null publish dates, and per-document caps.
+That diagnosis predated the current per-document chunk cap of two; this report does not claim a fresh re-run under today's setting.
 Ask production filtering matches document type against the display category list in search, not the Tags or classification-JSON enums (Section~\ref{sec:method}), so category mismatch between those two surfaces remains an operator caution when interpreting filtered Ask results.
