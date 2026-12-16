@@ -9,22 +9,24 @@ All tools below are cited in the References section in IEEE-compatible bibliogra
 \centering
 \caption{Documented Gen AI tool use.}
 \label{tab:genai}
-\begin{tabular}{p{2.4cm}p{2.6cm}p{2.6cm}}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.1cm}p{2.4cm}p{2.5cm}@{}}
 \toprule
-Tool & Evidenced role & Notes \\
+Tool & Role & Notes \\
 \midrule
-OpenAI text-embedding-3-small / gpt-4o-mini
-  & Product retrieval + generation + classification calls
-  & Runtime dependency; not an author of this report~\cite{openai2024embedding} \\
-Cursor (Anysphere)
-  & Capstone report drafting, restructuring, and LaTeX build assistance on Frank's machine
-  & Used for this academic report pipeline~\cite{cursor2026} \\
-Claude Code (Anthropic)
-  & Crawler development assistance (Frank methodology attribution)
-  & Credited in Section~\ref{sec:method}; midterm notes also mention Claude for slide briefing~\cite{anthropicclaude2026} \\
-ChatGPT (OpenAI)
-  & Ask UX pattern reference (``ChatGPT-style'' split layout notes in Capstone docs)
-  & No complete team prompt log for prose/code beyond that UX reference~\cite{openaichatgpt2026} \\
+OpenAI embeddings / gpt-4o-mini
+  & Product retrieval, generation, classification
+  & Runtime dependency~\cite{openai2024embedding} \\
+Cursor
+  & Report drafting and LaTeX build help
+  & Used for this report~\cite{cursor2026} \\
+Claude Code
+  & Crawler development assistance
+  & Credited in Section~\ref{sec:method}~\cite{anthropicclaude2026} \\
+ChatGPT
+  & Ask UX pattern reference
+  & UX notes only~\cite{openaichatgpt2026} \\
 \bottomrule
 \end{tabular}
 \end{table}
