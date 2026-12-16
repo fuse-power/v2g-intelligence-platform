@@ -2,7 +2,7 @@
 \label{sec:results}
 
 \subsection{Evaluation results}
-Headline metrics come from the team's Capstone evaluation run (values recorded in Tables~\ref{tab:eval-retrieval}--\ref{tab:eval-citation}).
+Headline metrics come from the Capstone evaluation run (values recorded in Tables~\ref{tab:eval-retrieval}--\ref{tab:eval-citation}).
 
 \paragraph{Overall retrieval.}
 Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$.
@@ -22,14 +22,14 @@ Tables~\ref{tab:eval-generation} and~\ref{tab:eval-citation} record the generati
 
 \begin{table}[H]
 \centering
-\caption{Generation performance (team evaluation).}
+\caption{Generation performance (Capstone evaluation).}
 \label{tab:eval-generation}
 \input{tables/eval_generation}
 \end{table}
 
 \begin{table}[H]
 \centering
-\caption{Citation and temporal accuracy (team evaluation).}
+\caption{Citation and temporal accuracy (Capstone evaluation).}
 \label{tab:eval-citation}
 \input{tables/eval_citation_temporal}
 \end{table}
@@ -38,7 +38,7 @@ Question IDs, set size, run date, and commit SHA for this evaluation run were no
 
 \subsection{Corpus results}
 Section~\ref{sec:corpus} reports the construction tables and publisher charts from the 15~December~2026 probe.
-Here we emphasise interpretation: 417 documents and 3185 embedded chunks form a deliberately incomplete MVP relative to the 49-row starter list (Table~\ref{tab:source-status}).
+Interpretation: 417 documents and 3185 embedded chunks form a deliberately incomplete MVP relative to the 49-row starter list (Table~\ref{tab:source-status}).
 Feed/JSON dominates document count, while manual PDF and CA-04 dominate chunk mass (Table~\ref{tab:ingest-docs}; Figures~\ref{fig:docs-per-source} and~\ref{fig:chunks-per-source}), which affects ranking diversity unless Ask filters or the per-document chunk cap intervene.
 Jurisdiction mix likewise concentrates chunks in United States / California despite Canada's higher document count (Table~\ref{tab:docs-jurisdiction}).
 

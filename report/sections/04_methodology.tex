@@ -44,7 +44,8 @@ We did this so the system keeps history and can answer what was true at a given 
 Claude Code helped write the crawler~\cite{anthropicclaude2026}.
 
 \paragraph{PDF and manual upload.}
-PDF discovery and download (with optional OCR) write text into the same versioned spine.
+PDF discovery and download write text into the same versioned spine.
+An OCR path is available for scanned or image-heavy PDFs when plain-text extraction is insufficient.
 Binary PDFs are uploaded to Azure Blob and referenced from the document row so operators can open the original file from Documents or Ask.
 Manual uploads use the same document/version insert contract as automated PDF discovery.
 

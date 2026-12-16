@@ -100,8 +100,8 @@ Together, these views define the Capstone V2G corpus as a licence-constrained, e
 
 \subsection{Evaluation harness}
 The evaluation package reuses production search, rerank, and optional answer rather than a second pipeline.
-Datasets are generated from Azure raw text with per-question verification flags; the file-level dataset historically remains pending review.
-Reported evaluation metrics are Context Recall/Precision, Hit Rate@5, nDCG@5, plus generation Relevancy/Correctness/Faithfulness and citation/temporal accuracy; the harness also exposes Hit rate@5, Recall@5, Precision@1/@5, and nDCG@5.
-Follow-up evaluation code landed on the development branch; no follow-up result artefacts were present under project data at report build time.
+Dataset generation reads Azure raw text and builds questions by ingestion channel (feed, manual PDF, crawled HTML, crawled PDF), with per-question verification flags; the file-level dataset historically remains pending review.
+Reported evaluation metrics are Context Recall/Precision, Hit Rate@5, nDCG@5, plus generation Relevancy/Correctness/Faithfulness and citation/temporal accuracy; the harness also exposes Recall@5, Precision@1/@5, and optional RAGAS adapters.
+A separate follow-up evaluation runner and draft follow-up question set are present on the development branch; no follow-up result artefacts were present under project data at report build time.
 No committed production ingest schedule was found in the repository; ingestion remains CLI-driven for this Capstone.
 Planned HARD and template baseline rows, and a latest full answer+citation eval artefact on current development, were likewise not present as scored files, so those runs are out of scope for the numbers reported here.
