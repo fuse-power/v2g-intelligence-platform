@@ -3,7 +3,6 @@
 
 Members are listed in author-block order: Anahid Raisrohani, Sandeep Kaur, Frank Amankwah, Isaac Kwarteng-Addo.
 Roles below are factual module responsibilities grounded in repository ownership trails.
-Percentage effort shares and commit tallies are not assigned, because no jointly signed percentage table was available at build time.
 
 \subsection{Anahid Raisrohani}
 Discovery and ingest modules: RSS/XML and JSON feed readers, PDF discovery/download with optional OCR, Azure Blob storage for binaries, and provenance writes into the shared Azure catalogue.
@@ -12,11 +11,12 @@ Nullable publish dates and the SourceEndpoints design reflect PDF dating and mul
 
 \subsection{Sandeep Kaur}
 RAG stack: chunking, dense retrieval via Azure SQL vector distance, temporal rerank, and answer generation with numbered citations using text-embedding-3-small and gpt-4o-mini~\cite{openai2024embedding}.
+Ask-time question classification maps queries to display document-type categories and applies a retrieval category filter with fallback when filtered hits are sparse.
 Streamlit Ask calls this path when Azure credentials are present.
 
 \subsection{Frank Amankwah}
-TimelyRAG data-model contract (Sources through Endpoints, Documents, Versions, Chunks, and Embeddings; SQLite and SQL Server DDL; live ERD documentation) and the Streamlit multipage UI (Dashboard, Sources, Documents, Ask), including Azure/SQLite dual-backend wiring, Render Docker packaging, Ask interaction logging dual-write, and Capstone reporting artefacts including the corpus probe used in this report.
+Data model and catalogue contract for Sources through Embeddings (SQLite and SQL Server DDL; live ERD documentation).
+Streamlit multipage UI (Dashboard, Sources, Documents, Ask), Azure/SQLite dual-backend wiring, Render Docker packaging, Ask interaction logging, and Capstone reporting artefacts including the corpus probe.
 
 \subsection{Isaac Kwarteng-Addo}
-Multi-label classification: locked category/tag taxonomy, classification services, and UI label surfacing after key-rename work on the development branch.
-Supervisors required multi-label tags on the existing schema with a small adjudicated gold set before accuracy claims; no scored gold-set metrics for that set are published in this report.
+Multi-label document classification: locked category and tag taxonomy, classification services, and UI label surfacing on the development branch.
