@@ -11,12 +11,12 @@ The TimelyRAG catalogue schema used by this stack is specified in Section~\ref{s
 \label{sec:corpus}
 Corpus statistics below come from a read-only probe of Azure SQL \texttt{v2g-knowledge} on 15~December~2026, reconciled against the Week-1 starter spreadsheet (49 candidate publishers).
 The starter list states that teams should not ingest everything; the live MVP registers 20 Sources (all Rank~0/1 on that sheet).
+For a V2G environmental-scanning product, these counts matter because answer quality depends on which publishers, jurisdictions, and media types actually enter the versioned catalogue, not on the size of the wish-list alone.
 
 \paragraph{Starter-list reconciliation.}
-Table~\ref{tab:source-status} summarises sheet status versus live registration.
-Sixteen publishers have documents via feed and/or crawl (some hybrid with manual PDF).
-Four registered sources have zero documents (BC-01, BC-02, BC-07, STD-01) because of deactivated crawls, HTTP~403 manual URLs, login/procurement walls, or licence policy.
-Twenty-nine sheet organisations were never registered.
+Table~\ref{tab:source-status} compares Capstone sheet status with live registration.
+It shows a deliberate MVP: sixteen publishers contribute documents via feed and/or crawl (some hybrid with manual PDF), four registered sources still have zero documents, and twenty-nine sheet organisations were never registered.
+That split matters for V2G monitoring claims: excluded rows (BC Bid procurement walls, ISO licence limits, deactivated crawls) are policy or access decisions, not silent scrape failures, so partners can see which public funding and standards channels remain out of scope.
 
 \begin{table}[H]
 \centering
@@ -25,9 +25,11 @@ Twenty-nine sheet organisations were never registered.
 \input{tables/source_status_summary}
 \end{table}
 
+The four empty registered sources (BC-01, BC-02, BC-07, STD-01) stay visible in Sources with fetch telemetry, which keeps the catalogue honest about coverage gaps when analysts ask about BC Hydro programs, BCUC proceedings, BC Bid, or ISO text.
+
 \paragraph{Catalogue spine size.}
 Table~\ref{tab:core-counts} and Figure~\ref{fig:table-counts} report core TimelyRAG table sizes on the same probe.
-Documents and the current-document view both report 417 rows; every chunk has a matching embedding (3185 each).
+Matching Chunks and Embeddings counts (3185 each) confirm that every retrieval slice has a vector; DocumentVersions (424) slightly exceeding Documents (417) shows that some pages already carry more than one edition, which is the minimum condition for time-aware answers.
 
 \begin{table}[H]
 \centering
@@ -43,10 +45,13 @@ Documents and the current-document view both report 417 rows; every chunk has a 
 \label{fig:table-counts}
 \end{figure}
 
+AskInteraction and QuestionLog rows document that the live Ask path is exercised, but they are operational logs rather than gold labels, so they do not substitute for the evaluation tables in Section~\ref{sec:results}.
+
 \paragraph{Endpoints and ingestion channels.}
 Live Azure holds 39 SourceEndpoints.
 Table~\ref{tab:endpoint-methods} and Figure~\ref{fig:endpoint-methods} break them down by ingestion method and content type (active versus inactive).
-Crawl/HTML is the largest endpoint class; feed/JSON is a single active endpoint that nonetheless contributes many documents (below).
+Crawl/HTML is the largest endpoint class, which fits V2G publishers that expose program pages without feeds.
+A few inactive crawl endpoints remain registered so operators can see deactivated paths instead of deleting coverage history.
 
 \begin{table}[H]
 \centering
@@ -63,7 +68,8 @@ Crawl/HTML is the largest endpoint class; feed/JSON is a single active endpoint 
 \end{figure}
 
 Documents and chunks by owning endpoint method appear in Table~\ref{tab:ingest-docs} and Figure~\ref{fig:ingest-docs}.
-Feed/JSON dominates document count (224 of 417); manual PDF dominates chunk mass (2043 of 3185).
+Feed/JSON dominates document count (224 of 417), so many catalogue rows are short feed items; manual PDF dominates chunk mass (2043 of 3185), so dense retrieval disproportionately sees long PDF editions unless filters or per-document caps intervene.
+That imbalance is central for V2G Ask behaviour: funding notices and news-like feed items are numerous, while deep technical or council PDFs control token mass.
 
 \begin{table}[H]
 \centering
@@ -81,7 +87,8 @@ Feed/JSON dominates document count (224 of 417); manual PDF dominates chunk mass
 
 \paragraph{Jurisdiction mix.}
 Table~\ref{tab:docs-jurisdiction} and Figure~\ref{fig:docs-jurisdiction} show documents and chunks by jurisdiction code.
-Canada leads document count (261); United States / California leads chunk mass (2462), driven by CA-04 manual PDFs.
+Canada leads document count (261), reflecting federal and association feeds, while United States / California leads chunk mass (2462), driven by CA-04 manual PDFs.
+British Columbia and International rows remain smaller but non-zero, so BC-focused and standards questions have some support without matching California's passage volume.
 
 \begin{table}[H]
 \centering
@@ -97,10 +104,13 @@ Canada leads document count (261); United States / California leads chunk mass (
 \label{fig:docs-jurisdiction}
 \end{figure}
 
+For partner analysts, this means a California-heavy PDF spine can crowd top-$k$ results on cross-jurisdiction V2G questions unless Ask category or source filters are used.
+
 \paragraph{Publisher concentration.}
 Figures~\ref{fig:docs-per-source} and~\ref{fig:chunks-per-source} show per-source document and chunk counts for all 20 registered publishers.
-CAN-01 leads document volume via feed/JSON; CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publisher's PDF editions unless filters or per-document caps intervene.
+CAN-01 leads document volume via feed/JSON; CA-04 alone accounts for 2400 chunks.
 BC-01, BC-02, BC-07, and STD-01 remain at zero documents on this probe.
+Concentration matters because TimelyRAG ranking without a hard per-document cap would otherwise return many passages from one council PDF series, drowning smaller but relevant BC or standards publishers.
 
 \begin{figure}[H]
 \centering
@@ -115,6 +125,8 @@ BC-01, BC-02, BC-07, and STD-01 remain at zero documents on this probe.
 \caption{Chunks per source code. CA-04 dominates.}
 \label{fig:chunks-per-source}
 \end{figure}
+
+Together, these views define the Capstone V2G corpus as a licence-constrained, endpoint-centric MVP: broad enough for cited Ask demos, skewed toward feed documents and CA-04 PDF chunks, and explicit about empty or excluded publishers.
 
 \subsection{Evaluation harness}
 The evaluation package reuses production search, rerank, and optional answer rather than a second pipeline.
