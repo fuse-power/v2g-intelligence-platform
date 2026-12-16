@@ -12,13 +12,21 @@ Repo DDL baselines live under \texttt{src/database/schema/ddl-v3-timelyrag.sqlse
 \end{figure}
 
 \subsection{Topology and relationships}
-The spine is endpoint-centric:
+\label{sec:db-topology}
+The spine is endpoint-centric (Figure~\ref{fig:db-topology}):
 \texttt{Jurisdictions} and \texttt{SourceCategories} feed \texttt{Sources}; each publisher may have many \texttt{SourceEndpoints}; each \texttt{Documents} row requires an \texttt{EndpointId} (no live \texttt{Documents.SourceId} or \texttt{Documents.JurisdictionId} columns).
 Source and jurisdiction reach the UI through \texttt{SourceEndpoints}$\rightarrow$\texttt{Sources}, especially via the \texttt{VDocumentCurrent} view.
 Append-only \texttt{DocumentVersions} hang under documents; \texttt{Chunks} attach to a specific edition; \texttt{Embeddings} attach to chunks.
 \texttt{Tags} (with \texttt{LabelType} \texttt{topic} or \texttt{category}) connect through \texttt{SourceSuggestedTags} and \texttt{DocumentVersionTags}.
 \texttt{DocumentChangeEvents} audits create/update/withdraw/restore transitions.
 \texttt{AskInteraction} and \texttt{QuestionLog} sit beside the spine with no foreign keys into documents or chunks (\texttt{docs/schema/overview.md}).
+
+\begin{figure*}[!t]
+\centering
+\resizebox{\textwidth}{!}{\input{figures/db_topology}}
+\caption{Endpoint-centric TimelyRAG topology: publisher lookups feed \texttt{Sources}$\rightarrow$\texttt{SourceEndpoints}$\rightarrow$\texttt{Documents}$\rightarrow$\texttt{DocumentVersions}$\rightarrow$\texttt{Chunks}$\rightarrow$\texttt{Embeddings}; tags attach via \texttt{SourceSuggestedTags}/\texttt{DocumentVersionTags}; \texttt{DocumentChangeEvents} audits versions; Ask logs sit beside the spine without foreign keys.}
+\label{fig:db-topology}
+\end{figure*}
 
 \subsection{Lookups and publishers}
 \texttt{Jurisdictions} holds geography codes and display names.

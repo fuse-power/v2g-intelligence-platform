@@ -1,0 +1,49 @@
+% B&W endpoint-centric TimelyRAG topology (docs/schema/overview.md)
+\begin{tikzpicture}[
+  font=\footnotesize\sffamily,
+  box/.style={draw=black, thick, align=center, inner sep=2.6pt, fill=white, minimum height=0.72cm},
+  spine/.style={box, minimum width=1.55cm},
+  side/.style={box, minimum width=1.7cm},
+  ask/.style={box, densely dashed, minimum width=1.85cm},
+  arr/.style={-{Latex}, thick, black},
+  narr/.style={-{Latex}, thick, black, densely dashed},
+  note/.style={draw=none, fill=none, font=\scriptsize\sffamily, align=left, inner sep=1pt}
+]
+  % Lookups into Sources
+  \node[spine] (jur) {Jurisdictions};
+  \node[spine, right=0.35cm of jur] (scat) {SourceCategories};
+  \node[spine, below=0.55cm of $(jur)!0.5!(scat)$] (src) {Sources};
+
+  % Main spine
+  \node[spine, right=0.45cm of src] (ep) {SourceEndpoints};
+  \node[spine, right=0.45cm of ep] (doc) {Documents};
+  \node[spine, right=0.45cm of doc] (ver) {DocumentVersions};
+  \node[spine, right=0.45cm of ver] (chk) {Chunks};
+  \node[spine, right=0.45cm of chk] (emb) {Embeddings};
+
+  \draw[arr] (jur) -- (src);
+  \draw[arr] (scat) -- (src);
+  \draw[arr] (src) -- (ep);
+  \draw[arr] (ep) -- (doc) node[midway, above, note] {\texttt{EndpointId}};
+  \draw[arr] (doc) -- (ver);
+  \draw[arr] (ver) -- (chk);
+  \draw[arr] (chk) -- (emb);
+
+  % Tags branch
+  \node[side, below=0.85cm of src] (sst) {SourceSuggestedTags};
+  \node[side, below=0.55cm of sst] (tags) {Tags};
+  \node[side, below=0.85cm of ver] (dvt) {DocumentVersionTags};
+  \draw[arr] (src) -- (sst);
+  \draw[arr] (sst) -- (tags);
+  \draw[arr] (ver) -- (dvt);
+  \draw[arr] (tags) -- (dvt);
+
+  % Change events on versions
+  \node[side, below=0.85cm of chk] (dce) {DocumentChangeEvents};
+  \draw[arr] (ver.south) |- (dce.west);
+
+  % Ask lane beside spine (no FKs)
+  \node[ask, below=1.95cm of ep] (ask) {AskInteraction};
+  \node[ask, right=0.4cm of ask] (qlog) {QuestionLog};
+  \node[note, left=0.15cm of ask, anchor=east] (asknote) {Ask log lane\\(no FKs into spine)};
+\end{tikzpicture}
