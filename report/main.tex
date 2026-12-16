@@ -1,30 +1,30 @@
-% Capstone final report — V2G Intelligence Platform / TimelyRAG
-\documentclass[12pt,a4paper]{article}
+% Capstone final report — IEEE format (IEEEtran)
+% Capstone final: IEEE conference layout (two-column IEEEtran)
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
 
-\usepackage[margin=1in]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{longtable}
 \usepackage{tabularx}
-\usepackage{siunitx}
-\usepackage[hidelinks]{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage{xcolor}
-\usepackage{listings}
 \usepackage{enumitem}
-\usepackage{caption}
-\usepackage{float}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
-\usepackage[backend=biber,style=ieee,sorting=none]{biblatex}
-\addbibresource{references.bib}
+\usepackage[hidelinks]{hyperref}
 
 \graphicspath{{figures/}}
 
-\title{Integrating Environmental Scanning and Time-Aware Knowledge Retrieval\\
-for Strategic Insights in Vehicle-to-Grid (V2G)}
-\author{Anahid Raisrohani \and Sandeep Kaur \and Frank Amankwah \and Isaac Kwarteng-Addo\\
-Northeastern University Capstone \and Fuse Power Management}
-\date{December 2026}
+\title{Integrating Environmental Scanning and Time-Aware Knowledge Retrieval for Strategic Insights in Vehicle-to-Grid (V2G)}
+
+\author{
+\IEEEauthorblockN{Anahid Raisrohani, Sandeep Kaur, Frank Amankwah, and Isaac Kwarteng-Addo}
+\IEEEauthorblockA{Northeastern University Capstone\\
+Industry Partner: Fuse Power Management\\
+December 2026}
+}
 
 \begin{document}
 \maketitle
@@ -32,12 +32,13 @@ Northeastern University Capstone \and Fuse Power Management}
 \begin{abstract}
 This Capstone builds a Vehicle-to-Grid (V2G) intelligence platform that ingests approved public funding, tariff, and policy sources into Azure SQL, chunks and embeds document editions, and answers analyst questions with TimelyRAG-style temporal reranking and citations through a Streamlit interface.
 Corpus statistics are grounded in a read-only probe of Azure SQL database \texttt{v2g-knowledge} on 15~December~2026 (America/Vancouver).
-Headline evaluation results are taken from the Capstone poster image: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, with generation Faithfulness $=92.50\%$ and Citation validity $=93\%$.
+Headline evaluation results are taken from the Capstone poster: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, with generation Faithfulness $=92.50\%$ and Citation validity $=93\%$.
 Ungrounded items are marked \textcolor{red}{[NEED: \ldots]}.
 \end{abstract}
 
-\tableofcontents
-\newpage
+\begin{IEEEkeywords}
+Vehicle-to-grid, retrieval-augmented generation, TimelyRAG, environmental scanning, temporal retrieval, Azure SQL
+\end{IEEEkeywords}
 
 \input{sections/01_introduction}
 \input{sections/02_problem_statement}
@@ -50,5 +51,7 @@ Ungrounded items are marked \textcolor{red}{[NEED: \ldots]}.
 \input{sections/09_individual_contributions}
 \input{sections/10_genai_usage}
 
-\printbibliography[heading=bibintoc,title={References}]
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
 \end{document}

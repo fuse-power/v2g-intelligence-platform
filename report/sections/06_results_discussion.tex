@@ -7,7 +7,7 @@ Headline metrics are taken from the Capstone poster EVALUATION RESULTS panels (v
 \paragraph{Overall retrieval (poster).}
 Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$.
 
-\begin{table}[H]
+\begin{table}[t]
 \centering
 \caption{Poster retrieval performance by ingestion method.}
 \label{tab:eval-poster}
@@ -18,14 +18,14 @@ Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=
 Answer Relevancy $=85.33\%$, Answer Correctness $=68.98\%$, Faithfulness $=92.50\%$;
 Citation validity $=93\%$, Response-source matching $=73.17\%$, Correct-version accuracy $=76.67\%$, Valid-for-requested-date accuracy $=76.67\%$.
 
-\begin{table}[H]
+\begin{table}[t]
 \centering
 \caption{Poster generation performance.}
 \label{tab:eval-poster-gen}
 \input{tables/eval_poster_generation}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[t]
 \centering
 \caption{Poster citation and temporal accuracy.}
 \label{tab:eval-poster-citation}
@@ -39,14 +39,14 @@ Citation validity $=93\%$, Response-source matching $=73.17\%$, Correct-version 
 Table~\ref{tab:core-counts} summarises the live TimelyRAG spine after the 15~December~2026 probe.
 Documents and the current-document view both report 417 rows; every chunk has a matching embedding (3185).
 
-\begin{table}[H]
+\begin{table}[t]
 \centering
 \caption{Live Azure SQL core table counts (\texttt{v2g-knowledge}, 2026-12-15).}
 \label{tab:core-counts}
 \input{tables/table_counts}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[t]
 \centering
 \includegraphics[width=0.85\linewidth]{table_counts.pdf}
 \caption{Core table counts (same probe as Table~\ref{tab:core-counts}).}
@@ -56,21 +56,21 @@ Documents and the current-document view both report 417 rows; every chunk has a 
 Feed/json dominates document count (224); manual-pdf dominates chunk mass (2043 of 3185 chunks)---Table~\ref{tab:ingest-docs}.
 CA-04 alone accounts for 2400 chunks, so retrieval is biased toward that publisher's PDF editions unless filters or per-document caps intervene.
 
-\begin{table}[H]
+\begin{table}[t]
 \centering
 \caption{Documents and chunks by owning endpoint ingestion method.}
 \label{tab:ingest-docs}
 \input{tables/docs_by_ingestion_method}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[t]
 \centering
 \includegraphics[width=0.9\linewidth]{docs_per_source.pdf}
 \caption{Documents per \texttt{SourceCode} (live Azure).}
 \label{fig:docs-per-source}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[t]
 \centering
 \includegraphics[width=0.9\linewidth]{chunks_per_source.pdf}
 \caption{Chunks per \texttt{SourceCode}. CA-04 dominates.}
@@ -91,7 +91,7 @@ Misses (hit$=0$): rss Q022, Q029; manual\_pdf Q032, Q039.
 These numbers are secondary to the poster Overall Hit Rate@5 $=0.86$ / nDCG@5 $=0.65$.
 \textcolor{red}{[NEED: reconcile poster Overall Hit@5=0.86 / nDCG@5=0.65 with Frank Q021--Q040 Hit@5=0.800 / nDCG@5=0.584 (eval set / metric definition)]}
 
-\begin{table}[H]
+\begin{table}[t]
 \centering
 \caption{Frank formal retrieval metrics Q021--Q040 (2026-12-03, answers skipped; secondary to poster).}
 \label{tab:eval-frank}
