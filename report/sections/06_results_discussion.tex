@@ -2,15 +2,14 @@
 \label{sec:results}
 
 \subsection{Poster evaluation results (primary)}
-Headline metrics are taken from Frank's Capstone poster image (\texttt{report/figures/poster-presentation.jpg}; same artwork as \texttt{PosterPresentation\_2324}).
-Tables~\ref{tab:eval-poster}--\ref{tab:eval-poster-citation} reproduce the poster EVALUATION RESULTS panels.
+Headline metrics are taken from the Capstone poster EVALUATION RESULTS panels (verified against Frank's poster artwork; values transcribed into tables---poster graphics are not reproduced as report figures).
 
 \paragraph{Overall retrieval (poster).}
 Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$.
 
 \begin{table}[H]
 \centering
-\caption{Poster retrieval performance by ingestion method (source of truth: poster image).}
+\caption{Poster retrieval performance by ingestion method.}
 \label{tab:eval-poster}
 \input{tables/eval_poster}
 \end{table}
@@ -18,14 +17,6 @@ Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=
 \paragraph{Generation, citation, and temporal accuracy (poster).}
 Answer Relevancy $=85.33\%$, Answer Correctness $=68.98\%$, Faithfulness $=92.50\%$;
 Citation validity $=93\%$, Response-source matching $=73.17\%$, Correct-version accuracy $=76.67\%$, Valid-for-requested-date accuracy $=76.67\%$.
-Figure~\ref{fig:answer-citation} shows the poster bar charts; Tables~\ref{tab:eval-poster-gen}--\ref{tab:eval-poster-citation} list the same percentages.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{answer-citation-metrics.png}
-\caption{Answer quality and citation \& temporal accuracy (poster figure; percentages match Tables~\ref{tab:eval-poster-gen}--\ref{tab:eval-poster-citation}).}
-\label{fig:answer-citation}
-\end{figure}
 
 \begin{table}[H]
 \centering
