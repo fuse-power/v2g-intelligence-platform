@@ -37,14 +37,15 @@ December 2026}
 \begin{document}
 \maketitle
 
+% IEEEtran conference sets \bfseries after Abstract—/Index Terms—; restore medium weight for body/terms.
 \begin{abstract}
-\normalfont
+\normalfont\mdseries
 This Capstone builds a Vehicle-to-Grid (V2G) intelligence platform that ingests approved public funding, tariff, and policy sources into Azure SQL, chunks and embeds document editions, and answers analyst questions with TimelyRAG-style temporal reranking and citations through a Streamlit interface.
-Corpus statistics are grounded in a read-only probe of the live Azure SQL catalogue.
-Headline project evaluation results: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, with generation Faithfulness $=92.50\%$ and Citation validity $=93\%$.
+On a live catalogue probe and team evaluation run, retrieval reaches Context Recall of $0.80$ and Hit Rate@5 of $0.86$, with strong faithfulness and citation validity on generated answers.
 \end{abstract}
 
 \begin{IEEEkeywords}
+\normalfont\mdseries
 Vehicle-to-grid, retrieval-augmented generation, TimelyRAG, environmental scanning, temporal retrieval, Azure SQL
 \end{IEEEkeywords}
 
