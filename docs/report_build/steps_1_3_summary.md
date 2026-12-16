@@ -57,7 +57,7 @@ Requires local `.env` `DATABASE_CONNECTION_STRING` (never commit). Script rebuil
 
 ## Every `[NEED: …]` gap (explicit gate list)
 
-Copy-paste checklist for Frank/Sarvin. Items come from `repo_findings.md` plus input hunt.
+Copy-paste checklist for Frank/Sarvin (**8** items). From `repo_findings.md`, input hunt, plus follow-up from exploration passes.
 
 1. **`[NEED: partner final report brief]`** — Exact text of the 11 investigation items was not in the Project store, repo, or Desktop Capstone folders. Findings used the assigned span “architecture through maintainer gaps” as 11 sections; confirm wording matches Sarvin’s brief.
 2. **`[NEED: Sarvin requirements email]`** — Searched repo, Project store, Desktop Capstone, Downloads (name patterns Sarvin / TimelyRAG / partner requirements). No email/msg body found.
@@ -65,7 +65,8 @@ Copy-paste checklist for Frank/Sarvin. Items come from `repo_findings.md` plus i
 4. **`[NEED: re-run deadline probe on current MAX_PER_DOC=2]`** — Nov-19 diagnosis assumed single best-per-doc; code now allows 2 chunks/doc.
 5. **`[NEED: single mapping table / which field Ask filters on in production (DocumentType vs Tags)]`** — Retrieval display categories vs Isaac `labels.json` enums diverge.
 6. **`[NEED: latest full answer-eval artifact on current dev]`** — Frank JSON is `--skip-answers`; answer/citation/RAGAS null. Follow-up eval code landed on `dev` (PR #36) but no new scored answer artifact was located in `data/evaluation-results/`.
-7. **`[NEED: which remote branches are fully abandoned vs still reference-only]`** — Several `origin/anahid/*`, `frank/*`, `isaac-*`, `codex/*`, `feature/*` remotes remain; merge status not fully audited branch-by-branch.
+7. **`[NEED: which remote branches are fully abandoned vs still reference-only]`** — Several `origin/anahid/*`, `frank/*`, `isaac-*`, `codex/*`, `feature/*` remotes remain; merge status not fully audited branch-by-branch. Known concrete case: `origin/frank/task-1-and-5` still **~22 commits ahead of `dev`**; PR **#4 closed without merge** (superseded by later UI/schema path).
+8. **`[NEED: HARD-001…015 / EVAL-006+ scored baseline]`** — `rag-deadline-eval-plan.md` HARD set + variant checklist still unchecked; Fuse template has EVAL-001…005 filled and EVAL-006…020 blank; no `followup_evaluation_results_*` files under `data/`.
 
 ### Cleared / not blocking (for awareness)
 

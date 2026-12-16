@@ -189,6 +189,9 @@ Grounded in code comments, archive docs, branches, and deploy notes — not spec
 | **Ingest-everything starter list** | Governance sheet + `starter-resources.md` | Explicit non-goal; 29 sheet sources never registered |
 | **Auto-crawl BC Bid / ISO normative text** | Orphan note; Frank Rank-1 playbook | Policy-excluded / blocked |
 | **Remote branches not on `dev` tip** | `origin/anahid/blob_storage`, `anahid/rss_reader`, `anahid/evaluation`, `anahid/eval-with-filtering`, `codex/classification-sql-integration`, `feature/v2g-document-classification-2026`, `frank/demo-rag`, `frank/task-1-and-5`, `isaac-kwarteng-addo`, `sandeep` | Historical / partial; much landed via merges — `[NEED: which remote branches are fully abandoned vs still reference-only]` |
+| **`frank/task-1-and-5` stale UI/schema** | Store audits: ~**22** commits not in `dev`; GitHub PR **#4 closed unmerged** | Superseded by multipage Streamlit + live schema path on `dev` |
+| **Legacy `crawler.py` SQLite path** | `src/ingestion/crawler.py` hardcodes `v2g-v2.sqlite3` / snake_case | Not the Azure `document_repository` path; treat as leftover |
+| **HARD / spreadsheet eval baseline** | `docs/rag-deadline-eval-plan.md` checklist unchecked; EVAL-006…020 blank in template | `[NEED: HARD-001…015 / EVAL-006+ scored baseline]` |
 
 ---
 
@@ -207,6 +210,9 @@ Grounded in code comments, archive docs, branches, and deploy notes — not spec
 | Python version skew | Devcontainer 3.11 vs Docker / `.python-version` 3.12 (`HANDOVER.md`) | Env surprise |
 | Partner requirements email | Not located | `[NEED: Sarvin requirements email]` |
 | Exact 11-item brief text | Not located in store/repo | `[NEED: partner final report brief]` |
+| HARD / Fuse template eval rows | Plan checklist + EVAL-006…020 empty | `[NEED: HARD-001…015 / EVAL-006+ scored baseline]` |
+
+**Cross-check:** exploration brief (code citations, no live re-count) at Project store `internal/partner-report-grounded-findings-brief.md`. Live counts in this folder’s `stats/` supersede that brief’s “NEED newer than 2026-11-22 audit” note.
 
 ---
 
