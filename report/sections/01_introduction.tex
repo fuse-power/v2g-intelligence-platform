@@ -3,11 +3,20 @@
 
 Vehicle-to-grid (V2G) programs, tariffs, pilots, and funding notices change frequently and are scattered across public publishers.
 Analysts who prepare strategic or funding decisions need answers that can be opened back to a dated source, not a fluent paragraph that cannot be audited~\cite{lewis2020rag,gao2023citation}.
+Manual monitoring does not scale across heterogeneous HTML, PDF, RSS, and JSON endpoints, and a general large language model alone cannot reliably select the edition that was valid for a given date or jurisdiction~\cite{karpukhin2020dpr,nam2026timelyrag}.
 
-This Capstone delivers the V2G Intelligence Platform: an environmental-scanning pipeline that collects approved public material into a versioned Azure SQL catalogue, embeds document editions, retrieves passages with a TimelyRAG-style relevance--recency rerank~\cite{nam2026timelyrag}, and generates cited answers in a Streamlit application.
-The team is Anahid Raisrohani, Sandeep Kaur, Frank Amankwah, and Isaac Kwarteng-Addo (Northeastern University Capstone with Fuse Power Management).
+Domain surveys document V2G architectures, grid connection, and institutional barriers~\cite{munusamy2026v2g,yu2022v2g,gonzalez2021v2g}, while temporal retrieval-augmented generation (RAG) and citation-faithfulness work address evolving corpora in general~\cite{chen2025chronoqa,han2025temporal,nam2026timelyrag,tamber2025faithfulness}.
+What remains under-served is the combination of time-aware retrieval and citation-faithful answering over a living public V2G funding and policy monitoring corpus.
 
-Quantitative corpus claims in this report come from a read-only probe of Azure SQL database \texttt{v2g-knowledge} on 15~December~2026 (America/Vancouver) and from repository code on the Capstone branch tip.
-Headline project evaluation results: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$.
-Methodology is grounded in \texttt{origin/dev} code and the live Azure catalogue.
-Where an artefact is missing, this report states an explicit limitation instead of inventing a number.
+This paper presents the V2G Intelligence Platform: an environmental-scanning pipeline that ingests approved public material into a versioned Azure SQL catalogue, embeds document editions, retrieves passages with a TimelyRAG-style relevance--recency rerank~\cite{nam2026timelyrag}, and generates cited answers through a Streamlit interface.
+On the team's evaluation run, overall Context Recall is $0.80$, Context Precision $0.67$, Hit Rate@5 $0.86$, and nDCG@5 $0.65$, with generation Faithfulness $92.50\%$ and Citation validity $93\%$.
+
+The remainder of this paper is organized as follows.
+Section~\ref{sec:problem} states the operational and technical problem.
+Section~\ref{sec:lit} reviews related work on V2G domain knowledge, temporal RAG, and citation faithfulness.
+Section~\ref{sec:method} describes the methodology (crawl, classification, chunking, retrieval, and answer generation).
+Section~\ref{sec:setup} details the experimental setup and database structure.
+Section~\ref{sec:results} reports corpus and evaluation results.
+Section~\ref{sec:ethics} discusses ethical and responsible-AI considerations.
+Section~\ref{sec:conclusion} concludes and outlines future work.
+Sections~\ref{sec:contrib} and~\ref{sec:genai} document individual contributions and Gen AI tool use.
