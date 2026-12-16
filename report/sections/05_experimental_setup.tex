@@ -48,7 +48,7 @@ Neither table FKs into the TimelyRAG spine.
 \paragraph{Live row counts (15~December~2026 probe).}
 Table~\ref{tab:core-counts} (Section~\ref{sec:results}) reports Jurisdictions~4, SourceCategories~15, Tags~117, Sources~20, SourceEndpoints~39, SourceSuggestedTags~97, Documents~417, DocumentVersions~424, DocumentVersionTags~685, DocumentChangeEvents~317, Chunks~3185, Embeddings~3185, AskInteraction~194, QuestionLog~176, and \texttt{VDocumentCurrent}~417.
 Every live chunk has a matching embedding on that probe.
-\textcolor{red}{[NEED: note midterm SQLite mock under \texttt{src/database/data} remains snake\_case with \texttt{documents.source\_id}; mock $\neq$ live Azure]}
+The optional local SQLite mock under \texttt{src/database/data} still mirrors midterm snake\_case shape (including \texttt{documents.source\_id}); it is not the live Azure catalogue and must not be treated as production TimelyRAG.
 
 \subsection{Corpus construction}
 The Week-1 starter spreadsheet lists 49 candidate publishers and states that teams should not ingest everything.
@@ -80,6 +80,5 @@ Poster-facing metrics include Context Recall/Precision, Hit Rate@5, nDCG@5, plus
 Anahid's Q001--Q020 slice carries per-question \texttt{verified: true} across \texttt{rss}, \texttt{manual\_pdf}, \texttt{crawl\_html}, and \texttt{crawl\_pdf}.
 Frank's Q021--Q040 slice was run retrieval-only on 3~December~2026 (\texttt{--skip-answers}, commit \texttt{bc22deb}).
 Follow-up evaluation code landed on \texttt{dev} (PR~\#36); no \texttt{followup\_evaluation\_results\_*} artefacts were present under \texttt{data/} at report build time.
-\textcolor{red}{[NEED: production ingest schedule / Azure Function or cron owner]}
-\textcolor{red}{[NEED: HARD-001\ldots015 / EVAL-006+ scored baseline]}
-\textcolor{red}{[NEED: latest full answer-eval artifact on current dev]}
+No committed production ingest schedule (Azure Function or cron owner) was found in the repository; ingestion remains CLI-driven for this Capstone.
+The HARD-001\ldots015 / EVAL-006\ldots020 template baseline rows and a latest full answer+citation eval artefact on current \texttt{dev} were likewise not present as scored files under \texttt{data/}, so those runs are out of scope for the numbers reported here.

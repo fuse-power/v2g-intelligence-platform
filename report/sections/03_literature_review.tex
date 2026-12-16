@@ -39,7 +39,7 @@ Retrieval mirrors TimelyRAG's two-stage idea without claiming clause-level inter
 with $w=0.2$ by default and $w=0.5$ when the question contains a four-digit year; missing \texttt{PublishedAt} uses recency $0.5$; at most two chunks per document are kept before the final top-5~\cite{nam2026timelyrag}.
 Year-in-query boosting is a practical analogue of raising temporal weight when event-time cues are explicit~\cite{nam2026timelyrag,gade2025tempralm}.
 Dated citations and versioned storage address the environmental-scanning requirement that answers remain auditable as the external environment moves~\cite{choo2001scanning,gao2023citation}.
-\textcolor{red}{[NEED: peer-reviewed comparison of our exponential recency-on-PublishedAt versus TimelyRAG interval/event-time scoring on the same V2G questions]}
+A controlled peer comparison of our exponential recency-on-\texttt{PublishedAt} score against TimelyRAG's full interval/event-time formulation on the same V2G questions is out of scope for this Capstone and is left as future work.
 
 \subsection{Faithfulness and citations}
 Tamber et al.\ treat faithfulness as its own evaluation dimension for RAG~\cite{tamber2025faithfulness}.

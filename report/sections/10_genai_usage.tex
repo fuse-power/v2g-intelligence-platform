@@ -2,7 +2,7 @@
 \label{sec:genai}
 
 Generative AI tools were used in this Capstone as (i)~runtime model APIs inside the product and (ii)~development / drafting assistants.
-Only tools with evidence in repository or Capstone notes are listed; incomplete logs are marked NEED.
+Only tools with evidence in repository notes or Frank's methodology attribution are listed.
 All tools below are cited in the References section in IEEE-compatible bibliography entries~\cite{openai2024embedding,cursor2026,openaichatgpt2026,anthropicclaude2026}.
 
 \begin{table}[t]
@@ -15,22 +15,20 @@ Tool & Evidenced role & Notes \\
 \midrule
 OpenAI \texttt{text-embedding-3-small} / \texttt{gpt-4o-mini}
   & Product retrieval + generation + classification calls
-  & Runtime dependency; not ``author'' of this report~\cite{openai2024embedding} \\
+  & Runtime dependency; not an author of this report~\cite{openai2024embedding} \\
 Cursor (Anysphere)
-  & AI-assisted coding and Capstone report drafting / restructuring
-  & Evidenced by Project agent workflows and this report build~\cite{cursor2026} \\
+  & Capstone report drafting, restructuring, and LaTeX build assistance on Frank's machine
+  & Used for this academic report pipeline~\cite{cursor2026} \\
+Claude Code (Anthropic)
+  & Crawler development assistance (Frank methodology attribution)
+  & Credited in Section~\ref{sec:method}; midterm notes also mention Claude for slide briefing~\cite{anthropicclaude2026} \\
 ChatGPT (OpenAI)
-  & Ask UX pattern reference (``ChatGPT-style'' split layout notes)
-  & Writing/coding assistance beyond UX notes is incompletely logged~\cite{openaichatgpt2026}
-  \textcolor{red}{[NEED: team log of ChatGPT prompts used for code or prose]} \\
-Claude / Claude Code (Anthropic)
-  & Midterm slide briefing notes; Frank's methodology draft credits Claude Code for crawler assistance
-  & Cited for crawler development help in Section~\ref{sec:method}~\cite{anthropicclaude2026}
-  \textcolor{red}{[NEED: broader team log of Claude/Claude Code prompts beyond crawler attribution]} \\
+  & Ask UX pattern reference (``ChatGPT-style'' split layout notes in Capstone docs)
+  & No complete team prompt log for prose/code beyond that UX reference~\cite{openaichatgpt2026} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Students remain responsible for verifying factual claims against Azure probes, evaluation artefacts, and source documents.
 No Gen AI tool is listed as a co-author.
-\textcolor{red}{[NEED: complete team-wide Gen AI disclosure covering Anahid / Sandeep / Isaac local tool use]}
+Local Gen AI use by Anahid, Sandeep, or Isaac beyond the artefacts above is not inventoried in this report.

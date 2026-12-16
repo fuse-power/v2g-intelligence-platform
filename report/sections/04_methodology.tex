@@ -2,8 +2,16 @@
 \label{sec:method}
 
 The subsections below follow the team's technical narrative for crawl, classification, chunking/embedding, retrieval, and answer generation.
-Claims are checked against \texttt{origin/dev} (\texttt{src/ingestion/}, \texttt{src/classification/}, \texttt{src/rag/}, \texttt{src/embeddings/}); red NEED markers appear only where code or artefacts clearly disagree or are missing.
+Claims are checked against \texttt{origin/dev} (\texttt{src/ingestion/}, \texttt{src/classification/}, \texttt{src/rag/}, \texttt{src/embeddings/}); where code or artefacts disagree or are missing, the text states an explicit limitation rather than inventing a figure.
+Figure~\ref{fig:architecture} summarises the end-to-end system architecture (ingestion through cited Ask).
 Figure~\ref{fig:erd} is the live schema ERD used for the catalogue spine.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth,height=0.32\textheight,keepaspectratio]{architecture-pipeline-bw.png}
+\caption{System architecture: approved sources through Azure catalogue, TimelyRAG retrieval, and cited Streamlit Ask (black-and-white).}
+\label{fig:architecture}
+\end{figure}
 
 \begin{figure}[t]
 \centering
@@ -17,8 +25,8 @@ Some sources have no feed, so we built a crawler for them.
 It reads the active HTML endpoints from the \texttt{SourceEndpoints} table, so the source list lives in one place and the crawler never needs editing (\texttt{src/ingestion/endpoint\_crawler.py}).
 It visits each endpoint and the pages linked directly from it, and strips menus, headers, footers, and cookie banners, so the text we embed is the content and not page clutter.
 Pages are converted to clean Markdown, and the publish date is extracted when it exists.
-If there is none, the intent is to leave \texttt{PublishedAt} null, because a guessed date would mislead the time-aware ranking.
-\textcolor{red}{[NEED: \texttt{insert\_crawl.py} may set version \texttt{PublishedAt} to \texttt{RetrievedAt} when the crawl left it null; confirm whether production inserts still follow the null-preferring rule]}
+If the page states no publish date, crawl extraction leaves it unset rather than inventing one, because a guessed date would mislead time-aware ranking.
+In the separate insert path \texttt{src/ingestion/insert\_crawl.py}, when a version still has null \texttt{PublishedAt}, the insert step currently copies \texttt{RetrievedAt} into \texttt{PublishedAt} and notes that placeholder in \texttt{Notes}; ranking still treats truly null publish dates with \texttt{MISSING\_RECENCY}$=0.5$ in \texttt{rerank()}.
 Each page gets a content hash.
 A separate insert step writes to the database.
 If a known page's hash changes, the new text is saved as a new version, and the old one is marked superseded and closed with a \texttt{ValidTo} date (versioning path in \texttt{src/ingestion/crawler.py} / related insert logic).
@@ -32,11 +40,12 @@ We gave it the source list as a starting point, and it read about 424 real docum
 We chose this data-driven approach because the classes should reflect what the documents actually contain, not our assumptions.
 An LLM then labeled each document with one to three classes, using examples in the prompt.
 We chose this over training a classifier because we had no labeled data and limited time.
-To check quality, we re-labeled every document with a second model.
-First-label agreement was roughly 80\%, and weakest for Other and News.
-\textcolor{red}{[NEED: live \texttt{config/classification\_v1/labels.json} lists 10 enum categories (no Other), while Ask \texttt{classify\_question} uses eight display classes + Other; publish the mapping and which set the 80\% agreement measured]}
-\textcolor{red}{[NEED: artefact for the second-model agreement rate ($\approx$80\%) and which model pair was used]}
-At query time, \texttt{ask()} also calls \texttt{classify\_question} so the search can be category-filtered before the unfiltered fallback (\texttt{USE\_CATEGORY\_FILTER}, \texttt{MIN\_FILTERED}$=15$ in \texttt{src/rag/retrieval.py}).
+To check quality, the team re-labeled documents with a second model; first-label agreement was reported as roughly 80\% and weakest for Other and News, but no scored agreement artefact (model pair, confusion matrix, or checked-in JSON) was located in the repository for this report, so that figure remains a team-reported estimate rather than a reproducible table.
+
+Two label surfaces coexist in code.
+\texttt{config/classification\_v1/labels.json} locks ten enum categories (for example \texttt{FUNDING\_INCENTIVES}, \texttt{POLICY\_LEGISLATION}; no Other) used by the document classification lane and \texttt{ClassificationJson}.
+Ask-time \texttt{classify\_question()} instead returns up to two of eight human-readable \texttt{CATEGORIES} plus Other from \texttt{src/rag/retrieval.py}.
+Production Ask filtering does not query Tags or \texttt{ClassificationJson}: when the category filter is on, \texttt{search()} restricts rows with \texttt{Documents.DocumentType LIKE} each selected display category, then falls back to an unfiltered top-$k$ if fewer than \texttt{MIN\_FILTERED}$=15$ hits remain (\texttt{USE\_CATEGORY\_FILTER}).
 
 \subsection{Chunking and embedding}
 Documents are split into chunks of 500 tokens with a 100-token overlap, within a single document version (\texttt{SentenceSplitter} in \texttt{src/rag/chunking.py}).
