@@ -100,6 +100,35 @@ new_versions = ingest_rss_sources(get_database_connection)
 print(f"Stored {new_versions} new RSS document versions")
 ```
 
+## Scheduled ingestion with Azure Functions
+
+The timer-triggered Azure Function runs the database-backed RSS/JSON feed
+ingester, PDF endpoint crawler, and HTML endpoint crawler once per schedule.
+The HTML crawler reads active `crawl`/`html` endpoints from `SourceEndpoints`
+and uses the existing endpoint crawler to fetch each seed page and its directly
+linked pages. It persists changed documents through the shared repository and
+updates fetch status in the database; it does not depend on the machine-specific
+CSV path used by the endpoint crawler's standalone CLI. Each stage is attempted
+even if another fails; a failed stage makes the Function run fail after all
+stages have been attempted.
+
+The default local schedule below runs weekly on Monday at 00:00 UTC. Copy
+`local.settings.json.example` to `local.settings.json` for local development and
+set the required database, storage, and Functions host settings. In Azure,
+configure `AzureWebJobsStorage`, `FUNCTIONS_WORKER_RUNTIME=python`,
+`INGESTION_SCHEDULE`, `DATABASE_CONNECTION_STRING`, and
+`AZURE_STORAGE_CONNECTION_STRING` as Function App settings. The schedule uses
+Azure NCRONTAB format with six fields; for example, `0 0 0 * * 1` means every
+Monday at 00:00 UTC. Keep connection strings in local settings or the Azure
+portal, never in committed files.
+
+Deploy the repository root as the Function App project. The Function host
+requires Azure Functions Core Tools for local execution; start it with
+`func start` after configuring local settings. If using
+`AzureWebJobsStorage=UseDevelopmentStorage=true`, start Azurite first. The
+runtime also needs a compatible Microsoft ODBC Driver for SQL Server because
+database access uses `pyodbc`.
+
 ## PDF Blob Storage upload
 
 `upload_pdf_files` uploads every `.pdf` file directly inside `data/pdfs` to

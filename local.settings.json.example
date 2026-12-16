@@ -1,0 +1,11 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "INGESTION_SCHEDULE": "0 0 0 * * 1",
+    "DATABASE_CONNECTION_STRING": "",
+    "AZURE_STORAGE_CONNECTION_STRING": "",
+    "AZURE_BLOB_CONTAINER_NAME": "pdfs"
+  }
+}
