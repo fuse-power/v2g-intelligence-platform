@@ -4,12 +4,13 @@
 The production catalogue is Azure SQL database \texttt{v2g-knowledge} (schema dbo).
 Live Azure is PascalCase and endpoint-centric; the SSMS audit (22~November~2026) and live ERD (Figure~\ref{fig:erd}) are the production reference rather than midterm snake\_case diagrams alone.
 
-\begin{figure}[H]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=\linewidth,height=0.38\textheight,keepaspectratio]{timelyrag-erd-live.pdf}
+\includegraphics[width=0.92\textwidth]{timelyrag-erd-live.png}
 \caption{Live Azure SQL TimelyRAG entity-relationship diagram.}
 \label{fig:erd}
-\end{figure}
+\vspace{-0.6em}
+\end{figure*}
 
 \subsection{Topology and relationships}
 \label{sec:db-topology}
@@ -23,9 +24,11 @@ AskInteraction and QuestionLog sit beside the spine with no foreign keys into do
 
 \begin{figure}[H]
 \centering
-\resizebox{0.98\columnwidth}{!}{\input{figures/db_topology}}
+\vspace{-0.4em}
+\resizebox{0.95\columnwidth}{!}{\input{figures/db_topology}}
 \caption{Endpoint-centric TimelyRAG topology. Publisher lookups feed Sources, then SourceEndpoints, Documents, DocumentVersions, Chunks, and Embeddings. Tags attach via SourceSuggestedTags and DocumentVersionTags; DocumentChangeEvents audits versions; Ask logs sit beside the spine without foreign keys.}
 \label{fig:db-topology}
+\vspace{-0.4em}
 \end{figure}
 
 \subsection{Lookups and publishers}

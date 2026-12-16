@@ -8,8 +8,7 @@ Manual monitoring does not scale across heterogeneous HTML, PDF, RSS, and JSON e
 Domain surveys document V2G architectures, grid connection, and institutional barriers~\cite{munusamy2026v2g,yu2022v2g,gonzalez2021v2g}, while temporal retrieval-augmented generation (RAG) and citation-faithfulness work address evolving corpora in general~\cite{chen2025chronoqa,han2025temporal,nam2026timelyrag,tamber2025faithfulness}.
 What remains under-served is the combination of time-aware retrieval and citation-faithful answering over a living public V2G funding and policy monitoring corpus.
 
-This paper presents the V2G Intelligence Platform: an environmental-scanning pipeline that ingests approved public material into a versioned Azure SQL catalogue, embeds document editions, retrieves passages with a TimelyRAG-style relevance--recency rerank~\cite{nam2026timelyrag}, and generates cited answers through a Streamlit interface.
-On the team's evaluation run, overall Context Recall is $0.80$, Context Precision $0.67$, Hit Rate@5 $0.86$, and nDCG@5 $0.65$, with generation Faithfulness $92.50\%$ and Citation validity $93\%$.
+This Capstone presents the V2G Intelligence Platform with three objectives: (1)~build an environmental-scanning pipeline that ingests approved public V2G funding, tariff, and policy material into a versioned Azure SQL catalogue; (2)~support time-aware passage retrieval with a TimelyRAG-style relevance--recency rerank~\cite{nam2026timelyrag} and citation-faithful answer generation; and (3)~expose browse and Ask workflows through a Streamlit interface so analysts can open answers back to dated sources.
 
 The remainder of this paper is organized as follows.
 Section~\ref{sec:problem} states the operational and technical problem.
