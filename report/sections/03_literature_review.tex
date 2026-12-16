@@ -1,33 +1,52 @@
 \section{Literature Review}
 \label{sec:lit}
 
-This section follows the Capstone midterm literature canvas (shared team reading notes), grouped by domain motivation, RAG foundations, temporal RAG, and faithfulness.
+This section synthesises Capstone midterm reading notes with peer-reviewed and ACL/IEEE sources on environmental scanning, RAG, and time-aware retrieval, then situates our Azure TimelyRAG-style stack against that literature.
 
-\subsection{V2G and energy-domain monitoring}
-Munusamy et al.\ survey bidirectional charging, energy management, and digital twins, showing how broad the V2G literature already is~\cite{munusamy2026v2g}.
-Yu et al.\ review EV/V2G architectures and grid-connection standards in distribution systems~\cite{yu2022v2g}.
-Gonzalez Venegas, Petit, and Perez review European demonstration projects and argue that economic and institutional barriers---grid codes, connection agreements, tariffs, and market platforms---dominate once technical coordination is feasible~\cite{gonzalez2021v2g}.
-Teimoori shows chat models can mix structured and contextual EV charging data, but does not study answers after prices or availability change~\cite{teimoori2025ev}.
-Implication: Fuse-style monitoring needs a living catalogue of primary documents with jurisdiction and document type as first-class metadata, not another survey paper or a static chat over last month's PDFs.
+\subsection{Environmental scanning and V2G knowledge}
+Environmental scanning is the acquisition and use of information about external events, trends, and relationships so organisations can plan and adapt~\cite{choo2001scanning,choo1999scanning}.
+Scanning ranges from informal viewing to formal search over regulatory, technological, and market sectors---broader than competitor intelligence alone~\cite{choo1999scanning}.
+For vehicle-to-grid (V2G), the ``environment'' of interest is public funding notices, tariffs, pilots, standards, and policy pages that change on publisher schedules~\cite{munusamy2026v2g,gonzalez2021v2g,yu2022v2g}.
+Munusamy et al.\ survey bidirectional charging and intelligent energy systems~\cite{munusamy2026v2g}; Yu et al.\ review EV/V2G architectures and grid-connection standards~\cite{yu2022v2g}; Gonzalez Venegas, Petit, and Perez emphasise institutional barriers such as grid codes, connection agreements, tariffs, and market platforms~\cite{gonzalez2021v2g}.
+Teimoori shows chat models can mix structured and contextual EV charging data, but does not study answers after prices or programme rules change~\cite{teimoori2025ev}.
+Implication: a Capstone ``intelligence'' product is closer to formal environmental scanning over approved publishers than to a static LLM chatbot: staff need dated, openable sources, not only fluent prose.
 
 \subsection{RAG foundations}
 Lewis et al.\ introduce retrieval-augmented generation so a generator reads an explicit, replaceable index rather than model memory alone~\cite{lewis2020rag}.
 Karpukhin et al.\ show dense dual-encoder retrieval outperforming strong keyword baselines on open-domain QA~\cite{karpukhin2020dpr}.
-Dense retrieval alone still does not encode ``as of which date'' or ``which jurisdiction,'' so metadata filters and temporal reranking remain necessary for this Capstone.
+Dense retrieval alone still does not encode ``as of which date'' or ``which jurisdiction,'' so metadata filters and temporal reranking remain necessary when editions overlap.
 
-\subsection{Temporal RAG and evolving knowledge}
-ChronoQA targets absolute, aggregate, and relative temporal questions over a large news stream~\cite{chen2025chronoqa}.
-Han et al.\ combine semantic and temporal context in a temporal graph with incremental updates~\cite{han2025temporal}.
-Liu, Cao, and Li compare vanilla RAG with learning-based adaptation under continuous drift~\cite{liu2026drift}.
-Nam et al.\ propose TimelyRAG: retrieve a semantic candidate pool, then rerank with temporal compatibility, increasing the date weight when the query contains explicit time cues~\cite{nam2026timelyrag}.
-Our production score $(1-w)\,(1-\mathrm{Distance})+w\,\mathrm{recency}$ with $w=0.2$ (or $0.5$ when a four-digit year appears) follows that two-stage idea on a small, amending corpus.
+\subsection{Time-aware RAG and TimelyRAG}
+Time-sensitive RAG literature distinguishes settings where document editions are largely independent (\emph{disjoint-evolving}, e.g.\ successive news snapshots) from settings where amendments override clauses while most text remains (\emph{overlapping-evolving}, e.g.\ policies and regulations)~\cite{nam2026timelyrag}.
+In the latter, a passage can be topically relevant yet temporally invalid for the query's event time; simple freshness heuristics fail when versions share keywords or when insertion time and effective time diverge~\cite{nam2026timelyrag}.
+Nam et al.\ propose TimelyRAG: a retriever-agnostic two-stage pipeline that (i)~retrieves a semantic candidate pool, then (ii)~reranks with a hybrid of semantic similarity $S(Q,d)$ and temporal compatibility $T(\cdot)$, using query-adaptive weight $\alpha(Q)$:
+\[
+\mathrm{Score}(Q,d)=(1-\alpha(Q))\,S(Q,d)+\alpha(Q)\,T(Q_{T},D_{T};d).
+\]
+TimelyRAG treats query/document insert times and event times as fallback-aware signals and reports gains up to $+28.6\%$ nDCG@10 on TimelyQABench, a regulation-heavy overlapping-evolving benchmark~\cite{nam2026timelyrag}.
+
+Gade, Jetcheva, and Trivedi similarly argue that semantic similarity alone is insufficient when multiple dated web versions exist; their TempRALM adds temporal relevance to retrieval scoring without rebuilding the document index~\cite{gade2025tempralm}.
+ChronoQA provides 5{,}176 temporal-sensitive QA pairs over a large 2019--2024 news corpus (absolute, aggregate, and relative time; explicit and implicit expressions), showing that ordinary RAG struggles when temporal constraints are ignored~\cite{chen2025chronoqa}.
+Han et al.\ and Liu, Cao, and Li further motivate continuous update and versioned knowledge under drift~\cite{han2025temporal,liu2026drift}.
+
+\paragraph{Connection to this Capstone (grounded, not invented).}
+Our public V2G funding/policy corpus behaves like an overlapping-evolving scan: the same publisher topic can appear in successive HTML, PDF, or feed editions.
+The live schema keeps append-only \texttt{DocumentVersions} with nullable \texttt{PublishedAt} and validity fields, and attaches chunks/embeddings to versions (\texttt{docs/schema/overview.md}; \texttt{src/rag/retrieval.py}).
+Retrieval mirrors TimelyRAG's two-stage idea without claiming clause-level interval scoring identical to Nam et al.: Azure SQL \texttt{VECTOR\_DISTANCE} yields a top-50 semantic pool; temporal rerank then uses
+\[
+\mathrm{Score}=(1-w)\,(1-\mathrm{Distance})+w\,\mathrm{recency}(\mathrm{PublishedAt}),
+\]
+with $w=0.2$ by default and $w=0.5$ when the question contains a four-digit year; missing \texttt{PublishedAt} uses recency $0.5$; at most two chunks per document are kept before the final top-5~\cite{nam2026timelyrag}.
+Year-in-query boosting is a practical analogue of raising temporal weight when event-time cues are explicit~\cite{nam2026timelyrag,gade2025tempralm}.
+Dated citations and versioned storage address the environmental-scanning requirement that answers remain auditable as the external environment moves~\cite{choo2001scanning,gao2023citation}.
+\textcolor{red}{[NEED: peer-reviewed comparison of our exponential recency-on-PublishedAt versus TimelyRAG interval/event-time scoring on the same V2G questions]}
 
 \subsection{Faithfulness and citations}
 Tamber et al.\ treat faithfulness as its own evaluation dimension for RAG~\cite{tamber2025faithfulness}.
 Brabant discusses limits of automated RAG metrics relative to human assessment~\cite{brabant2026metrics}.
 Gao et al.\ require citations on generated claims and show that fluency and citation support are distinct properties~\cite{gao2023citation}.
-Implication for this Capstone: evaluate retrieval and citation behaviour separately, refuse when retrieval is empty, and prefer human spot-checks on partner-style questions.
+Implication: score retrieval, generation, and citation/temporal accuracy separately (as on the Capstone poster) and prefer human spot-checks on partner-style questions.
 
 \subsection{Positioning}
-Across these clusters, temporal RAG and citation-faithful answering have not been combined as a monitored public V2G funding and policy assistant.
+Across these clusters, temporal RAG and citation-faithful answering have not been combined as a monitored public V2G funding and policy assistant that operationalises environmental scanning into a versioned RAG catalogue.
 That gap motivates the methodology in Section~\ref{sec:method}.
