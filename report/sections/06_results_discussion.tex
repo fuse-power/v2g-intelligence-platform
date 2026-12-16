@@ -55,11 +55,40 @@ Midterm planning assumed an external Qdrant vector store and Streamlit Community
 The live path stores 1536-dimensional vectors in Azure SQL (with originals in Azure Blob) and hosts on Render Docker because Community Cloud lacked a reliable ODBC Driver~18 path.
 That is an implementation baseline change, not a scored IR ablation.
 
-\paragraph{General LLM without RAG.}
-No scored general-LLM-without-RAG baseline on the same evaluation question set was present in the repository at report build time; comparing fluency or faithfulness without retrieval is therefore out of scope for the tables above.
-
 \paragraph{HARD / template eval rows.}
 Planned HARD-001\ldots015 variant scoring and EVAL-006\ldots020 template rows were not completed as scored artefacts in-repo, so they are not reported as Capstone results.
+
+\subsection{Why a catalogue Ask path versus general tools}
+Free general chat tools (for example ChatGPT- or Claude-class assistants) and open web search remain useful for fluent overview answers.
+They do not, by themselves, guarantee that a dated V2G funding or tariff claim opens back to an approved publisher edition in the Capstone catalogue.
+The platform Ask path is intended for that audit case: retrieve from Azure TimelyRAG, attach numbered citations, and surface matched document type.
+
+A qualitative side-by-side was captured on 16~December~2026 (America/Vancouver).
+Ask panels are screenshots from the live Render deploy (\texttt{v2g-intelligence-platform-1.onrender.com}).
+General panels use the same questions against \texttt{gpt-4o-mini} with no catalogue retrieval, as a stand-in for free general chat tools.
+Direct ODBC from the report-build host to Azure SQL timed out, so Ask evidence is the live hosted UI rather than a local CLI transcript.
+This is not a scored IR ablation on the full evaluation set.
+
+Figure~\ref{fig:ask-vs-general-deadline} asks for the first application-window close date on the NorthX / BC Hydro 2026 Call for Innovation (Capacity \& Energy Solutions).
+Live Ask returns \textbf{30~October~2026, 5~PM} with an inline citation, matched type Funding and Incentives, and a Sources expander.
+The general chat model declines a precise date and points the reader to public websites, without catalogue citations or edition metadata.
+Figure~\ref{fig:ask-vs-general-funding} uses a related NorthX funding-opportunity question; Ask again grounds program details in cited catalogue material, while the general model reports that it lacks up-to-date specifics.
+
+The practical contrast for partners is therefore not fluency: it is whether an answer can be opened to a versioned source that the Capstone already ingested, dated, and ranked for temporal retrieval.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{ask_vs_general_q2.png}
+\caption{Live Ask (Render, TimelyRAG citations) versus a general chat model with no catalogue retrieval on the NorthX / BC Hydro 2026 Call application-window close date.}
+\label{fig:ask-vs-general-deadline}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{ask_vs_general_q1.png}
+\caption{Live Ask versus the same general chat model on NorthX 2026 Call funding opportunities (same capture window as Figure~\ref{fig:ask-vs-general-deadline}).}
+\label{fig:ask-vs-general-funding}
+\end{figure*}
 
 \subsection{Failure modes that affect interpretation}
 For a NorthX ``when is the deadline?'' follow-up (19~November~2026), deadline chunks appeared in the top-50 but not the post-rerank top-5 under year-weighted recency, null publish dates, and per-document caps.

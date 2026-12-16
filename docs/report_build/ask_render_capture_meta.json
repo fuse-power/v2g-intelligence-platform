@@ -1,0 +1,16 @@
+{
+  "url": "https://v2g-intelligence-platform-1.onrender.com/Ask",
+  "captured_at_utc": "2026-12-16T09:41:50.758719+00:00",
+  "shots": [
+    {
+      "id": "q1",
+      "question": "What funding opportunities are available from NorthX for the 2026 Call for Innovation Capacity and Energy Solutions?",
+      "path": "C:\\Users\\User\\Documents\\v2g-intelligence-platform\\report\\figures\\ask_live_render_q1.png"
+    },
+    {
+      "id": "q2",
+      "question": "When does the first application window close for the NorthX / BC Hydro 2026 Call for Innovation: Capacity & Energy Solutions?",
+      "path": "C:\\Users\\User\\Documents\\v2g-intelligence-platform\\report\\figures\\ask_live_render_q2.png"
+    }
+  ]
+}
