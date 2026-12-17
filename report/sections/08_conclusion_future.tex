@@ -1,10 +1,18 @@
-\section{Conclusion \& Future Work}
+\section{Conclusion}
 \label{sec:conclusion}
 
-\subsection{Conclusion}
 This Capstone delivers a working TimelyRAG-style catalogue and cited Ask path over Azure SQL \texttt{v2g-knowledge}: 20 registered sources, 417 documents, 3185 embedded chunks, Streamlit UI, and Render deploy configuration.
 Starter-list reconciliation shows a deliberate MVP corpus (16 automated publishers in use; 4 excluded; 29 sheet sources unused) rather than full-sheet ingestion.
-Team evaluation results lead the measured story: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, plus generation Faithfulness $=92.50\%$ and Citation validity $=93\%$, with method-level gaps (Feed strongest; Web Crawler weakest on nDCG).
+Evaluation results lead the measured story: Overall Context Recall $=0.80$, Context Precision $=0.67$, Hit Rate@5 $=0.86$, nDCG@5 $=0.65$, plus generation Faithfulness $=92.50\%$ and Citation validity $=93\%$, with method-level gaps (Feed strongest; Web Crawler weakest on nDCG).
+
+Responsible operation remains part of the delivered design.
+The corpus is limited to approved public publishers; automated collection was not forced past robots, login walls, or licence barriers, and excluded registrations with zero documents are documented rather than scraped around policy.
+Answers are generated only from retrieved passages with mandatory inline citations~\cite{gao2023citation,tamber2025faithfulness}; empty retrieval should yield refusal rather than unconstrained model memory; temperature is fixed at 0 for generation; and automated RAG metrics are treated as signals rather than substitutes for human review~\cite{brabant2026metrics}.
+Null publish dates and publisher chunk concentration can bias ranking, so operators should treat dates and publisher mix as first-class checks.
+API keys and connection strings stay in environment configuration; Ask logs are internal operational data.
+LLM-assisted classification labels are not treated as gold without adjudication~\cite{openai2024embedding}.
+
+Generative AI supported runtime retrieval and generation (text-embedding-3-small and gpt-4o-mini) as well as crawler assistance and Ask UX pattern reference~\cite{openai2024embedding,anthropicclaude2026,openaichatgpt2026}.
 
 \subsection{Future work}
 \begin{itemize}[leftmargin=*]

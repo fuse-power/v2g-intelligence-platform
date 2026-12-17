@@ -1,6 +1,4 @@
-\section{Database Design and Schema}
-\label{sec:db-structure}
-
+% Folded into Methodology (Storage); no standalone section heading.
 The production catalogue is Azure SQL database \texttt{v2g-knowledge} (schema dbo).
 Live Azure is PascalCase and endpoint-centric; the SSMS audit (22~November~2026) and live ERD (Figure~\ref{fig:erd}) are the production reference rather than midterm snake\_case diagrams alone.
 
@@ -12,7 +10,7 @@ Live Azure is PascalCase and endpoint-centric; the SSMS audit (22~November~2026)
 \vspace{-0.6em}
 \end{figure*}
 
-\subsection{Topology and relationships}
+\subsubsection{Topology and relationships}
 \label{sec:db-topology}
 The spine is endpoint-centric (Figure~\ref{fig:db-topology}):
 Jurisdictions and SourceCategories feed Sources; each publisher may have many SourceEndpoints; each Documents row requires an EndpointId (no live Documents.SourceId or Documents.JurisdictionId columns).
@@ -31,7 +29,7 @@ AskInteraction and QuestionLog sit beside the spine with no foreign keys into do
 \vspace{-0.4em}
 \end{figure}
 
-\subsection{Lookups and publishers}
+\subsubsection{Lookups and publishers}
 Jurisdictions holds geography codes and display names.
 SourceCategories holds publisher site-type shelves.
 Sources stores approved publishers (source code, organization, discovery URL, rank, MVP flag) with foreign keys to jurisdiction and source category.
@@ -39,24 +37,24 @@ SourceEndpoints stores ingest URLs with ingestion method (feed, crawl, manual up
 SourceSuggestedTags attaches sticky publisher tags.
 Tags is the shared vocabulary; category rows and topic rows share one table distinguished by label type.
 
-\subsection{Documents and versioning}
+\subsubsection{Documents and versioning}
 Documents is the stable logical page: citation identity (document code, title, canonical URL), required EndpointId, optional blob storage path for PDF bytes in Azure Blob (no separate blob-metadata table), document type, language, and time-sensitivity flags.
 DocumentVersions is append-only. The composite key is DocumentId and Version. Optional fields include SupersedesVersion (column present; live Azure has no self-FK constraint), nullable PublishedAt and RetrievedAt, validity window ValidFrom/ValidTo, ContentHash (SHA-256 of stored text for change detection), HTTP helpers ETag and LastModifiedHttp, full-text RawText, status (active, superseded, withdrawn, or stub), optional classification confidence/notes, and live ClassificationJson.
 When a page's content hash changes, a new version is inserted and the prior edition can be marked superseded with a closed ValidTo, so as-of retrieval can prefer the edition valid for a query date.
 DocumentVersionTags applies tags to a specific edition.
 DocumentChangeEvents records from/to version, change kind, and before/after content hashes for operator digests.
 
-\subsection{Chunks, embeddings, and the current-document view}
+\subsubsection{Chunks, embeddings, and the current-document view}
 Chunks stores passage slices of one edition (document id, version, chunk index, chunk text, token estimate, content hash), filled by the RAG chunking lane.
 Embeddings stores one vector per chunk and model. Live Azure includes an in-database Embedding column typed as Azure SQL vector (1536 dimensions for the small OpenAI embedding model), alongside model identity and related metadata. Midterm planning emphasized an external embedding id, which the live path does not use for retrieval.
 VDocumentCurrent is a view (not a base table). It exposes the active version per document by joining Documents, DocumentVersions, SourceEndpoints, and Sources so source id/code, jurisdiction id, blob path, TimelyRAG dates, and content hash appear together for Dashboard and browse queries.
 
-\subsection{Ask logging lane}
+\subsubsection{Ask logging lane}
 AskInteraction logs session/turn question, answer, citations, and model from the Streamlit Ask helper.
 QuestionLog logs the same path with the rewritten question from the answer pipeline; the current Ask UI dual-writes both tables.
 Neither table foreign-keys into the TimelyRAG spine.
 
-\subsection{Live row counts}
+\subsubsection{Live row counts}
 Table~\ref{tab:core-counts} (Section~\ref{sec:corpus}) reports the live probe counts: four Jurisdictions, 15 SourceCategories, 117 Tags, 20 Sources, 39 SourceEndpoints, 97 SourceSuggestedTags, 417 Documents, 424 DocumentVersions, 685 DocumentVersionTags, 317 DocumentChangeEvents, 3185 Chunks, 3185 Embeddings, 194 AskInteraction rows, 176 QuestionLog rows, and 417 rows in VDocumentCurrent.
 Every live chunk has a matching embedding on that probe (15~December~2026).
 An optional local SQLite mock still mirrors midterm snake\_case shape and is not the live Azure catalogue.

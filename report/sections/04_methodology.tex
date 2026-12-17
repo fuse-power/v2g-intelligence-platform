@@ -3,7 +3,7 @@
 
 This section follows the system architecture left to right (Figure~\ref{fig:architecture}): Sources, Ingestion, Storage, Analysis \& AI, and Access.
 Implementation follows the Capstone codebase on the development branch (ingestion, classification, retrieval, embeddings, database, and Streamlit UI modules).
-Database tables, columns, and relationships are specified in Section~\ref{sec:db-structure}.
+Catalogue schema detail appears under Storage below; runtime stack and evaluation harness close the section.
 
 \begin{figure}[H]
 \centering
@@ -50,10 +50,13 @@ Binary PDFs are uploaded to Azure Blob and referenced from the document row so o
 Manual uploads use the same document/version insert contract as automated PDF discovery.
 
 \subsection{Storage}
+\label{sec:db-structure}
 Azure SQL database \texttt{v2g-knowledge} is the system of record for publishers, documents, versions, chunks, embeddings, tags, and Ask logs.
 Azure Blob stores original PDF bytes only; embeddings live as 1536-dimensional vectors beside chunks, not in Blob.
 The catalogue is endpoint-centric: a document reaches its publisher through its endpoint foreign key to SourceEndpoints and then Sources (current-document view).
-Full table and column detail, relationships, and the live ERD appear in Section~\ref{sec:db-structure}; every later Analysis and Access stage reads this shared store rather than a separate vector database.
+Every later Analysis and Access stage reads this shared store rather than a separate vector database.
+
+\input{sections/05_database_design}
 
 \subsection{Analysis \& AI}
 After text is versioned, classification and RAG operate on the catalogue.
@@ -126,3 +129,17 @@ The Dashboard presents KPIs and charts for sources, documents, and activity.
 Sources and Documents pages support browsing publishers and editions, including opening blob-backed PDFs when a blob path is set.
 Ask runs conversational Q\&A: it calls the production answer path when Azure credentials are present, shows numbered citations with dated source rows, and dual-writes AskInteraction and QuestionLog for audit (no foreign keys into chunks).
 Deploy packaging targets Render Docker with ODBC Driver~18 against Azure SQL.
+
+\subsection{Runtime stack}
+Implementation is a Python~3.12 Docker image running Streamlit, with Azure SQL database \texttt{v2g-knowledge} on server \texttt{fusev2gcapstone-sql}, ODBC Driver~18, Azure Blob for manual documents, and Render as the supported host path.
+Embedding and generation models are OpenAI text-embedding-3-small and gpt-4o-mini~\cite{openai2024embedding}.
+Secrets are supplied through environment configuration / the Render dashboard and are never committed.
+
+\subsection{Evaluation harness}
+\label{sec:setup}
+The evaluation package reuses production search, rerank, and optional answer rather than a second pipeline.
+Dataset generation reads Azure raw text and builds questions by ingestion channel (feed, manual PDF, crawled HTML, crawled PDF), with per-question verification flags; the file-level dataset historically remains pending review.
+Reported evaluation metrics are Context Recall/Precision, Hit Rate@5, nDCG@5, plus generation Relevancy/Correctness/Faithfulness and citation/temporal accuracy; the harness also exposes Recall@5, Precision@1/@5, and optional RAGAS adapters.
+A separate follow-up evaluation runner and draft follow-up question set are present on the development branch; no follow-up result artefacts were present under project data at report build time.
+No committed production ingest schedule was found in the repository; ingestion remains CLI-driven for this Capstone.
+Planned HARD and template baseline rows, and a latest full answer+citation eval artefact on current development, were likewise not present as scored files, so those runs are out of scope for the numbers reported in Section~\ref{sec:results}.
